@@ -154,6 +154,12 @@ Fotos são JPEG reduzido em data URI (sem Storage no plano Spark): perfil/pet �
 - Escolha de prestador: só aparece quem está livre em todas as datas. Endereço localizado uma vez; um push resumido para o prestador.
 - Na tela do pedido, cartão da série com todas as datas: prestador "Aceitar/Recusar os N pendentes", tutor "Cancelar os próximos N" (um aviso só). Se algum horário ficou ocupado no meio do envio, o app avisa quantos foram criados.
 
+## Distância, GPS ao vivo e vários pets
+
+- **Distância:** ao salvar o perfil, bairro/cidade viram o centro do bairro (`users.geo`, nunca posição de rua; perfis antigos são completados na primeira abertura). A escolha de prestador mostra "~2,3 km" e tem a ordem "Perto".
+- **GPS ao vivo** (`src/lib/rastreio.ts`, `src/components/mapa-ao-vivo.tsx`): em passeio e transporte, do "a caminho" à volta, o celular do prestador grava posição + trajeto em `pedidos/{id}/rastro/atual` (a cada ~15 s / 20 m, com a tela do pedido aberta). O tutor vê no mapa do OpenStreetMap (`mapa-osm.tsx`, tiles em imagem, sem chave de API) e os km percorridos. Antes de escalar: trocar o servidor de tiles por um provedor com plano.
+- **Vários pets** (até 3, passeio e pet sitter): o prestador define "pet adicional" (`precos.petExtra`; em branco = um pet só). O pedido guarda `outrosPetIds`/`outrosPets`; as regras conferem dono, espécie/porte de cada pet e o valor (base + extra × pets a mais).
+
 ## Build Android (EAS)
 
 ```bash
