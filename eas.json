@@ -1,0 +1,38 @@
+{
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "preview": {
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_FIREBASE_API_KEY": "AIzaSyB-c3p4VPiug3OgbZ08cKxHipd1pY4NDmU",
+        "EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN": "petapp-rcs.firebaseapp.com",
+        "EXPO_PUBLIC_FIREBASE_PROJECT_ID": "petapp-rcs",
+        "EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET": "petapp-rcs.firebasestorage.app",
+        "EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID": "632013429302",
+        "EXPO_PUBLIC_FIREBASE_APP_ID": "1:632013429302:web:a4379a2f8959703b69d697",
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "632013429302-rdas0v5ihl9getahuvcgjuvonso9ajhi.apps.googleusercontent.com"
+      },
+      "android": {
+        "buildType": "apk"
+      }
+    },
+    "production": {
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_FIREBASE_API_KEY": "AIzaSyB-c3p4VPiug3OgbZ08cKxHipd1pY4NDmU",
+        "EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN": "petapp-rcs.firebaseapp.com",
+        "EXPO_PUBLIC_FIREBASE_PROJECT_ID": "petapp-rcs",
+        "EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET": "petapp-rcs.firebasestorage.app",
+        "EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID": "632013429302",
+        "EXPO_PUBLIC_FIREBASE_APP_ID": "1:632013429302:web:a4379a2f8959703b69d697",
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "632013429302-rdas0v5ihl9getahuvcgjuvonso9ajhi.apps.googleusercontent.com"
+      }
+    }
+  },
+  "submit": {
+    "production": {}
+  }
+}

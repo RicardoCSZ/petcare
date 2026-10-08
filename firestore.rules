@@ -1,0 +1,639 @@
+rules_version = '2';
+
+// Sem servidor próprio (plano Spark): estas regras são a camada de negócio.
+// Toda alteração aqui → rodar `npm run check-rules`.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function me() {
+      return request.auth.uid;
+    }
+
+    function changed() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+
+    // Caminho de documento: cada variável $(x) vira exatamente um segmento.
+    function doc_(col, id) {
+      return /databases/$(database)/documents/$(col)/$(id);
+    }
+
+    // Admins: documento em /admins/{uid}, criado só pelo console do Firebase.
+    function isAdmin() {
+      return signedIn() && exists(/databases/$(database)/documents/admins/$(me()));
+    }
+
+    function nomeOk(d) {
+      return d.nome is string && d.nome.size() >= 1 && d.nome.size() <= 80;
+    }
+
+    // Fotos são JPEG em data URI (sem Storage no plano Spark): limite de tamanho.
+    function fotoOk(d) {
+      let f = d.get('foto', null);
+      return f == null || (f is string && f.size() <= 200000);
+    }
+
+    // ---------- Perfis ----------
+    // Públicos para usuários logados (tutor navega pelos prestadores).
+    // Campos de confiança (papel, verificado, avaliacao, avaliacoes) não são editáveis pelo dono.
+    match /users/{uid} {
+      function precosOk(d) {
+        return !('precos' in d) || d.precos.keys().hasOnly(['passeio30', 'passeio60', 'transporte', 'petsitter']);
+      }
+
+      function agendaOk(d) {
+        return !('agenda' in d)
+          || (d.agenda.keys().hasOnly(['semana', 'bloqueios'])
+              && d.agenda.semana is map && d.agenda.semana.keys().hasOnly(['0', '1', '2', '3', '4', '5', '6'])
+              && d.agenda.bloqueios is list && d.agenda.bloqueios.size() <= 400);
+      }
+
+      function servicosOk(d) {
+        return !('servicos' in d) || (d.servicos is list && d.servicos.hasOnly(['passeio', 'transporte', 'petsitter']));
+      }
+
+      // Pets que o prestador atende (ausente = todos). Lista vazia não: ninguém conseguiria pedir.
+      function atendimentoOk(d) {
+        return (!('especies' in d) || (d.especies is list && d.especies.size() > 0
+                                       && d.especies.hasOnly(['cachorro', 'gato', 'outro'])))
+          && (!('portes' in d) || (d.portes is list && d.portes.size() > 0
+                                   && d.portes.hasOnly(['pequeno', 'medio', 'grande'])));
+      }
+
+      // Tutor que avaliou um pedido concluído atualiza a média na mesma transação.
+      function reviewOk() {
+        let rid = request.resource.data.ultimaReview;
+        let review = getAfter(doc_('reviews', rid)).data;
+        return !exists(doc_('reviews', rid))
+          && review.prestadorId == uid && review.tutorId == me()
+          && request.resource.data.avaliacoes == resource.data.get('avaliacoes', 0) + 1
+          && request.resource.data.avaliacao is number
+          && request.resource.data.avaliacao >= 1 && request.resource.data.avaliacao <= 5;
+      }
+
+      // Selo de verificado exige os documentos obrigatórios aprovados
+      // (espelho de docsObrigatorios em src/lib/verificacao.ts).
+      // Só get(): exists()+get() contam como 2 acessos e o limite é 10 por requisição.
+      // Documento ausente faz o get() falhar, o que nega — o mesmo que "não aprovado".
+      function aprovado(tipo) {
+        return get(doc_('verificacaoDocs', uid + '_' + tipo)).data.status == 'aprovado';
+      }
+
+      function docsOk(d) {
+        return aprovado('identidade') && aprovado('selfie') && aprovado('antecedentes') && aprovado('residencia')
+          && (!('transporte' in d.get('servicos', [])) || aprovado('cnh'));
+      }
+
+      // Estatísticas: só mudam junto com a transição de um pedido deste prestador (mesmo batch),
+      // +1 no contador daquela transição. O pedido, por sua vez, exige o incremento (statsPedido).
+      // statsPedido = "idDoPedido:novoStatus" — único por transição, então nunca conta duas vezes.
+      function transicao() {
+        let marca = request.resource.data.statsPedido.split(':');
+        let depois = getAfter(doc_('pedidos', marca[0])).data;
+        return {
+          'antes': get(doc_('pedidos', marca[0])).data,
+          'depois': depois,
+          'ok': marca.size() == 2 && depois.status == marca[1] && changed().hasAny(['statsPedido'])
+        };
+      }
+
+      function mais1(campo, n) {
+        return request.resource.data.get(campo, 0) == resource.data.get(campo, 0) + n;
+      }
+
+      function statsPrestadorOk() {
+        let t = transicao();
+        let aceitou = t.antes.status == 'aguardando' && t.depois.status == 'aceito';
+        let concluiu = t.antes.status != 'concluido' && t.depois.status == 'concluido';
+        return t.ok && t.antes.prestadorId == uid
+          && changed().hasOnly(['aceitos', 'concluidos', 'statsPedido'])
+          && ((aceitou && mais1('aceitos', 1) && mais1('concluidos', 0))
+              || (concluiu && mais1('concluidos', 1) && mais1('aceitos', 0)));
+      }
+
+      function statsCancelamentoOk() {
+        let t = transicao();
+        return t.ok && t.antes.prestadorId == uid && t.antes.tutorId == me()
+          && t.antes.status == 'aceito' && t.depois.status == 'cancelado'
+          && changed().hasOnly(['cancelados', 'statsPedido'])
+          && mais1('cancelados', 1);
+      }
+
+      // Pedido deste prestador expirou sem resposta (quem marcou foi uma das partes).
+      function statsExpiradoOk() {
+        let t = transicao();
+        return t.ok && t.antes.prestadorId == uid && me() in [t.antes.tutorId, t.antes.prestadorId]
+          && t.antes.status == 'aguardando' && t.depois.status == 'expirado'
+          && changed().hasOnly(['semResposta', 'statsPedido'])
+          && mais1('semResposta', 1);
+      }
+
+      allow read: if signedIn();
+
+      allow create: if signedIn() && me() == uid && nomeOk(request.resource.data)
+        && request.resource.data.papel in ['tutor', 'prestador']
+        && request.resource.data.verificado == false
+        && request.resource.data.avaliacao == 0
+        && request.resource.data.avaliacoes == 0
+        && !request.resource.data.keys().hasAny(['ultimaReview', 'aceitos', 'concluidos', 'cancelados', 'semResposta', 'statsPedido'])
+        && fotoOk(request.resource.data)
+        && precosOk(request.resource.data) && servicosOk(request.resource.data) && agendaOk(request.resource.data)
+        && atendimentoOk(request.resource.data);
+
+      // O dono pode abrir mão do selo (verificado → false), nunca se dar o selo. Mudou os serviços
+      // mantendo o selo (ex.: passou a oferecer transporte)? Os documentos precisam cobrir.
+      allow update: if signedIn() && me() == uid && nomeOk(request.resource.data)
+        && !changed().hasAny(['papel', 'avaliacao', 'avaliacoes', 'ultimaReview', 'criadoEm',
+                              'aceitos', 'concluidos', 'cancelados', 'semResposta', 'statsPedido'])
+        && fotoOk(request.resource.data)
+        && (!changed().hasAny(['verificado']) || request.resource.data.verificado == false)
+        && (!changed().hasAny(['servicos']) || request.resource.data.get('verificado', false) == false
+            || docsOk(request.resource.data))
+        && precosOk(request.resource.data) && servicosOk(request.resource.data) && agendaOk(request.resource.data)
+        && atendimentoOk(request.resource.data);
+
+      allow update: if signedIn() && me() != uid && resource.data.papel == 'prestador'
+        && changed().hasOnly(['avaliacao', 'avaliacoes', 'ultimaReview'])
+        && reviewOk();
+
+      allow update: if signedIn() && me() == uid && resource.data.papel == 'prestador' && (statsPrestadorOk() || statsExpiradoOk());
+
+      allow update: if signedIn() && me() != uid && resource.data.papel == 'prestador' && (statsCancelamentoOk() || statsExpiradoOk());
+
+      // Exclusão da conta pelo próprio usuário (src/lib/conta.ts).
+      allow delete: if signedIn() && me() == uid;
+
+      // Selo de verificado: admin, nunca no próprio perfil, e só com os documentos aprovados.
+      allow update: if isAdmin() && me() != uid
+        && changed().hasOnly(['verificado']) && request.resource.data.verificado is bool
+        && (request.resource.data.verificado == false || docsOk(resource.data));
+    }
+
+    // ---------- Documentos de verificação ----------
+    // Status e imagens: só o prestador dono e admins. Documento aprovado fica travado para o dono;
+    // admin não analisa os próprios documentos.
+    match /verificacaoDocs/{id} {
+      // get pelo ID (funciona também para documento ainda não enviado); list pela consulta por uid.
+      allow get: if signedIn() && (id.split('_')[0] == me() || isAdmin());
+      allow list: if signedIn() && (resource.data.uid == me() || isAdmin());
+
+      allow create, update: if signedIn()
+        && id == me() + '_' + request.resource.data.tipo
+        && request.resource.data.keys().hasOnly(['uid', 'nome', 'tipo', 'status', 'enviadoEm', 'cpf'])
+        && request.resource.data.uid == me()
+        && nomeOk(request.resource.data)
+        && request.resource.data.tipo in ['identidade', 'selfie', 'antecedentes', 'residencia', 'cnh']
+        && request.resource.data.status == 'pendente'
+        && request.resource.data.enviadoEm == request.time
+        // CPF vai junto (e só) com o documento de identidade: 11 dígitos.
+        && (request.resource.data.tipo == 'identidade') == ('cpf' in request.resource.data)
+        && (!('cpf' in request.resource.data) || request.resource.data.cpf.matches('[0-9]{11}'))
+        && get(doc_('users', me())).data.papel == 'prestador'
+        && (resource == null || resource.data.status != 'aprovado');
+
+      // Dono apaga ao excluir a conta, depois de abrir mão do selo (senão apagaria os documentos e manteria o selo).
+      allow delete: if signedIn() && id.split('_')[0] == me() && semSelo();
+
+      allow update: if isAdmin() && resource.data.uid != me()
+        && changed().hasOnly(['status', 'motivo', 'analisadoEm'])
+        && request.resource.data.analisadoEm == request.time
+        && (request.resource.data.status == 'aprovado'
+            || (request.resource.data.status == 'recusado'
+                && request.resource.data.motivo is string && request.resource.data.motivo.size() > 0));
+
+      allow delete: if isAdmin();
+    }
+
+    function semSelo() {
+      return !exists(doc_('users', me())) || get(doc_('users', me())).data.get('verificado', false) == false;
+    }
+
+    match /verificacaoImagens/{id} {
+      function meta() {
+        return doc_('verificacaoDocs', id);
+      }
+
+      allow get: if signedIn() && (id.split('_')[0] == me() || isAdmin());
+
+      allow write: if signedIn()
+        && id in [me() + '_identidade', me() + '_selfie', me() + '_antecedentes', me() + '_residencia', me() + '_cnh']
+        && request.resource.data.keys().hasOnly(['uid', 'imagem'])
+        && request.resource.data.uid == me()
+        && request.resource.data.imagem is string
+        && request.resource.data.imagem.size() <= 900000
+        && (!exists(meta()) || get(meta()).data.status != 'aprovado');
+
+      allow delete: if isAdmin() || (signedIn() && id.split('_')[0] == me() && semSelo());
+    }
+
+    // Telefone e endereço: só o dono.
+    match /contacts/{uid} {
+      allow read: if signedIn() && me() == uid;
+      allow write: if signedIn() && me() == uid
+        && request.resource.data.keys().hasOnly(['telefone', 'endereco', 'cep', 'rua', 'numero', 'complemento']);
+      allow delete: if signedIn() && me() == uid;
+    }
+
+    // Aceite dos termos (versão + hora do servidor).
+    match /consents/{uid} {
+      allow read, delete: if signedIn() && me() == uid;
+      allow create, update: if signedIn() && me() == uid
+        && request.resource.data.keys().hasOnly(['versao', 'aceitoEm'])
+        && request.resource.data.versao is string && request.resource.data.versao.size() <= 20
+        && request.resource.data.aceitoEm == request.time;
+    }
+
+    // Tokens de push (Expo). Ler os de outra pessoa só com conversa em comum — que nasce de um
+    // pedido entre os dois — ou sendo admin (aviso de documento analisado).
+    match /pushTokens/{uid} {
+      function conversaEmComum() {
+        let cid = me() < uid ? me() + '_' + uid : uid + '_' + me();
+        return exists(doc_('conversas', cid));
+      }
+
+      allow read: if signedIn() && (me() == uid || conversaEmComum() || isAdmin());
+      allow write: if signedIn() && me() == uid
+        && request.resource.data.keys().hasOnly(['tokens'])
+        && request.resource.data.tokens is list && request.resource.data.tokens.size() <= 10;
+      allow delete: if signedIn() && me() == uid;
+    }
+
+    // Prestadores favoritos do tutor: privado.
+    match /favoritos/{uid} {
+      allow read: if signedIn() && me() == uid;
+      allow write: if signedIn() && me() == uid
+        && request.resource.data.keys().hasOnly(['ids'])
+        && request.resource.data.ids is list && request.resource.data.ids.size() <= 100;
+      allow delete: if signedIn() && me() == uid;
+    }
+
+    match /admins/{uid} {
+      allow read: if signedIn() && me() == uid;
+    }
+
+    // ---------- Pets ----------
+    // Só o dono. O prestador vê a cópia (pet) dentro do pedido.
+    match /pets/{id} {
+      function petOk(d) {
+        return d.donoId == me() && nomeOk(d)
+          && d.especie in ['cachorro', 'gato', 'outro']
+          && d.porte in ['pequeno', 'medio', 'grande']
+          && fotoOk(d) && ajusteOk(d);
+      }
+      function ajusteOk(d) {
+        return !('fotoAjuste' in d) || d.fotoAjuste == null
+          || (d.fotoAjuste.keys().hasOnly(['x', 'y', 'zoom'])
+            && d.fotoAjuste.x is number && d.fotoAjuste.x >= 0 && d.fotoAjuste.x <= 1
+            && d.fotoAjuste.y is number && d.fotoAjuste.y >= 0 && d.fotoAjuste.y <= 1
+            && d.fotoAjuste.zoom is number && d.fotoAjuste.zoom >= 1 && d.fotoAjuste.zoom <= 3);
+      }
+
+      allow read, delete: if signedIn() && resource.data.donoId == me();
+      allow create: if signedIn() && petOk(request.resource.data);
+      allow update: if signedIn() && resource.data.donoId == me() && petOk(request.resource.data);
+    }
+
+    // ---------- Pet shops ----------
+    match /petShops/{id} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    // ---------- Pedidos ----------
+    // Fluxos (espelho de fluxoStatus em src/lib/format.ts):
+    //   passeio / petsitter: aguardando → aceito → a_caminho → em_andamento → concluido
+    //   transporte: aguardando → aceito → a_caminho → no_petshop → servico_iniciado
+    //               → pronto_retorno → retornando → concluido
+    //   prestador: aguardando → aceito | recusado; tutor: aguardando | aceito → cancelado
+    match /pedidos/{id} {
+      function isParte(d) {
+        return signedIn() && (me() == d.tutorId || me() == d.prestadorId);
+      }
+
+      function presenca(tipo) {
+        return /databases/$(database)/documents/pedidos/$(id)/presenca/$(tipo);
+      }
+
+      function proximo(tipo, de) {
+        let simples = { 'aceito': 'a_caminho', 'a_caminho': 'em_andamento', 'em_andamento': 'concluido' };
+        return {
+          'passeio': simples,
+          'petsitter': simples,
+          'transporte': {
+            'aceito': 'a_caminho',
+            'a_caminho': 'no_petshop',
+            'no_petshop': 'servico_iniciado',
+            'servico_iniciado': 'pronto_retorno',
+            'pronto_retorno': 'retornando',
+            'retornando': 'concluido'
+          }
+        }.get(tipo, {}).get(de, null);
+      }
+
+      // Passeio: 30 min a 4 h, de meia em meia hora; valor = horas × preço de 1 h + meia hora × preço de 30 min
+      // (espelho de orcamento() em src/lib/format.ts). Demais serviços: preço fixo da chave.
+      function valorOk(d, precos) {
+        return d.tipo == 'passeio'
+          ? (d.chavePreco == 'passeio'
+             && d.duracaoMin is int && d.duracaoMin >= 30 && d.duracaoMin <= 240
+             && d.horas is int && d.horas >= 0 && d.meias in [0, 1]
+             && d.horas * 60 + d.meias * 30 == d.duracaoMin
+             && (d.horas == 0 || precos.get('passeio60', 0) > 0)
+             && (d.meias == 0 || precos.get('passeio30', 0) > 0)
+             && d.valor == d.horas * precos.get('passeio60', 0) + d.meias * precos.get('passeio30', 0))
+          : (d.chavePreco == d.tipo && d.valor == precos.get(d.chavePreco, -1)
+             && !d.keys().hasAny(['horas', 'meias']));
+      }
+
+      // Valor do pet shop conferido contra a tabela de preços dele.
+      function petShopOk(d) {
+        return d.tipo == 'transporte'
+          ? (d.petShopId is string
+             && get(doc_('petShops', d.petShopId)).data.servicos.get(d.servicoPetShop, -1) == d.valorPetShop
+             && d.petShopNome == get(doc_('petShops', d.petShopId)).data.nome)
+          : (d.petShopId == null && d.servicoPetShop == null && d.valorPetShop == null && d.petShopNome == null);
+      }
+
+      function criacaoOk(d) {
+        let prest = get(doc_('users', d.prestadorId)).data;
+        let tutor = get(doc_('users', me())).data;
+        let pet = get(doc_('pets', d.petId)).data;
+        return d.keys().hasOnly(['tipo', 'tutorId', 'tutorNome', 'prestadorId', 'prestadorNome', 'petId', 'pet', 'bairro',
+                                 'agendadoPara', 'duracaoMin', 'chavePreco', 'valor', 'petShopId', 'petShopNome',
+                                 'servicoPetShop', 'valorPetShop', 'status', 'tempos', 'avaliado', 'observacoes',
+                                 'horas', 'meias', 'serieId'])
+          && d.get('serieId', '') is string && d.get('serieId', '').size() <= 40
+          && d.get('observacoes', '') is string && d.get('observacoes', '').size() <= 500
+          && d.tutorId == me() && d.prestadorId != me()
+          && tutor.papel == 'tutor' && d.tutorNome == tutor.nome
+          && pet.donoId == me()
+          // Prestador atende a espécie e o porte do pet (espelho de atendePet em src/lib/atendimento.ts).
+          && (!('especies' in prest) || pet.especie in prest.especies)
+          && (!('portes' in prest) || pet.porte in prest.portes)
+          && prest.papel == 'prestador' && prest.get('onboarded', false) == true
+          && d.prestadorNome == prest.nome
+          && d.tipo in prest.get('servicos', [])
+          && valorOk(d, prest.get('precos', {}))
+          && petShopOk(d)
+          && d.agendadoPara is timestamp && d.agendadoPara > request.time - duration.value(1, 'h')
+          && d.status == 'aguardando' && d.avaliado == false
+          && d.tempos.keys().hasOnly(['aguardando']) && d.tempos.aguardando == request.time
+          // A reserva do horário na agenda do prestador vem no mesmo batch.
+          && existsAfter(doc_('ocupacoes', id));
+      }
+
+      function transicaoOk() {
+        let de = resource.data.status;
+        let para = request.resource.data.status;
+        let ehPrestador = me() == resource.data.prestadorId;
+        let ehTutor = me() == resource.data.tutorId;
+        return (ehPrestador && de == 'aguardando' && para in ['aceito', 'recusado'])
+          // Sem resposta em 48 h ou até o horário do serviço (espelho de prazoResposta em format.ts).
+          || (de == 'aguardando' && para == 'expirado'
+              && (request.time >= resource.data.tempos.aguardando + duration.value(48, 'h')
+                  || request.time >= resource.data.agendadoPara))
+          || (ehPrestador && proximo(resource.data.tipo, de) == para)
+          || (ehTutor && de in ['aguardando', 'aceito'] && para == 'cancelado');
+      }
+
+      // Transições que contam nas estatísticas do prestador precisam vir com o incremento (mesmo batch).
+      function statsOk() {
+        let de = resource.data.status;
+        let para = request.resource.data.status;
+        let conta = (de == 'aguardando' && para == 'aceito') || para == 'concluido' || (de == 'aceito' && para == 'cancelado')
+          || para == 'expirado';
+        return !conta || getAfter(doc_('users', resource.data.prestadorId)).data.get('statsPedido', '') == id + ':' + para;
+      }
+
+      allow read: if isParte(resource.data) || isAdmin();
+
+      allow create: if signedIn() && criacaoOk(request.resource.data);
+
+      allow update: if isParte(resource.data)
+        && changed().hasOnly(['status', 'tempos'])
+        && request.resource.data.tempos.diff(resource.data.tempos).affectedKeys().hasOnly([request.resource.data.status])
+        && request.resource.data.tempos[request.resource.data.status] == request.time
+        && transicaoOk() && statsOk()
+        // Check-in no endereço antes de sair de "a caminho"; check-out junto com a conclusão.
+        && (resource.data.status != 'a_caminho' || exists(presenca('checkin')))
+        && (request.resource.data.status != 'concluido' || existsAfter(presenca('checkout')))
+        // Cancelou/recusou/expirou: o horário volta a ficar livre (ocupação removida no mesmo batch).
+        && (!(request.resource.data.status in ['cancelado', 'recusado', 'expirado']) || !existsAfter(doc_('ocupacoes', id)));
+
+      // Fotos durante o serviço: só as partes veem; só o prestador envia, com o serviço ativo
+      // (espelho de STATUS_COM_FOTO em src/lib/fotos.ts).
+      match /fotos/{fotoId} {
+        function pedido() {
+          return get(doc_('pedidos', id)).data;
+        }
+
+        allow read: if signedIn() && (me() == pedido().tutorId || me() == pedido().prestadorId);
+
+        allow create: if signedIn() && me() == pedido().prestadorId
+          && pedido().status in ['aceito', 'a_caminho', 'em_andamento', 'no_petshop', 'servico_iniciado', 'pronto_retorno', 'retornando']
+          && request.resource.data.keys().hasOnly(['autorId', 'imagem', 'legenda', 'criadoEm'])
+          && request.resource.data.autorId == me()
+          && request.resource.data.imagem is string && request.resource.data.imagem.size() <= 400000
+          && request.resource.data.legenda is string && request.resource.data.legenda.size() <= 200
+          && request.resource.data.criadoEm == request.time;
+
+        // O prestador pode apagar uma foto enviada por engano enquanto o serviço está ativo.
+        allow delete: if signedIn() && me() == resource.data.autorId
+          && pedido().status in ['aceito', 'a_caminho', 'em_andamento', 'no_petshop', 'servico_iniciado', 'pronto_retorno', 'retornando'];
+      }
+
+      // Check-in (chegou para buscar o pet) e check-out (devolveu): só o prestador, uma vez cada,
+      // na etapa certa. Guarda só a distância até o endereço do tutor, nunca coordenadas
+      // (espelho de src/lib/presenca.ts; a distância é informada pelo aparelho).
+      match /presenca/{tipo} {
+        function pedido() {
+          return get(doc_('pedidos', id)).data;
+        }
+
+        allow read: if signedIn() && (me() == pedido().tutorId || me() == pedido().prestadorId);
+
+        allow create: if signedIn() && me() == pedido().prestadorId
+          && request.resource.data.keys().hasOnly(['em', 'distanciaM', 'precisaoM'])
+          && request.resource.data.em == request.time
+          && (request.resource.data.distanciaM == null
+              || (request.resource.data.distanciaM is int && request.resource.data.distanciaM >= 0
+                  && request.resource.data.distanciaM <= 2200))
+          && (request.resource.data.precisaoM == null || request.resource.data.precisaoM is int)
+          && ((tipo == 'checkin' && pedido().status == 'a_caminho')
+              || (tipo == 'checkout' && pedido().status in ['em_andamento', 'retornando']));
+      }
+
+      // Marca como avaliado junto com a criação da review (mesma transação).
+      allow update: if signedIn() && me() == resource.data.tutorId
+        && changed().hasOnly(['avaliado']) && request.resource.data.avaliado == true
+        && existsAfter(doc_('reviews', id));
+    }
+
+    // Horário reservado de um prestador: público (tutores precisam ver), sem dados do tutor.
+    // Nasce com o pedido (mesmo início/fim) e só sai quando o pedido é cancelado ou recusado.
+    match /ocupacoes/{id} {
+      function pedidoDepois() {
+        return getAfter(doc_('pedidos', id)).data;
+      }
+
+      allow read: if signedIn();
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['prestadorId', 'inicio', 'fim'])
+        && pedidoDepois().tutorId == me()
+        && pedidoDepois().prestadorId == request.resource.data.prestadorId
+        && request.resource.data.inicio == pedidoDepois().agendadoPara
+        && request.resource.data.fim == pedidoDepois().agendadoPara
+             + duration.value(pedidoDepois().duracaoMin == null ? 60 : pedidoDepois().duracaoMin, 'm');
+
+      allow delete: if signedIn()
+        && pedidoDepois().status in ['cancelado', 'recusado', 'expirado']
+        && (me() == pedidoDepois().tutorId || me() == pedidoDepois().prestadorId);
+    }
+
+    // ---------- Chat ----------
+    // Uma conversa por par tutor ↔ prestador (id = uids em ordem, separados por "_").
+    // Só nasce/atualiza ligada a um pedido entre os dois: ninguém abre conversa sem ter pedido.
+    match /conversas/{cid} {
+      function membro() {
+        return signedIn() && me() in resource.data.participantes;
+      }
+
+      // O pedido citado (ou criado no mesmo batch) é entre os dois participantes.
+      function pedidoDosDois(d) {
+        let p = getAfter(doc_('pedidos', d.pedidoId)).data;
+        return d.participantes.hasAll([p.tutorId, p.prestadorId]);
+      }
+
+      allow read: if membro();
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['participantes', 'info', 'pedidoId'])
+        && request.resource.data.participantes is list && request.resource.data.participantes.size() == 2
+        && me() in request.resource.data.participantes
+        && cid == request.resource.data.participantes[0] + '_' + request.resource.data.participantes[1]
+        && request.resource.data.participantes[0] < request.resource.data.participantes[1]
+        && request.resource.data.info.keys().hasOnly(request.resource.data.participantes)
+        && pedidoDosDois(request.resource.data);
+
+      allow update: if membro()
+        && request.resource.data.participantes == resource.data.participantes
+        && changed().hasOnly(['info', 'pedidoId', 'ultimaMensagem', 'ultimoRemetente', 'atualizadoEm', 'lidoEm'])
+        && (!changed().hasAny(['pedidoId']) || pedidoDosDois(request.resource.data))
+        && (!changed().hasAny(['info']) || request.resource.data.info.keys().hasOnly(resource.data.participantes))
+        // Cada um marca só a própria leitura.
+        && (!changed().hasAny(['lidoEm'])
+            || request.resource.data.lidoEm.diff(resource.data.get('lidoEm', {})).affectedKeys().hasOnly([me()]))
+        // Resumo da última mensagem: só quem enviou, no mesmo batch da mensagem.
+        && (!changed().hasAny(['ultimaMensagem', 'ultimoRemetente', 'atualizadoEm'])
+            || (request.resource.data.ultimoRemetente == me()
+                && request.resource.data.atualizadoEm == request.time
+                && request.resource.data.ultimaMensagem is string
+                && request.resource.data.ultimaMensagem.size() <= 200));
+
+      match /mensagens/{mid} {
+        function ehMembro() {
+          return signedIn() && me() in get(doc_('conversas', cid)).data.participantes;
+        }
+
+        allow read: if ehMembro();
+        allow create: if ehMembro()
+          && request.resource.data.keys().hasOnly(['remetenteId', 'texto', 'criadoEm'])
+          && request.resource.data.remetenteId == me()
+          && request.resource.data.texto is string
+          && request.resource.data.texto.size() > 0 && request.resource.data.texto.size() <= 2000
+          && request.resource.data.criadoEm == request.time;
+      }
+    }
+
+    // Endereço e telefone do tutor: o prestador só lê depois de aceitar e enquanto o pedido está ativo.
+    match /pedidoPrivado/{id} {
+      function pedido() {
+        return get(doc_('pedidos', id)).data;
+      }
+
+      allow read: if signedIn() && (me() == resource.data.tutorId
+        || (me() == resource.data.prestadorId
+            && pedido().status in ['aceito', 'a_caminho', 'em_andamento', 'no_petshop', 'servico_iniciado', 'pronto_retorno', 'retornando']));
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['tutorId', 'prestadorId', 'endereco', 'telefone', 'geo'])
+        && (!('geo' in request.resource.data) || (request.resource.data.geo.keys().hasOnly(['lat', 'lng', 'precisa'])
+            && request.resource.data.geo.lat is number && request.resource.data.geo.lng is number
+            && request.resource.data.geo.precisa is bool))
+        && request.resource.data.tutorId == me()
+        && getAfter(doc_('pedidos', id)).data.tutorId == me()
+        && getAfter(doc_('pedidos', id)).data.prestadorId == request.resource.data.prestadorId;
+
+      // Tutor apaga o próprio endereço/telefone de pedidos encerrados (exclusão da conta).
+      allow delete: if signedIn() && me() == resource.data.tutorId
+        && pedido().status in ['concluido', 'cancelado', 'recusado', 'expirado'];
+    }
+
+    // ---------- Relatos de problema ----------
+    // Um por pessoa por pedido (id = pedidoId_autorId), só de quem participou do pedido.
+    // Só o autor e admins leem; só admins mudam o status e respondem (espelho de src/lib/problemas.ts).
+    match /problemas/{pid} {
+      allow get: if signedIn() && (pid.split('_')[1] == me() || isAdmin());
+      allow list: if isAdmin() || (signedIn() && resource.data.autorId == me());
+
+      allow create: if signedIn()
+        && pid == request.resource.data.pedidoId + '_' + me()
+        && request.resource.data.keys().hasOnly(['pedidoId', 'autorId', 'autorNome', 'papelAutor', 'contraId', 'contraNome',
+                                                 'categoria', 'descricao', 'status', 'criadoEm'])
+        && request.resource.data.autorId == me()
+        && request.resource.data.status == 'aberto'
+        && request.resource.data.criadoEm == request.time
+        && request.resource.data.descricao is string
+        && request.resource.data.descricao.size() >= 10 && request.resource.data.descricao.size() <= 1000
+        && relatoOk(get(doc_('pedidos', request.resource.data.pedidoId)).data, request.resource.data);
+
+      function relatoOk(p, d) {
+        let tutor = p.tutorId == me();
+        return (tutor || p.prestadorId == me())
+          && p.status != 'aguardando'
+          && d.papelAutor == (tutor ? 'tutor' : 'prestador')
+          && d.autorNome == (tutor ? p.tutorNome : p.prestadorNome)
+          && d.contraId == (tutor ? p.prestadorId : p.tutorId)
+          && d.contraNome == (tutor ? p.prestadorNome : p.tutorNome)
+          && d.categoria in (tutor
+               ? ['atraso', 'nao_compareceu', 'pet_ferido', 'pet_perdido', 'comportamento', 'cobranca', 'outro']
+               : ['pet_agressivo', 'tutor_ausente', 'endereco_errado', 'pet_ferido', 'comportamento', 'cobranca', 'outro']);
+      }
+
+      allow update: if isAdmin()
+        && changed().hasOnly(['status', 'resposta', 'analisadoEm'])
+        && request.resource.data.status in ['em_analise', 'resolvido']
+        && request.resource.data.analisadoEm == request.time
+        && request.resource.data.get('resposta', '') is string && request.resource.data.get('resposta', '').size() <= 1000
+        && (request.resource.data.status != 'resolvido' || request.resource.data.get('resposta', '').size() > 0);
+
+      allow delete: if isAdmin();
+    }
+
+    // ---------- Avaliações ----------
+    // Uma por pedido (id = id do pedido), só pelo tutor, só com o pedido concluído.
+    match /reviews/{pedidoId} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['tutorId', 'tutorNome', 'prestadorId', 'nota', 'comentario', 'criadoEm'])
+        && request.resource.data.tutorId == me()
+        && get(doc_('pedidos', pedidoId)).data.tutorId == me()
+        && get(doc_('pedidos', pedidoId)).data.status == 'concluido'
+        && get(doc_('pedidos', pedidoId)).data.prestadorId == request.resource.data.prestadorId
+        && request.resource.data.nota is int && request.resource.data.nota >= 1 && request.resource.data.nota <= 5
+        && request.resource.data.comentario is string && request.resource.data.comentario.size() <= 500
+        && request.resource.data.criadoEm == request.time;
+      // Exclusão da conta: a avaliação fica (entra na média do prestador), sem o nome de quem avaliou.
+      allow update: if signedIn() && resource.data.tutorId == me()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['tutorNome'])
+        && request.resource.data.tutorNome == 'Usuário removido';
+      allow delete: if isAdmin();
+    }
+  }
+}

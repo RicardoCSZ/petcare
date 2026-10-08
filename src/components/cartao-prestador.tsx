@@ -1,0 +1,60 @@
+import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
+import { Pressable, Text, View } from 'react-native';
+
+import { brl } from '@/lib/format';
+import type { Perfil } from '@/lib/types';
+
+import { BotaoFavorito } from './botao-favorito';
+import { Avatar, Cartao, Nota, cores } from './ui';
+import { SelosServicos } from './visual';
+
+/** Cartão da tela 7: foto, nota, serviços, experiência, local, preço e "Selecionar". */
+export function CartaoPrestador({
+  prestador,
+  preco,
+  onSelecionar,
+  ocupado,
+}: {
+  prestador: Perfil;
+  preco: number | null;
+  onSelecionar: () => void;
+  ocupado?: boolean;
+}) {
+  return (
+    <Cartao onPress={() => router.push(`/prestador-perfil/${prestador.id}`)} style={{ gap: 10 }}>
+      <View style={{ flexDirection: 'row', gap: 12 }}>
+        <Avatar foto={prestador.foto} nome={prestador.nome} tamanho={60} />
+        <View style={{ flex: 1, gap: 4 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Text style={{ fontSize: 16, fontWeight: '800', color: cores.texto, flex: 1 }}>
+              {prestador.nome} {prestador.verificado && <Ionicons name="shield-checkmark" size={16} color={cores.primaria} />}
+            </Text>
+            <BotaoFavorito prestadorId={prestador.id} />
+          </View>
+          <Nota nota={prestador.avaliacao} total={prestador.aceitos ?? 0} rotulo="serviços" />
+          <SelosServicos servicos={prestador.servicos ?? []} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <Ionicons name="ribbon-outline" size={14} color={cores.textoSuave} />
+            <Text style={{ color: cores.textoSuave, fontSize: 13 }}>{prestador.anosExperiencia ?? 0} anos de experiência</Text>
+          </View>
+        </View>
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flex: 1 }}>
+          <Ionicons name="location-outline" size={14} color={cores.textoSuave} />
+          <Text style={{ color: cores.textoSuave, fontSize: 13 }} numberOfLines={1}>
+            {[prestador.bairro, prestador.cidade].filter(Boolean).join(', ')}
+          </Text>
+        </View>
+        {preco != null && <Text style={{ fontWeight: '800', color: cores.texto, marginRight: 10 }}>{brl(preco)}</Text>}
+        <Pressable
+          onPress={onSelecionar}
+          disabled={ocupado}
+          style={({ pressed }) => ({ backgroundColor: cores.primaria, paddingHorizontal: 18, paddingVertical: 9, borderRadius: 10, opacity: pressed || ocupado ? 0.7 : 1 })}>
+          <Text style={{ color: '#fff', fontWeight: '700' }}>{ocupado ? 'Enviando…' : 'Selecionar'}</Text>
+        </Pressable>
+      </View>
+    </Cartao>
+  );
+}

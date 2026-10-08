@@ -1,0 +1,39 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getApp, getApps, initializeApp } from 'firebase/app';
+import { getAuth, initializeAuth, type Auth } from 'firebase/auth';
+import { getFirestore } from 'firebase/firestore';
+import { Platform } from 'react-native';
+
+const firebaseConfig = {
+  apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY,
+  authDomain: process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN,
+  projectId: process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID,
+  storageBucket: process.env.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: process.env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
+  appId: process.env.EXPO_PUBLIC_FIREBASE_APP_ID,
+};
+
+export const isFirebaseConfigured = Boolean(firebaseConfig.apiKey && firebaseConfig.projectId);
+
+// Sem chaves, getAuth lança auth/invalid-api-key no import e derruba o app (e o export web).
+// O placeholder deixa o app subir até a tela "Firebase não configurado" (src/app/index.tsx).
+const app = getApps().length
+  ? getApp()
+  : initializeApp(isFirebaseConfigured ? firebaseConfig : { ...firebaseConfig, apiKey: 'nao-configurado', projectId: 'nao-configurado' });
+
+function createAuth(): Auth {
+  if (Platform.OS === 'web') return getAuth(app);
+  // getReactNativePersistence only exists in the react-native build of firebase/auth,
+  // so it is absent from the default type definitions.
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { getReactNativePersistence } = require('firebase/auth');
+  try {
+    return initializeAuth(app, { persistence: getReactNativePersistence(AsyncStorage) });
+  } catch {
+    // Already initialized (fast refresh).
+    return getAuth(app);
+  }
+}
+
+export const auth = createAuth();
+export const db = getFirestore(app);

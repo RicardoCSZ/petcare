@@ -1,0 +1,88 @@
+import { doc, onSnapshot, serverTimestamp, setDoc, type Timestamp } from 'firebase/firestore';
+
+import { db } from './firebase';
+
+/** Mude a data quando os termos mudarem: todo mundo aceita a nova versão na próxima abertura. */
+export const VERSAO_TERMOS = '2026-10-08';
+
+/** Troque pelo e-mail real de atendimento antes de publicar nas lojas. */
+export const EMAIL_SUPORTE = 'suporte@petcare.app';
+
+export interface Consentimento {
+  versao: string;
+  aceitoEm?: Timestamp;
+}
+
+/** consents/{uid}: versão dos termos aceita e quando (hora do servidor). */
+export function watchConsentimento(uid: string, cb: (c: Consentimento | null) => void) {
+  return onSnapshot(
+    doc(db, 'consents', uid),
+    (snap) => cb(snap.exists() ? (snap.data() as Consentimento) : null),
+    () => cb(null),
+  );
+}
+
+export function aceitarTermos(uid: string) {
+  return setDoc(doc(db, 'consents', uid), { versao: VERSAO_TERMOS, aceitoEm: serverTimestamp() });
+}
+
+export const TERMOS: { titulo: string; texto: string }[] = [
+  {
+    titulo: '1. O que é o PetCare',
+    texto:
+      'O PetCare é uma plataforma que aproxima tutores de pets e prestadores de serviço: passeadores, motoristas que levam o pet ao pet shop e cuidadores (pet sitters). O PetCare não é empregador dos prestadores e não presta, ele próprio, os serviços. A contratação acontece diretamente entre o tutor e o prestador.',
+  },
+  {
+    titulo: '2. Conta',
+    texto:
+      'Para usar o app é preciso ter 18 anos ou mais e informar dados verdadeiros. Você é responsável pelo uso da sua conta e deve manter sua senha em sigilo. Você pode excluir sua conta a qualquer momento em Perfil › Excluir conta.',
+  },
+  {
+    titulo: '3. Valores e pagamento',
+    texto:
+      'Os valores mostrados no app são calculados a partir dos preços informados pelo prestador. Nesta versão o pagamento é combinado e feito diretamente entre tutor e prestador; o PetCare não intermedeia pagamentos.',
+  },
+  {
+    titulo: '4. Compromissos do prestador',
+    texto:
+      'Informar dados, experiência e documentos verdadeiros; cumprir os serviços aceitos; fazer check-in ao buscar o pet e check-out ao devolvê-lo, no endereço do tutor; conduzir o pet sempre com coleira e guia e nunca soltá-lo em via pública; não dar alimentos, petiscos ou remédios sem autorização do tutor; avisar o tutor imediatamente sobre qualquer incidente (fuga, briga, ferimento, mal-estar); usar as fotos do serviço apenas para mostrar o pet ao tutor.',
+  },
+  {
+    titulo: '5. Compromissos do tutor',
+    texto:
+      'Informar com precisão porte, temperamento, vacinas e necessidades especiais do pet, inclusive se ele é reativo ou agressivo com pessoas ou outros animais; manter as vacinas em dia; entregar o pet com coleira e guia em bom estado; manter endereço e telefone atualizados; cumprir o que foi combinado com o prestador.',
+  },
+  {
+    titulo: '6. Verificação e avaliações',
+    texto:
+      'O selo "Verificado" indica que os documentos enviados pelo prestador foram conferidos pela equipe do PetCare. Ele não garante a conduta do prestador nem substitui a avaliação do próprio tutor. As avaliações são feitas pelo tutor depois de um serviço concluído e devem ser verdadeiras e respeitosas.',
+  },
+  {
+    titulo: '7. Cancelamentos',
+    texto:
+      'O tutor pode cancelar um pedido antes de o serviço começar. O prestador pode recusar pedidos. Pedidos não respondidos em 48 horas (ou até o horário do serviço, o que vier antes) expiram e o horário é liberado. Cancelamentos depois do aceite e pedidos sem resposta aparecem nas estatísticas do perfil do prestador.',
+  },
+  {
+    titulo: '8. Privacidade e proteção de dados (LGPD)',
+    texto:
+      'Tratamos os dados necessários para o app funcionar: nome, foto, e-mail, telefone, endereço e CEP; os dados dos seus pets; as fotos enviadas durante os serviços e as mensagens do chat. Dos prestadores, também o CPF e as fotos dos documentos de verificação (identidade, selfie, comprovante de residência, antecedentes e CNH), que só a equipe de verificação vê. Seu telefone e endereço só são liberados ao prestador depois que ele aceita o pedido, e apenas enquanto o serviço está em andamento. A localização do prestador é lida apenas no check-in e no check-out, e só a distância até o endereço do tutor é guardada. Os dados ficam armazenados no Google Firebase, e as notificações são entregues pelo serviço da Expo. Você pode pedir acesso, correção ou exclusão dos seus dados (LGPD, art. 18).',
+  },
+  {
+    titulo: '9. Exclusão da conta',
+    texto:
+      'Ao excluir a conta, apagamos seu perfil, login, pets, telefone, endereço, favoritos, documentos de verificação e aparelhos cadastrados para notificação. Pedidos já realizados e mensagens trocadas continuam no histórico da outra pessoa envolvida, com o seu nome, e suas avaliações passam a aparecer como de "Usuário removido". A exclusão só é possível sem pedidos em andamento.',
+  },
+  {
+    titulo: '10. Emergências',
+    texto:
+      'O PetCare não é um serviço de emergência. Se o pet se ferir ou passar mal, procure um veterinário de plantão e avise o tutor imediatamente. Em situações de risco a pessoas, ligue 190 (Polícia) ou 192 (SAMU).',
+  },
+  {
+    titulo: '11. Alterações',
+    texto: 'Estes termos podem ser atualizados. Quando isso acontecer, o app pedirá que você leia e aceite a nova versão para continuar usando.',
+  },
+  {
+    titulo: '12. Contato',
+    texto: `Problemas num serviço podem ser relatados no próprio pedido ("Relatar um problema"): só a equipe do PetCare vê o relato. Dúvidas, pedidos sobre seus dados ou denúncias: ${EMAIL_SUPORTE}.`,
+  },
+];

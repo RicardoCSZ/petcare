@@ -1,0 +1,68 @@
+import { EmailAuthProvider, deleteUser, reauthenticateWithCredential, type User } from 'firebase/auth';
+import { collection, deleteDoc, doc, getDoc, getDocs, query, updateDoc, where } from 'firebase/firestore';
+
+import { db } from './firebase';
+import { reautenticarGoogle, sairDoGoogle } from './googleAuth';
+import { statusFinais } from './format';
+import type { Pedido } from './types';
+
+/**
+ * Exclusão de conta pelo próprio app (exigência da Google Play e direito do titular na LGPD).
+ * Sem servidor: o aparelho apaga, um a um, os documentos que as regras deixam o dono apagar,
+ * e por último o login. Pedidos e mensagens ficam no histórico da outra parte (ver termos, item 9).
+ */
+
+export const TIPOS_DOC = ['identidade', 'selfie', 'antecedentes', 'residencia', 'cnh'] as const;
+export const NOME_REMOVIDO = 'Usuário removido';
+
+export const entrouComSenha = (user: User) => user.providerData.some((p) => p.providerId === 'password');
+
+/** Pedidos que ainda não terminaram (bloqueiam a exclusão). */
+export async function pedidosAtivos(uid: string) {
+  const [comoTutor, comoPrestador] = await Promise.all(
+    (['tutorId', 'prestadorId'] as const).map((campo) => getDocs(query(collection(db, 'pedidos'), where(campo, '==', uid)))),
+  );
+  return [...comoTutor.docs, ...comoPrestador.docs]
+    .map((d) => ({ id: d.id, ...d.data() }) as Pedido)
+    .filter((p) => !statusFinais.includes(p.status));
+}
+
+/** O Firebase só exclui o login com uma autenticação recente: senha de novo, ou o Google de novo. */
+export async function confirmarIdentidade(user: User, senha: string): Promise<boolean> {
+  if (entrouComSenha(user)) {
+    await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email ?? '', senha));
+    return true;
+  }
+  return reautenticarGoogle(user);
+}
+
+/** Chamar só depois de confirmarIdentidade e sem pedidos ativos. */
+export async function excluirConta(user: User) {
+  const uid = user.uid;
+  if ((await pedidosAtivos(uid)).length) {
+    throw Object.assign(new Error('pedidos ativos'), { code: 'conta/pedidos-ativos' });
+  }
+
+  // Sem selo antes de apagar os documentos (as regras só deixam apagar documentos sem o selo).
+  const perfil = await getDoc(doc(db, 'users', uid));
+  if (perfil.data()?.verificado) await updateDoc(perfil.ref, { verificado: false });
+
+  const [pets, privados, reviews] = await Promise.all([
+    getDocs(query(collection(db, 'pets'), where('donoId', '==', uid))),
+    getDocs(query(collection(db, 'pedidoPrivado'), where('tutorId', '==', uid))),
+    getDocs(query(collection(db, 'reviews'), where('tutorId', '==', uid))),
+  ]);
+
+  // Um por vez em paralelo (não em lote): várias regras leem o pedido, e um lote estouraria o limite de leituras.
+  await Promise.all([
+    ...pets.docs.map((d) => deleteDoc(d.ref)),
+    ...privados.docs.map((d) => deleteDoc(d.ref)),
+    ...reviews.docs.map((d) => updateDoc(d.ref, { tutorNome: NOME_REMOVIDO })),
+    ...TIPOS_DOC.flatMap((t) => [deleteDoc(doc(db, 'verificacaoImagens', `${uid}_${t}`)), deleteDoc(doc(db, 'verificacaoDocs', `${uid}_${t}`))]),
+    ...['contacts', 'pushTokens', 'favoritos', 'consents'].map((c) => deleteDoc(doc(db, c, uid))),
+  ]);
+  // Perfil por último: as regras acima não dependem dele, mas assim nada fica órfão se algo falhar antes.
+  await deleteDoc(doc(db, 'users', uid));
+  await deleteUser(user);
+  await sairDoGoogle();
+}

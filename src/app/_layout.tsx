@@ -1,0 +1,85 @@
+import { Stack } from 'expo-router/stack';
+import { StatusBar } from 'expo-status-bar';
+import { Platform, View } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+import { ProvedorMenu } from '@/components/contexto-menu';
+import { GerenciadorPush } from '@/components/gerenciador-push';
+import { MenuInferior, useMostrarMenu } from '@/components/menu-inferior';
+import { PortaTermos } from '@/components/termos';
+import { cores } from '@/components/ui';
+import { AuthProvider } from '@/context/AuthContext';
+
+// UI pensada para celular: no navegador, coluna centralizada com largura de celular.
+const WEB_MAX_WIDTH = 520;
+
+export default function RootLayout() {
+  return (
+    <SafeAreaProvider>
+      <AuthProvider>
+        <StatusBar style="dark" />
+        <GerenciadorPush />
+        <View style={{ flex: 1, backgroundColor: Platform.OS === 'web' ? '#EFE4D8' : cores.fundo }}>
+          <View
+            style={
+              Platform.OS === 'web'
+                ? { flex: 1, width: '100%', maxWidth: WEB_MAX_WIDTH, alignSelf: 'center', backgroundColor: cores.fundo }
+                : { flex: 1 }
+            }>
+            <PortaTermos>
+              <Navegacao />
+            </PortaTermos>
+          </View>
+        </View>
+      </AuthProvider>
+    </SafeAreaProvider>
+  );
+}
+
+/** Pilha de telas + menu inferior fixo (para quem já entrou). */
+function Navegacao() {
+  const mostrarMenu = useMostrarMenu();
+  return (
+    <ProvedorMenu visivel={mostrarMenu}>
+      <View style={{ flex: 1 }}>
+        <Stack
+          screenOptions={{
+            headerStyle: { backgroundColor: cores.fundo },
+            headerTintColor: cores.texto,
+            headerShadowVisible: false,
+            headerBackTitle: 'Voltar',
+            contentStyle: { backgroundColor: cores.fundo },
+          }}>
+          <Stack.Screen name="index" options={{ headerShown: false }} />
+          <Stack.Screen name="boas-vindas" options={{ headerShown: false }} />
+          <Stack.Screen name="login" options={{ headerShown: false }} />
+          <Stack.Screen name="cadastro" options={{ title: '' }} />
+          <Stack.Screen name="papel" options={{ headerShown: false }} />
+          <Stack.Screen name="meus-dados" options={{ title: 'Meus dados' }} />
+          <Stack.Screen name="tutor" options={{ headerShown: false }} />
+          <Stack.Screen name="prestador" options={{ headerShown: false }} />
+          <Stack.Screen name="pet/novo" options={{ title: 'Cadastrar Pet' }} />
+          <Stack.Screen name="pet/[id]" options={{ headerShown: false }} />
+          <Stack.Screen name="solicitar/passeio" options={{ title: 'Solicitar Passeio' }} />
+          <Stack.Screen name="solicitar/petshop" options={{ title: 'Levar ao Pet Shop' }} />
+          <Stack.Screen name="solicitar/petsitter" options={{ title: 'Cuidador de Pet' }} />
+          <Stack.Screen name="solicitar/prestador" options={{ title: 'Escolher prestador' }} />
+          <Stack.Screen name="pedido/[id]" options={{ title: 'Acompanhar serviço' }} />
+          <Stack.Screen name="prestador-perfil/[id]" options={{ title: 'Perfil do prestador' }} />
+          <Stack.Screen name="avaliacoes/[id]" options={{ title: 'Avaliações' }} />
+          <Stack.Screen name="petshop/[id]" options={{ title: 'Pet Shop' }} />
+          <Stack.Screen name="documentos" options={{ title: 'Verificação do prestador' }} />
+          <Stack.Screen name="admin" options={{ title: 'Analisar documentos' }} />
+          <Stack.Screen name="conversas" options={{ title: 'Conversas' }} />
+          <Stack.Screen name="favoritos" options={{ title: 'Meus favoritos' }} />
+          <Stack.Screen name="chat/[id]" options={{ title: '' }} />
+          <Stack.Screen name="termos" options={{ title: 'Termos e privacidade' }} />
+          <Stack.Screen name="excluir-conta" options={{ title: 'Excluir conta' }} />
+          <Stack.Screen name="problema/[id]" options={{ title: 'Relatar problema' }} />
+          <Stack.Screen name="admin-problemas" options={{ title: 'Problemas relatados' }} />
+        </Stack>
+      </View>
+      {mostrarMenu && <MenuInferior />}
+    </ProvedorMenu>
+  );
+}

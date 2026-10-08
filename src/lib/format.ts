@@ -1,0 +1,173 @@
+import type { Timestamp } from 'firebase/firestore';
+
+import type { ChavePreco, Pedido, Precos, ServicoPetShop, StatusPedido, TipoServico } from './types';
+
+export const TAXA_APP = 0.15;
+
+/** Divide um valor em centavos entre prestador e app. */
+export function dividirValor(centavos: number) {
+  const app = Math.round(centavos * TAXA_APP);
+  return { prestador: centavos - app, app };
+}
+
+export function brl(centavos: number) {
+  return (centavos / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+}
+
+export function dataHora(t: Timestamp | Date | undefined | null) {
+  if (!t) return '';
+  const d = t instanceof Date ? t : t.toDate();
+  return d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+}
+
+export function hora(t: Timestamp | undefined) {
+  return t ? t.toDate().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
+}
+
+export const servicoLabel: Record<TipoServico, { emoji: string; titulo: string }> = {
+  passeio: { emoji: '🐕', titulo: 'Passeio' },
+  transporte: { emoji: '🚗', titulo: 'Transporte Pet Shop' },
+  petsitter: { emoji: '🏠', titulo: 'Pet Sitter' },
+};
+
+export const chavePrecoLabel: Record<ChavePreco, string> = {
+  passeio30: 'Passeio 30 min (e cada meia hora extra)',
+  passeio60: 'Passeio 1 hora (cobrado por hora)',
+  transporte: 'Transporte (ida e volta)',
+  petsitter: 'Visita de pet sitter',
+};
+
+/** Chaves de preço que cada serviço exige no perfil do prestador. */
+export const chavesDoServico: Record<TipoServico, ChavePreco[]> = {
+  passeio: ['passeio30', 'passeio60'],
+  transporte: ['transporte'],
+  petsitter: ['petsitter'],
+};
+
+/** Durações de passeio aceitas: de 30 min a 4 h, de meia em meia hora (espelhado em firestore.rules). */
+export const DURACAO_MIN = 30;
+export const DURACAO_MAX = 240;
+
+/** "30 min", "1h", "1h30" */
+export function textoDuracao(min: number) {
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  if (!h) return `${m} min`;
+  return m ? `${h}h${String(m).padStart(2, '0')}` : `${h}h`;
+}
+
+export interface Orcamento {
+  /** Centavos. */
+  valor: number;
+  /** Passeio: horas inteiras (preço de 1 h cada) + meia hora extra (preço de 30 min). */
+  horas?: number;
+  meias?: number;
+}
+
+/**
+ * Preço do serviço para um prestador, ou null se ele não cobra essa variação.
+ * Passeio: horas × preço de 1 h + (meia hora extra ? preço de 30 min : 0). As regras refazem a conta.
+ */
+export function orcamento(precos: Precos | undefined, tipo: TipoServico, duracaoMin?: number | null): Orcamento | null {
+  if (tipo !== 'passeio') {
+    const v = precos?.[tipo];
+    return v != null ? { valor: v } : null;
+  }
+  const d = duracaoMin ?? 60;
+  const horas = Math.floor(d / 60);
+  const meias = d % 60 ? 1 : 0;
+  const p60 = precos?.passeio60;
+  const p30 = precos?.passeio30;
+  if ((horas && p60 == null) || (meias && p30 == null)) return null;
+  return { valor: horas * (p60 ?? 0) + meias * (p30 ?? 0), horas, meias };
+}
+
+export const servicoPetShopLabel: Record<ServicoPetShop, { emoji: string; titulo: string }> = {
+  banho: { emoji: '🛁', titulo: 'Banho' },
+  tosa: { emoji: '✂️', titulo: 'Tosa' },
+  banho_tosa: { emoji: '✂️', titulo: 'Banho + Tosa' },
+  veterinario: { emoji: '🩺', titulo: 'Veterinário' },
+  unhas: { emoji: '💅', titulo: 'Corte de unhas' },
+  higiene: { emoji: '🦷', titulo: 'Higiene' },
+};
+
+export function statusLabel(status: StatusPedido, tipo: TipoServico) {
+  const map: Record<StatusPedido, string> = {
+    aguardando: 'Aguardando prestador',
+    aceito: 'Aceito',
+    recusado: 'Recusado',
+    expirado: 'Sem resposta',
+    a_caminho: 'Prestador a caminho',
+    em_andamento: tipo === 'petsitter' ? 'Cuidado em andamento' : 'Passeio em andamento',
+    no_petshop: 'Chegou ao Pet Shop',
+    servico_iniciado: 'Serviço iniciado',
+    pronto_retorno: 'Pronto para retornar',
+    retornando: 'Retornando para casa',
+    concluido: 'Concluído',
+    cancelado: 'Cancelado',
+  };
+  return map[status];
+}
+
+/** Rótulo do botão que o prestador toca para ir ao próximo status. */
+export const acaoPrestador: Partial<Record<StatusPedido, string>> = {
+  a_caminho: 'Estou a caminho',
+  em_andamento: 'Iniciar',
+  no_petshop: 'Cheguei ao Pet Shop',
+  servico_iniciado: 'Serviço iniciado',
+  pronto_retorno: 'Pet pronto',
+  retornando: 'Voltando para casa',
+  concluido: 'Concluir',
+};
+
+/**
+ * Sequência de status de cada serviço depois de aceito.
+ * Espelhada em firestore.rules (função proximo) — mantenha as duas iguais.
+ */
+export const fluxoStatus: Record<TipoServico, StatusPedido[]> = {
+  passeio: ['aguardando', 'aceito', 'a_caminho', 'em_andamento', 'concluido'],
+  petsitter: ['aguardando', 'aceito', 'a_caminho', 'em_andamento', 'concluido'],
+  transporte: ['aguardando', 'aceito', 'a_caminho', 'no_petshop', 'servico_iniciado', 'pronto_retorno', 'retornando', 'concluido'],
+};
+
+export function proximoStatus(tipo: TipoServico, atual: StatusPedido): StatusPedido | null {
+  if (atual === 'aguardando') return null; // aceitar/recusar é decisão, não avanço
+  const fluxo = fluxoStatus[tipo];
+  const i = fluxo.indexOf(atual);
+  return i >= 0 && i < fluxo.length - 1 ? fluxo[i + 1] : null;
+}
+
+export const statusFinais: StatusPedido[] = ['concluido', 'cancelado', 'recusado', 'expirado'];
+/** Terminaram sem o serviço acontecer. */
+export const statusDesfeitos: StatusPedido[] = ['cancelado', 'recusado', 'expirado'];
+
+/** O prestador tem 48 h para responder — ou até o horário do serviço, o que vier antes. */
+export const HORAS_RESPOSTA = 48;
+
+/** Fim do prazo de resposta de um pedido aguardando (ms), ou null se ainda sem horário do servidor. */
+export function prazoResposta(p: Pick<Pedido, 'tempos' | 'agendadoPara'>) {
+  const criado = p.tempos.aguardando?.toMillis?.();
+  if (!criado) return null;
+  return Math.min(criado + HORAS_RESPOSTA * 3_600_000, p.agendadoPara.toMillis());
+}
+
+export function vencido(p: Pick<Pedido, 'status' | 'tempos' | 'agendadoPara'>, agora = Date.now()) {
+  const prazo = p.status === 'aguardando' ? prazoResposta(p) : null;
+  return prazo !== null && agora >= prazo;
+}
+export const ativo = (s: StatusPedido) => !statusFinais.includes(s);
+
+/** (11) 98888-7777 */
+export function mascaraTelefone(s: string) {
+  const d = s.replace(/\D/g, '').slice(0, 11);
+  if (d.length <= 2) return d ? `(${d}` : '';
+  if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
+  if (d.length <= 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+  return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+}
+
+/** "30,50" → 3050 centavos; inválido → null. */
+export function parseReais(txt: string): number | null {
+  const n = Number(txt.replace(/\./g, '').replace(',', '.'));
+  return Number.isFinite(n) && n > 0 ? Math.round(n * 100) : null;
+}

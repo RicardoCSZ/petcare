@@ -1,0 +1,92 @@
+import { dataHora, servicoPetShopLabel, statusLabel, textoDuracao } from './format';
+import { enviarPush } from './push';
+import type { Pedido, StatusPedido } from './types';
+
+/** Textos e destinatários das notificações push de cada evento do app. Nunca lançam erro. */
+
+const primeiro = (nome: string) => nome.split(' ')[0];
+
+function descricao(p: Pick<Pedido, 'tipo' | 'pet' | 'duracaoMin' | 'servicoPetShop'>) {
+  if (p.tipo === 'passeio') return `Passeio${p.duracaoMin ? ` de ${textoDuracao(p.duracaoMin)}` : ''} com ${p.pet.nome}`;
+  if (p.tipo === 'transporte') return `${p.servicoPetShop ? servicoPetShopLabel[p.servicoPetShop].titulo : 'Transporte'} de ${p.pet.nome}`;
+  return `Pet sitter para ${p.pet.nome}`;
+}
+
+/** Tutor fez um pedido → prestador. */
+export function avisarNovoPedido(p: Pedido) {
+  return enviarPush(p.prestadorId, {
+    titulo: 'Nova solicitação 🐾',
+    corpo: `${primeiro(p.tutorNome)} pediu: ${descricao(p)} · ${dataHora(p.agendadoPara)}`,
+    url: `/pedido/${p.id}`,
+  });
+}
+
+/** Tutor pediu um passeio recorrente → prestador (um aviso para a série toda). */
+export function avisarNovaSerie(prestadorId: string, tutorNome: string, petNome: string, n: number, primeiroId: string) {
+  return enviarPush(prestadorId, {
+    titulo: 'Passeios recorrentes 🔁',
+    corpo: `${primeiro(tutorNome)} pediu ${n} passeios com ${petNome}. Aceite a série de uma vez.`,
+    url: `/pedido/${primeiroId}`,
+  });
+}
+
+/** Mensagem curta para o tutor a cada etapa do serviço. */
+const textoParaTutor: Partial<Record<StatusPedido, (p: Pedido) => string>> = {
+  aceito: (p) => `${primeiro(p.prestadorNome)} aceitou: ${descricao(p)}.`,
+  recusado: (p) => `${primeiro(p.prestadorNome)} não pode atender. Escolha outro prestador.`,
+  expirado: (p) => `${primeiro(p.prestadorNome)} não respondeu a tempo: ${descricao(p).toLowerCase()}. Escolha outro prestador.`,
+  a_caminho: (p) => `${primeiro(p.prestadorNome)} está a caminho para buscar ${p.pet.nome}.`,
+  em_andamento: (p) => (p.tipo === 'petsitter' ? `${primeiro(p.prestadorNome)} começou a cuidar de ${p.pet.nome}.` : `${p.pet.nome} saiu para passear! 🐕`),
+  no_petshop: (p) => `${p.pet.nome} chegou ao ${p.petShopNome ?? 'pet shop'}.`,
+  servico_iniciado: (p) => `O serviço de ${p.pet.nome} começou no pet shop.`,
+  pronto_retorno: (p) => `${p.pet.nome} está pronto para voltar.`,
+  retornando: (p) => `${p.pet.nome} está voltando para casa.`,
+  concluido: (p) => `${descricao(p)} concluído. Conte como foi! ⭐`,
+};
+
+/** Mudança de status → a outra parte. Cancelamento é do tutor (avisa o prestador); o resto, do prestador. */
+export function avisarStatus(p: Pedido, para: StatusPedido) {
+  if (para === 'cancelado') {
+    return enviarPush(p.prestadorId, {
+      titulo: 'Pedido cancelado',
+      corpo: `${primeiro(p.tutorNome)} cancelou: ${descricao(p)} · ${dataHora(p.agendadoPara)}.`,
+      url: `/pedido/${p.id}`,
+    });
+  }
+  const texto = textoParaTutor[para];
+  if (!texto) return Promise.resolve();
+  return enviarPush(p.tutorId, { titulo: statusLabel(para, p.tipo), corpo: texto(p), url: `/pedido/${p.id}` });
+}
+
+export function avisarMensagem(paraUid: string, deNome: string, texto: string, conversaId: string) {
+  return enviarPush(paraUid, { titulo: primeiro(deNome), corpo: texto, url: `/chat/${conversaId}` });
+}
+
+export function avisarFoto(p: Pedido, legenda: string) {
+  return enviarPush(p.tutorId, {
+    titulo: `📷 Foto de ${p.pet.nome}`,
+    corpo: legenda.trim() || `${primeiro(p.prestadorNome)} enviou uma foto.`,
+    url: `/pedido/${p.id}`,
+  });
+}
+
+export function avisarAvaliacao(p: Pedido, nota: number) {
+  return enviarPush(p.prestadorId, {
+    titulo: `Nova avaliação ${'⭐'.repeat(nota)}`,
+    corpo: `${primeiro(p.tutorNome)} avaliou ${descricao(p).toLowerCase()}.`,
+    url: `/avaliacoes/${p.prestadorId}`,
+  });
+}
+
+/** Admin analisou um documento → prestador. */
+export function avisarDocumento(prestadorId: string, titulo: string, aprovado: boolean, motivo: string, verificado: boolean) {
+  return enviarPush(prestadorId, {
+    titulo: verificado ? 'Perfil verificado ✅' : aprovado ? 'Documento aprovado' : 'Documento recusado',
+    corpo: verificado
+      ? 'Você ganhou o selo de verificado e aparece primeiro para os tutores.'
+      : aprovado
+        ? `${titulo} foi aprovado.`
+        : `${titulo}: ${motivo}. Envie outra foto.`,
+    url: '/documentos',
+  });
+}

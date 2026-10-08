@@ -1,0 +1,610 @@
+// Testes das regras do Firestore contra o projeto real, com as contas demo.
+// mustFail precisa ser negado (permission-denied); mustPass precisa funcionar.
+// Uso: npm run check-rules   (depois de npm run seed e do deploy das regras)
+
+import {
+  addDoc,
+  arrayUnion,
+  collection,
+  deleteDoc,
+  deleteField,
+  increment,
+  doc,
+  getDoc,
+  getDocs,
+  query,
+  runTransaction,
+  serverTimestamp,
+  setDoc,
+  Timestamp,
+  updateDoc,
+  where,
+  writeBatch,
+} from 'firebase/firestore';
+
+import { demo, seedPassword, sessao } from './_firebase.mjs';
+
+seedPassword();
+let falhas = 0;
+
+// Conta ativa: cada uma tem sua própria instância do SDK (veja _firebase.mjs).
+let db;
+const login = async (email) => {
+  const s = await sessao(email);
+  db = s.db;
+  return s.uid;
+};
+const logout = async () => {};
+
+async function mustFail(rotulo, fn) {
+  try {
+    await fn();
+    falhas++;
+    console.log('FALHA (permitido):', rotulo);
+  } catch (e) {
+    const ok = e.code === 'permission-denied';
+    if (!ok) falhas++;
+    console.log(ok ? 'ok  ' : `FALHA (${e.code ?? e.message})`, rotulo);
+  }
+}
+
+async function mustPass(rotulo, fn) {
+  try {
+    await fn();
+    console.log('ok  ', rotulo);
+  } catch (e) {
+    falhas++;
+    console.log(`FALHA (${e.code ?? e.message})`, rotulo);
+  }
+}
+
+// ---------- Descobre ids ----------
+const joao = await login(demo('joao'));
+const prestJoao = (await getDoc(doc(db, 'users', joao))).data();
+await mustFail('prestador muda o próprio papel', () => updateDoc(doc(db, 'users', joao), { papel: 'tutor' }));
+await mustFail('prestador se dá nota 5', () => updateDoc(doc(db, 'users', joao), { avaliacao: 5, avaliacoes: 99 }));
+await mustPass('prestador edita a bio', () => updateDoc(doc(db, 'users', joao), { bio: prestJoao.bio ?? '' }));
+await logout();
+
+const carlos = await login(demo('carlos'));
+await mustFail('prestador não verificado se verifica', () => updateDoc(doc(db, 'users', carlos), { verificado: true }));
+await logout();
+const ana = await login(demo('ana'));
+await logout();
+
+const maria = await login(demo('maria'));
+const tutor = (await getDoc(doc(db, 'users', maria))).data();
+const pets = await getDocs(query(collection(db, 'pets'), where('donoId', '==', maria)));
+const pet = { id: pets.docs[0].id, ...pets.docs[0].data() };
+
+await mustFail('tutor lê contato do prestador', () => getDoc(doc(db, 'contacts', joao)));
+await mustFail('tutor edita perfil alheio', () => updateDoc(doc(db, 'users', joao), { nome: 'Hackeado' }));
+await mustFail('tutor muda nota do prestador sem review', () => updateDoc(doc(db, 'users', joao), { avaliacao: 1 }));
+await mustFail('telefone com campo extra em contacts', () => setDoc(doc(db, 'contacts', maria), { telefone: '1', cpf: '123' }));
+
+function pedidoBase(extra = {}) {
+  const p = {
+    tipo: 'passeio',
+    tutorId: maria,
+    tutorNome: tutor.nome,
+    prestadorId: joao,
+    prestadorNome: prestJoao.nome,
+    petId: pet.id,
+    pet: { nome: pet.nome, especie: pet.especie, raca: pet.raca, porte: pet.porte, pesoKg: pet.pesoKg, temperamento: pet.temperamento, vacinas: pet.vacinas, castrado: pet.castrado },
+    bairro: 'Pinheiros, São Paulo',
+    // Longe no futuro: pedidos de teste não ocupam a agenda real dos prestadores demo.
+    agendadoPara: Timestamp.fromMillis(Date.now() + 40 * 86_400_000),
+    duracaoMin: 60,
+    chavePreco: 'passeio',
+    horas: 1,
+    meias: 0,
+    valor: prestJoao.precos.passeio60,
+    petShopId: null,
+    petShopNome: null,
+    servicoPetShop: null,
+    valorPetShop: null,
+    status: 'aguardando',
+    tempos: { aguardando: serverTimestamp() },
+    avaliado: false,
+    ...extra,
+  };
+  if (p.tipo !== 'passeio') {
+    delete p.horas;
+    delete p.meias;
+  }
+  return p;
+}
+
+async function criar(extra, { ocupacao = true, fimErrado = false } = {}) {
+  const ref = doc(collection(db, 'pedidos'));
+  const b = writeBatch(db);
+  const p = pedidoBase(extra);
+  b.set(ref, p);
+  if (ocupacao) {
+    const fimMs = p.agendadoPara.toMillis() + (p.duracaoMin ?? 60) * 60_000 - (fimErrado ? 30 * 60_000 : 0);
+    b.set(doc(db, 'ocupacoes', ref.id), { prestadorId: p.prestadorId, inicio: p.agendadoPara, fim: Timestamp.fromMillis(fimMs) });
+  }
+  b.set(doc(db, 'pedidoPrivado', ref.id), { tutorId: maria, prestadorId: extra?.prestadorId ?? joao, endereco: 'Rua X, 1', telefone: '(11) 9' });
+  await b.commit();
+  return ref.id;
+}
+
+await mustFail('pedido com preço menor que o do prestador', () => criar({ valor: 100 }));
+await mustFail('pedido 30 min cobrando como 60', () => criar({ duracaoMin: 30 }));
+const { passeio30: p30, passeio60: p60 } = prestJoao.precos;
+await mustFail('1h30 cobrando só 1 h', () => criar({ duracaoMin: 90, horas: 1, meias: 1, valor: p60 }));
+await mustFail('1h30 declarado como 2 meias horas', () => criar({ duracaoMin: 90, horas: 0, meias: 3, valor: 3 * p30 }));
+await mustFail('passeio de 5 h', () => criar({ duracaoMin: 300, horas: 5, meias: 0, valor: 5 * p60 }));
+await mustFail('passeio de 45 min', () => criar({ duracaoMin: 45, horas: 0, meias: 1, valor: p30 }));
+await mustFail('transporte com horas de passeio', () => criar({ tipo: 'transporte', chavePreco: 'transporte', duracaoMin: null, valor: prestJoao.precos.transporte, horas: 1 }));
+await mustFail('pedido já concluído', () => criar({ status: 'concluido', tempos: { concluido: serverTimestamp() } }));
+await mustFail('pedido com pet inexistente', () => criar({ petId: 'nao-existe' }));
+await mustFail('passeio com prestador que não faz passeio', () => criar({ prestadorId: carlos, prestadorNome: 'Carlos Lima' }));
+await mustFail('pedido com nome de tutor falso', () => criar({ tutorNome: 'Outra Pessoa' }));
+await mustFail('pedido com campo extra', () => criar({ desconto: 50 }));
+await mustFail('série com id gigante', () => criar({ serieId: 'x'.repeat(41) }));
+await mustFail('série com id que não é texto', () => criar({ serieId: 123 }));
+await mustPass('passeio recorrente: 2 pedidos da mesma série', async () => {
+  const serieId = `steste${Date.now().toString(36)}`;
+  const semana = 7 * 86_400_000;
+  const a = await criar({ serieId });
+  const b = await criar({ serieId, agendadoPara: Timestamp.fromMillis(Date.now() + 40 * 86_400_000 + semana) });
+  // Não deixa a série de teste na agenda do prestador demo.
+  await ir('cancelado', undefined, { pedidoId: a });
+  await ir('cancelado', undefined, { pedidoId: b });
+});
+await mustFail('pedido sem reservar o horário', () => criar({}, { ocupacao: false }));
+await mustFail('reserva com fim errado', () => criar({}, { fimErrado: true }));
+await mustFail('reserva avulsa, sem pedido', () =>
+  setDoc(doc(db, 'ocupacoes', 'avulsa-teste'), { prestadorId: joao, inicio: Timestamp.now(), fim: Timestamp.now() }),
+);
+
+const petShops = await getDocs(collection(db, 'petShops'));
+if (petShops.size) {
+  const shop = petShops.docs[0];
+  const [servico, preco] = Object.entries(shop.data().servicos)[0];
+  const transporte = {
+    tipo: 'transporte', chavePreco: 'transporte', duracaoMin: null, valor: prestJoao.precos.transporte,
+    petShopId: shop.id, petShopNome: shop.data().nome, servicoPetShop: servico,
+  };
+  await mustFail('transporte com preço de pet shop adulterado', () => criar({ ...transporte, valorPetShop: preco - 1 }));
+  let idTransporte;
+  await mustPass('transporte válido', async () => {
+    idTransporte = await criar({ ...transporte, valorPetShop: preco });
+  });
+  // Não deixa pedido de teste pendurado na conta demo.
+  if (idTransporte) await ir('cancelado', undefined, { pedidoId: idTransporte });
+} else {
+  console.log('(sem pet shops: testes de transporte pulados — veja instruções do seed)');
+}
+
+let id;
+await mustPass('tutor cria passeio válido', async () => {
+  id = await criar();
+});
+await mustPass('tutor cria passeio de 1h30 com preço certo', async () => {
+  const id90 = await criar({ duracaoMin: 90, horas: 1, meias: 1, valor: p60 + p30 });
+  await mustFail('cancelar sem liberar o horário', () => ir('cancelado', undefined, { pedidoId: id90, liberar: false }));
+  await ir('cancelado', undefined, { pedidoId: id90 });
+});
+await mustFail('tutor apaga a reserva de pedido ativo', () => deleteDoc(doc(db, 'ocupacoes', id)));
+await mustFail('tutor aceita o próprio pedido', () => updateDoc(doc(db, 'pedidos', id), { status: 'aceito', 'tempos.aceito': serverTimestamp() }));
+await mustFail('tutor muda o valor depois', () => updateDoc(doc(db, 'pedidos', id), { valor: 1 }));
+await mustPass('tutor lê os dados privados', () => getDoc(doc(db, 'pedidoPrivado', id)));
+await logout();
+
+await login(demo('ana'));
+await mustFail('outro prestador lê o pedido', () => getDoc(doc(db, 'pedidos', id)));
+await mustFail('outro prestador aceita o pedido', () => updateDoc(doc(db, 'pedidos', id), { status: 'aceito', 'tempos.aceito': serverTimestamp() }));
+await mustFail('prestador lê pet do tutor', () => getDoc(doc(db, 'pets', pet.id)));
+await logout();
+
+await login(demo('joao'));
+const presencaRef = (pedidoId, tipo) => doc(db, 'pedidos', pedidoId, 'presenca', tipo);
+const presencaOk = (extra = {}) => ({ em: serverTimestamp(), distanciaM: 40, precisaoM: 12, ...extra });
+const checkIn = (pedidoId = id, extra) => setDoc(presencaRef(pedidoId, 'checkin'), presencaOk(extra));
+/** Transição como o app faz: status + horário, e o contador do prestador quando a transição conta. */
+async function ir(status, tempo = serverTimestamp(), { pedidoId = id, stats = true, extra = 1, marca, liberar = true, checkout = status === 'concluido' } = {}) {
+  const atual = (await getDoc(doc(db, 'pedidos', pedidoId))).data();
+  const contador =
+    atual.status === 'aguardando' && status === 'aceito' ? 'aceitos'
+    : status === 'concluido' ? 'concluidos'
+    : atual.status === 'aceito' && status === 'cancelado' ? 'cancelados'
+    : status === 'expirado' ? 'semResposta' : null;
+  const b = writeBatch(db);
+  b.update(doc(db, 'pedidos', pedidoId), { status, [`tempos.${status}`]: tempo });
+  if (checkout) b.set(presencaRef(pedidoId, 'checkout'), presencaOk());
+  if (liberar && ['cancelado', 'recusado', 'expirado'].includes(status)) b.delete(doc(db, 'ocupacoes', pedidoId));
+  if (contador && stats) {
+    b.update(doc(db, 'users', atual.prestadorId), { [contador]: increment(extra), statsPedido: marca ?? `${pedidoId}:${status}` });
+  }
+  await b.commit();
+}
+await mustFail('prestador lê endereço antes de aceitar', () => getDoc(doc(db, 'pedidoPrivado', id)));
+await mustFail('prestador pula direto para concluído', () => ir('concluido'));
+await mustFail('prestador aceita com horário falso', () => ir('aceito', Timestamp.fromMillis(Date.now() - 86400_000)));
+await mustFail('prestador aceita sem contar nas estatísticas', () => ir('aceito', undefined, { stats: false }));
+await mustFail('prestador conta 2 aceites de uma vez', () => ir('aceito', undefined, { extra: 2 }));
+await mustFail('prestador infla estatística sem transição', () =>
+  updateDoc(doc(db, 'users', joao), { aceitos: increment(1), statsPedido: `${id}:aceito` }),
+);
+await mustPass('prestador aceita', () => ir('aceito'));
+await mustFail('prestador reaproveita a marca do aceite', () =>
+  updateDoc(doc(db, 'users', joao), { concluidos: increment(1), statsPedido: `${id}:aceito` }),
+);
+await mustPass('prestador lê endereço depois de aceitar', async () => {
+  // A regra lê o status do pedido; logo após aceitar pode levar um instante.
+  for (let i = 0; ; i++) {
+    try {
+      return await getDoc(doc(db, 'pedidoPrivado', id));
+    } catch (e) {
+      if (i >= 3) throw e;
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+  }
+});
+await mustPass('prestador: a caminho', () => ir('a_caminho'));
+await mustFail('prestador volta status', () => ir('aceito'));
+await mustFail('sai de "a caminho" sem check-in', () => ir('em_andamento'));
+await mustFail('check-in guardando coordenadas', () => checkIn(id, { lat: -23.5, lng: -46.6 }));
+await mustFail('check-in a 5 km', () => checkIn(id, { distanciaM: 5000 }));
+await mustFail('check-in com horário falso', () => checkIn(id, { em: Timestamp.fromMillis(Date.now() - 3_600_000) }));
+await mustFail('check-out antes de buscar o pet', () => setDoc(presencaRef(id, 'checkout'), presencaOk()));
+await mustPass('prestador faz check-in no endereço', () => checkIn());
+await mustFail('prestador refaz o check-in', () => checkIn(id, { distanciaM: 10 }));
+await mustPass('prestador: em andamento', () => ir('em_andamento'));
+await mustFail('prestador conclui sem check-out', () => ir('concluido', undefined, { checkout: false }));
+await mustFail('prestador conclui sem contar', () => ir('concluido', undefined, { stats: false }));
+await mustPass('prestador: concluído (com check-out)', () => ir('concluido'));
+await mustFail('prestador se avalia', () => setDoc(doc(db, 'reviews', id), { tutorId: joao, tutorNome: 'x', prestadorId: joao, nota: 5, comentario: '', criadoEm: serverTimestamp() }));
+await logout();
+
+await login(demo('maria'));
+await mustFail('tutor cancela pedido concluído', () => ir('cancelado'));
+await mustPass('tutora vê check-in e check-out', () => getDocs(collection(db, 'pedidos', id, 'presenca')));
+await mustFail('tutora cria check-out', () => setDoc(doc(db, 'pedidos', id, 'presenca', 'checkout2'), { em: serverTimestamp(), distanciaM: 1, precisaoM: 1 }));
+
+async function avaliar(nota, { media } = {}) {
+  await runTransaction(db, async (tx) => {
+    const ref = doc(db, 'users', joao);
+    const p = (await tx.get(ref)).data();
+    const n = p.avaliacoes ?? 0;
+    tx.set(doc(db, 'reviews', id), { tutorId: maria, tutorNome: tutor.nome, prestadorId: joao, nota, comentario: 'Teste das regras', criadoEm: serverTimestamp() });
+    tx.update(ref, { avaliacao: media ?? Math.round((((p.avaliacao ?? 0) * n + nota) / (n + 1)) * 100) / 100, avaliacoes: n + 1, ultimaReview: id });
+    tx.update(doc(db, 'pedidos', id), { avaliado: true });
+  });
+}
+await mustFail('nota 6', () => avaliar(6));
+await mustFail('média fora da faixa', () => avaliar(5, { media: 9 }));
+await mustPass('tutor avalia pedido concluído', () => avaliar(5));
+await mustFail('segunda avaliação do mesmo pedido', () => avaliar(5));
+
+// Cancelamento
+let id2;
+await mustPass('tutor cria outro passeio', async () => {
+  id2 = await criar();
+});
+await mustPass('tutor cancela antes do aceite (não conta)', () => ir('cancelado', undefined, { pedidoId: id2 }));
+let id3;
+await mustPass('tutor cria terceiro passeio', async () => {
+  id3 = await criar({ observacoes: 'Ele puxa a guia perto de gatos.' });
+});
+await mustFail('observações gigantes', () => criar({ observacoes: 'x'.repeat(501) }));
+await mustFail('pet com foto acima de 200 KB', () =>
+  updateDoc(doc(db, 'pets', pet.id), { foto: 'data:image/jpeg;base64,' + 'A'.repeat(200_001) }),
+);
+await mustPass('foto de perfil pequena', () => updateDoc(doc(db, 'users', maria), { foto: null }));
+await logout();
+await login(demo('joao'));
+await mustPass('prestador aceita o terceiro', () => ir('aceito', undefined, { pedidoId: id3 }));
+await logout();
+await login(demo('maria'));
+await mustFail('tutor cancela aceito sem contar', () => ir('cancelado', undefined, { pedidoId: id3, stats: false }));
+await mustFail('tutor mexe em outra estatística do prestador', () =>
+  updateDoc(doc(db, 'users', joao), { concluidos: increment(-1), statsPedido: `${id3}:cancelado` }),
+);
+await mustPass('tutor cancela aceito (conta cancelamento)', () => ir('cancelado', undefined, { pedidoId: id3 }));
+await logout();
+await login(demo('joao'));
+await mustFail('prestador aceita pedido cancelado', () =>
+  updateDoc(doc(db, 'pedidos', id2), { status: 'aceito', 'tempos.aceito': serverTimestamp() }),
+);
+await mustFail('prestador lê endereço de pedido cancelado', () => getDoc(doc(db, 'pedidoPrivado', id2)));
+await mustFail('prestador cria pet shop', () => setDoc(doc(db, 'petShops', 'fake'), { nome: 'Fake', endereco: '', avaliacao: 5, servicos: {} }));
+await logout();
+
+// ---------- Verificação de documentos ----------
+const IMG = 'data:image/jpeg;base64,AAAA';
+const enviar = (uid, tipo, extra = {}, imagem = IMG) => {
+  const b = writeBatch(db);
+  b.set(doc(db, 'verificacaoImagens', `${uid}_${tipo}`), { uid, imagem });
+  b.set(doc(db, 'verificacaoDocs', `${uid}_${tipo}`), {
+    uid, nome: 'Carlos Lima', tipo, status: 'pendente', enviadoEm: serverTimestamp(), ...extra,
+  });
+  return b.commit();
+};
+
+await login(demo('carlos'));
+await mustFail('documento sem CPF na identidade', () => enviar(carlos, 'identidade'));
+await mustFail('CPF fora da identidade', () => enviar(carlos, 'selfie', { cpf: '52998224725' }));
+await mustFail('documento já aprovado pelo próprio prestador', () => enviar(carlos, 'selfie', { status: 'aprovado' }));
+await mustFail('documento em nome de outra pessoa', () => enviar(joao, 'selfie'));
+await mustFail('imagem acima de 900 KB', () => enviar(carlos, 'selfie', {}, 'data:image/jpeg;base64,' + 'A'.repeat(900_000)));
+await mustPass('prestador envia selfie', () => enviar(carlos, 'selfie'));
+await mustPass('prestador lê o próprio documento', () => getDoc(doc(db, 'verificacaoDocs', `${carlos}_selfie`)));
+await mustFail('prestador lê documento de outro', () => getDoc(doc(db, 'verificacaoImagens', `${joao}_identidade`)));
+await mustFail('prestador reenvia documento aprovado de outro', () => enviar(joao, 'identidade', { cpf: '52998224725' }));
+await logout();
+
+await login(demo('joao'));
+await mustFail('reenviar documento já aprovado', () =>
+  setDoc(doc(db, 'verificacaoImagens', `${joao}_identidade`), { uid: joao, imagem: IMG }),
+);
+await logout();
+
+await login(demo('maria'));
+await mustFail('tutor envia documento', () => enviar(maria, 'selfie'));
+await mustFail('tutor lê documento do prestador', () => getDoc(doc(db, 'verificacaoDocs', `${joao}_identidade`)));
+await mustFail('tutor lê imagem do prestador', () => getDoc(doc(db, 'verificacaoImagens', `${carlos}_selfie`)));
+await logout();
+
+await login(demo('ana'));
+await mustFail('verificada passa a oferecer transporte sem CNH mantendo o selo', () =>
+  updateDoc(doc(db, 'users', ana), { servicos: ['passeio', 'petsitter', 'transporte'] }),
+);
+await mustPass('ana edita bio mantendo o selo', () => updateDoc(doc(db, 'users', ana), { bio: 'Pet sitter de gatos e cães pequenos. Administro medicamentos.' }));
+await logout();
+
+const admin = await login(demo('admin'));
+const selfieCarlos = doc(db, 'verificacaoDocs', `${carlos}_selfie`);
+await mustPass('admin lê fila de documentos', () => getDocs(query(collection(db, 'verificacaoDocs'), where('status', '==', 'pendente'))));
+await mustPass('admin vê imagem', () => getDoc(doc(db, 'verificacaoImagens', `${carlos}_selfie`)));
+await mustFail('admin recusa sem motivo', () => updateDoc(selfieCarlos, { status: 'recusado', motivo: '', analisadoEm: serverTimestamp() }));
+await mustFail('admin dá selo sem documentos aprovados', () => updateDoc(doc(db, 'users', carlos), { verificado: true }));
+await mustPass('admin recusa com motivo', () => updateDoc(selfieCarlos, { status: 'recusado', motivo: 'Teste das regras: foto ilegível', analisadoEm: serverTimestamp() }));
+await mustFail('admin altera outros campos do documento', () => updateDoc(selfieCarlos, { tipo: 'cnh' }));
+await mustPass('admin mantém selo de quem tem documentos', () => updateDoc(doc(db, 'users', ana), { verificado: true }));
+await mustFail('admin se dá o selo', () => updateDoc(doc(db, 'users', admin), { verificado: true }));
+await logout();
+
+// ---------- Chat ----------
+const cid = [maria, joao].sort().join('_');
+const conversa = (pedidoId, extra = {}) => ({
+  participantes: [maria, joao].sort(),
+  info: { [maria]: { nome: 'Maria Souza' }, [joao]: { nome: 'João Silva' } },
+  pedidoId,
+  ...extra,
+});
+const msg = (texto, remetenteId) => ({ remetenteId, texto, criadoEm: serverTimestamp() });
+async function enviarMsg(c, remetenteId, texto, { resumoDe = remetenteId } = {}) {
+  const b = writeBatch(db);
+  b.set(doc(collection(db, 'conversas', c, 'mensagens')), msg(texto, remetenteId));
+  b.update(doc(db, 'conversas', c), { ultimaMensagem: texto, ultimoRemetente: resumoDe, atualizadoEm: serverTimestamp() });
+  await b.commit();
+}
+
+await login(demo('maria'));
+await mustFail('conversa com prestador sem pedido', () => {
+  const ids = [maria, carlos].sort();
+  return setDoc(doc(db, 'conversas', ids.join('_')), { participantes: ids, info: {}, pedidoId: id });
+});
+await mustFail('conversa com id que não é o par', () => setDoc(doc(db, 'conversas', 'qualquer'), conversa(id)));
+await mustPass('tutor abre conversa do pedido', () => setDoc(doc(db, 'conversas', cid), conversa(id), { merge: true }));
+await mustPass('tutor envia mensagem', () => enviarMsg(cid, maria, 'Oi João! O Thor puxa a guia, ok?'));
+await mustFail('mensagem em nome do prestador', () => enviarMsg(cid, joao, 'Mensagem falsa'));
+await mustFail('resumo em nome do prestador', () => enviarMsg(cid, maria, 'Oi', { resumoDe: joao }));
+await mustFail('mensagem vazia', () => enviarMsg(cid, maria, ''));
+await mustFail('marca leitura do outro', () => updateDoc(doc(db, 'conversas', cid), { [`lidoEm.${joao}`]: serverTimestamp() }));
+await mustPass('marca a própria leitura', () => updateDoc(doc(db, 'conversas', cid), { [`lidoEm.${maria}`]: serverTimestamp() }));
+await mustFail('troca participantes', () => updateDoc(doc(db, 'conversas', cid), { participantes: [maria, carlos].sort() }));
+await logout();
+
+await login(demo('joao'));
+await mustPass('prestador lê as mensagens', () => getDocs(collection(db, 'conversas', cid, 'mensagens')));
+await mustPass('prestador responde', () => enviarMsg(cid, joao, 'Tranquilo, Maria! Levo a guia curta.'));
+await logout();
+
+await login(demo('ana'));
+await mustFail('terceiro lê a conversa', () => getDoc(doc(db, 'conversas', cid)));
+await mustFail('terceiro lê as mensagens', () => getDocs(collection(db, 'conversas', cid, 'mensagens')));
+await mustFail('terceiro escreve na conversa', () => enviarMsg(cid, ana, 'Oi'));
+await logout();
+
+// ---------- Fotos durante o serviço ----------
+const foto = (autorId, extra = {}) => ({ autorId, imagem: 'data:image/jpeg;base64,AAAA', legenda: 'No parque', criadoEm: serverTimestamp(), ...extra });
+await login(demo('maria'));
+let idFoto;
+await mustPass('tutor cria passeio para fotos', async () => {
+  idFoto = await criar();
+});
+await mustFail('foto antes do aceite', async () => {
+  await logout();
+  await login(demo('joao'));
+  await addDoc(collection(db, 'pedidos', idFoto, 'fotos'), foto(joao));
+});
+await mustPass('prestador aceita (fotos)', () => ir('aceito', undefined, { pedidoId: idFoto }));
+let fotoId;
+await mustPass('prestador envia foto', async () => {
+  fotoId = (await addDoc(collection(db, 'pedidos', idFoto, 'fotos'), foto(joao))).id;
+});
+await mustFail('foto acima de 400 KB', () => addDoc(collection(db, 'pedidos', idFoto, 'fotos'), foto(joao, { imagem: 'A'.repeat(400_001) })));
+await mustFail('foto em nome de outro', () => addDoc(collection(db, 'pedidos', idFoto, 'fotos'), foto(maria)));
+await logout();
+await login(demo('maria'));
+await mustPass('tutor vê as fotos', () => getDocs(collection(db, 'pedidos', idFoto, 'fotos')));
+await mustFail('tutor envia foto', () => addDoc(collection(db, 'pedidos', idFoto, 'fotos'), foto(maria)));
+await mustFail('tutor apaga foto do prestador', () => deleteDoc(doc(db, 'pedidos', idFoto, 'fotos', fotoId)));
+await logout();
+await login(demo('ana'));
+await mustFail('terceiro vê as fotos', () => getDocs(collection(db, 'pedidos', idFoto, 'fotos')));
+await logout();
+await login(demo('joao'));
+await mustPass('prestador apaga foto enviada por engano', () => deleteDoc(doc(db, 'pedidos', idFoto, 'fotos', fotoId)));
+await ir('a_caminho', undefined, { pedidoId: idFoto });
+await checkIn(idFoto);
+await ir('em_andamento', undefined, { pedidoId: idFoto });
+await ir('concluido', undefined, { pedidoId: idFoto });
+await mustFail('foto depois de concluído', () => addDoc(collection(db, 'pedidos', idFoto, 'fotos'), foto(joao)));
+await logout();
+
+// ---------- Favoritos ----------
+await login(demo('maria'));
+await mustPass('tutor favorita prestador', () => setDoc(doc(db, 'favoritos', maria), { ids: arrayUnion(joao) }, { merge: true }));
+await mustPass('tutor lê os próprios favoritos', () => getDoc(doc(db, 'favoritos', maria)));
+await mustFail('favoritos com campo extra', () => setDoc(doc(db, 'favoritos', maria), { ids: [joao], publico: true }));
+await mustFail('mexe nos favoritos de outro', () => setDoc(doc(db, 'favoritos', ana), { ids: [joao] }));
+await logout();
+await login(demo('joao'));
+await mustFail('prestador lê favoritos da tutora', () => getDoc(doc(db, 'favoritos', maria)));
+await logout();
+
+// ---------- Tokens de push ----------
+const TOKEN = 'ExponentPushToken[teste-regras]';
+await login(demo('joao'));
+await mustPass('prestador salva o próprio token', () => setDoc(doc(db, 'pushTokens', joao), { tokens: [TOKEN] }));
+await mustFail('token com campo extra', () => setDoc(doc(db, 'pushTokens', joao), { tokens: [], admin: true }));
+await logout();
+await login(demo('maria'));
+await mustPass('tutora lê token de quem tem conversa com ela', () => getDoc(doc(db, 'pushTokens', joao)));
+await mustFail('tutora sobrescreve token de outro', () => setDoc(doc(db, 'pushTokens', joao), { tokens: [] }));
+await mustFail('tutora lê token de quem não tem conversa com ela', () => getDoc(doc(db, 'pushTokens', carlos)));
+await logout();
+await login(demo('admin'));
+await mustPass('admin lê token (aviso de documento)', () => getDoc(doc(db, 'pushTokens', joao)));
+await logout();
+await login(demo('joao'));
+await setDoc(doc(db, 'pushTokens', joao), { tokens: [] }); // não deixa token falso
+await logout();
+
+// ---------- Relatos de problema ----------
+const relato = (autorId, extra = {}) => ({
+  pedidoId: id,
+  autorId,
+  autorNome: autorId === maria ? tutor.nome : prestJoao.nome,
+  papelAutor: autorId === maria ? 'tutor' : 'prestador',
+  contraId: autorId === maria ? joao : maria,
+  contraNome: autorId === maria ? prestJoao.nome : tutor.nome,
+  categoria: autorId === maria ? 'atraso' : 'pet_agressivo',
+  descricao: 'Chegou 40 minutos depois do combinado.',
+  status: 'aberto',
+  criadoEm: serverTimestamp(),
+  ...extra,
+});
+const relatoRef = (uid) => doc(db, 'problemas', `${id}_${uid}`);
+await login(demo('maria'));
+await mustFail('tutora relata com categoria de prestador', () => setDoc(relatoRef(maria), relato(maria, { categoria: 'pet_agressivo' })));
+await mustFail('relato curto demais', () => setDoc(relatoRef(maria), relato(maria, { descricao: 'ruim' })));
+await mustFail('relato com nome da outra parte falso', () => setDoc(relatoRef(maria), relato(maria, { contraNome: 'Fulano' })));
+await mustFail('relato já resolvido', () => setDoc(relatoRef(maria), relato(maria, { status: 'resolvido' })));
+await mustFail('relato em nome de outra pessoa', () => setDoc(relatoRef(joao), relato(maria)));
+await mustPass('tutora relata problema no pedido', () => setDoc(relatoRef(maria), relato(maria)));
+await mustFail('tutora relata de novo no mesmo pedido', () => setDoc(relatoRef(maria), relato(maria, { descricao: 'Outro relato sobre o mesmo pedido.' })));
+await mustFail('tutora marca o próprio relato como resolvido', () => updateDoc(relatoRef(maria), { status: 'resolvido', resposta: 'ok', analisadoEm: serverTimestamp() }));
+await mustPass('tutora lê o próprio relato', () => getDoc(relatoRef(maria)));
+await logout();
+await login(demo('ana'));
+await mustFail('quem não participou do pedido relata', () =>
+  setDoc(doc(db, 'problemas', `${id}_${ana}`), relato(maria, { autorId: ana })),
+);
+await logout();
+await login(demo('joao'));
+await mustFail('prestador lê o relato da tutora', () => getDoc(relatoRef(maria)));
+await mustFail('prestador lista relatos', () => getDocs(query(collection(db, 'problemas'), where('status', '==', 'aberto'))));
+await mustPass('prestador relata problema no mesmo pedido', () => setDoc(relatoRef(joao), relato(joao)));
+await logout();
+await login(demo('admin'));
+await mustPass('admin lista relatos pendentes', () => getDocs(query(collection(db, 'problemas'), where('status', 'in', ['aberto', 'em_analise']))));
+await mustFail('admin resolve sem resposta', () => updateDoc(relatoRef(maria), { status: 'resolvido', analisadoEm: serverTimestamp() }));
+await mustFail('admin muda o texto do relato', () => updateDoc(relatoRef(maria), { descricao: 'Nada aconteceu, tudo certo.' }));
+await mustPass('admin coloca em análise', () => updateDoc(relatoRef(maria), { status: 'em_analise', analisadoEm: serverTimestamp() }));
+await mustPass('admin resolve com resposta', () =>
+  updateDoc(relatoRef(maria), { status: 'resolvido', resposta: 'Conversamos com o prestador.', analisadoEm: serverTimestamp() }),
+);
+// Não deixa relato de teste na fila do admin.
+await deleteDoc(relatoRef(maria));
+await deleteDoc(relatoRef(joao));
+await logout();
+
+// ---------- Pedido sem resposta (48 h ou horário do serviço) ----------
+await login(demo('maria'));
+let idFuturo;
+await mustPass('tutora cria passeio para daqui a 40 dias', async () => {
+  idFuturo = await criar();
+});
+await mustFail('expira antes do prazo', () => ir('expirado', undefined, { pedidoId: idFuturo }));
+await ir('cancelado', undefined, { pedidoId: idFuturo });
+let idVencido;
+await mustPass('tutora cria passeio cujo horário já passou', async () => {
+  idVencido = await criar({ agendadoPara: Timestamp.fromMillis(Date.now() - 30 * 60_000) });
+});
+await mustFail('expira sem contar no perfil', () => ir('expirado', undefined, { pedidoId: idVencido, stats: false }));
+await mustFail('expira sem liberar o horário', () => ir('expirado', undefined, { pedidoId: idVencido, liberar: false }));
+await mustFail('expira contando 2', () => ir('expirado', undefined, { pedidoId: idVencido, extra: 2 }));
+await mustPass('tutora expira pedido vencido (+1 sem resposta)', () => ir('expirado', undefined, { pedidoId: idVencido }));
+await mustFail('reaproveita a marca da expiração', () =>
+  updateDoc(doc(db, 'users', joao), { semResposta: increment(1), statsPedido: `${idVencido}:expirado` }),
+);
+await mustFail('tutora reabre pedido expirado', () => ir('cancelado', undefined, { pedidoId: idVencido }));
+await logout();
+await login(demo('joao'));
+await mustFail('prestador zera o próprio "sem resposta"', () => updateDoc(doc(db, 'users', joao), { semResposta: 0 }));
+await mustFail('prestador aceita pedido expirado', () => ir('aceito', undefined, { pedidoId: idVencido }));
+
+// ---------- Espécie e porte atendidos ----------
+await mustFail('atende lista vazia de espécies', () => updateDoc(doc(db, 'users', joao), { especies: [] }));
+await mustFail('espécie inválida', () => updateDoc(doc(db, 'users', joao), { especies: ['dragao'] }));
+await mustFail('porte inválido', () => updateDoc(doc(db, 'users', joao), { portes: ['gigante'] }));
+const outraEspecie = ['cachorro', 'gato', 'outro'].find((e) => e !== pet.especie);
+const outroPorte = ['pequeno', 'medio', 'grande'].find((x) => x !== pet.porte);
+await mustPass('prestador passa a atender só outra espécie', () => updateDoc(doc(db, 'users', joao), { especies: [outraEspecie] }));
+await logout();
+await login(demo('maria'));
+await mustFail(`pedido de ${pet.especie} para quem não atende a espécie`, () => criar());
+await logout();
+await login(demo('joao'));
+await mustPass('prestador atende todas as espécies, só outro porte', () =>
+  updateDoc(doc(db, 'users', joao), { especies: deleteField(), portes: [outroPorte] }),
+);
+await logout();
+await login(demo('maria'));
+await mustFail(`pedido de porte ${pet.porte} para quem não atende o porte`, () => criar());
+await logout();
+await login(demo('joao'));
+await mustPass('prestador volta a atender todos', () => updateDoc(doc(db, 'users', joao), { portes: deleteField() }));
+await logout();
+
+// ---------- Termos e exclusão de conta ----------
+const negado = (msg) => Object.assign(new Error(msg), { code: 'permission-denied' });
+await login(demo('maria'));
+await mustPass('tutora aceita os termos', () => setDoc(doc(db, 'consents', maria), { versao: '2026-10-08', aceitoEm: serverTimestamp() }));
+await mustFail('aceite com data inventada', () => setDoc(doc(db, 'consents', maria), { versao: '2026-10-08', aceitoEm: Timestamp.now() }));
+await mustFail('aceite com campo extra', () => setDoc(doc(db, 'consents', maria), { versao: '2026-10-08', aceitoEm: serverTimestamp(), admin: true }));
+await mustFail('tutora lê aceite de outro', () => getDoc(doc(db, 'consents', joao)));
+await mustFail('tutora apaga perfil de outro', () => deleteDoc(doc(db, 'users', joao)));
+await mustFail('tutora apaga contato de outro', () => deleteDoc(doc(db, 'contacts', joao)));
+await mustFail('tutora apaga favoritos de outro', () => deleteDoc(doc(db, 'favoritos', ana)));
+await mustFail('tutora apaga documento de verificação de outro', () => deleteDoc(doc(db, 'verificacaoDocs', joao + '_identidade')));
+await mustFail('tutora apaga imagem de verificação de outro', () => deleteDoc(doc(db, 'verificacaoImagens', joao + '_identidade')));
+await mustPass('tutora lista os próprios endereços de pedidos', () => getDocs(query(collection(db, 'pedidoPrivado'), where('tutorId', '==', maria))));
+await mustFail('tutora apaga endereço de pedido em andamento', async () => {
+  const privados = await getDocs(query(collection(db, 'pedidoPrivado'), where('tutorId', '==', maria)));
+  for (const d of privados.docs) {
+    const p = await getDoc(doc(db, 'pedidos', d.id));
+    if (!['concluido', 'cancelado', 'recusado', 'expirado'].includes(p.data()?.status)) return deleteDoc(d.ref);
+  }
+  throw negado('sem pedido ativo para testar');
+});
+await mustFail('avaliação: troca o nome por outro texto', async () => {
+  const r = await getDocs(query(collection(db, 'reviews'), where('tutorId', '==', maria)));
+  if (!r.docs.length) throw negado('sem avaliação para testar');
+  return updateDoc(r.docs[0].ref, { tutorNome: 'Fulano' });
+});
+await logout();
+await login(demo('joao'));
+if ((await getDoc(doc(db, 'users', joao))).data()?.verificado) {
+  await mustFail('prestador com selo apaga os próprios documentos', () => deleteDoc(doc(db, 'verificacaoDocs', joao + '_identidade')));
+}
+await logout();
+
+console.log(falhas ? `\n${falhas} falha(s)` : '\nTodas as regras se comportaram como esperado.');
+process.exit(falhas ? 1 : 0);

@@ -1,0 +1,511 @@
+import { Ionicons } from '@expo/vector-icons';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { Linking, Pressable, Text, View } from 'react-native';
+
+import { tituloPedido } from '@/components/cartao-pedido';
+import { FichaPet } from '@/components/ficha-pet';
+import { FotosServico } from '@/components/fotos-servico';
+import { MapaIlustrativo } from '@/components/mapa-ilustrativo';
+import { Avatar, Botao, Campo, Carregando, Cartao, Chips, Link, Nota, Subtitulo, Tela, Texto, cores } from '@/components/ui';
+import { FotoPet, SeloStatus } from '@/components/visual';
+import { useAuth } from '@/context/AuthContext';
+import { fimDoServico } from '@/lib/agenda';
+import { abrirConversa } from '@/lib/chat';
+import { repetirPedido } from '@/lib/repetir';
+import { avaliarPedido, getPedidoPrivado, mudarStatus, watchPedido, watchPedidosPrestador, watchPedidosTutor, watchPerfil, watchPetShops } from '@/lib/api';
+import { aceitarSerie, cancelarSerie, daSerie, recusarSerie } from '@/lib/serie';
+import { acaoPrestador, ativo, brl, dataHora, dividirValor, fluxoStatus, hora, prazoResposta, proximoStatus, statusDesfeitos, statusLabel } from '@/lib/format';
+import { useWatch } from '@/lib/hooks';
+import { confirm, notify } from '@/lib/notify';
+import { categoriaLabel, statusProblemaLabel, watchMeuProblema } from '@/lib/problemas';
+import { checkOutNoBatch, fazerCheckIn, textoDistancia, verificarPresenca, watchPresenca, type Presenca, type Verificacao } from '@/lib/presenca';
+import type { Pedido, PedidoPrivado, StatusPedido } from '@/lib/types';
+
+/** Minutos desde um status, atualizando a cada 30 s. */
+function useMinutosDesde(t?: { toMillis: () => number }) {
+  const [agora, setAgora] = useState(Date.now());
+  useEffect(() => {
+    if (!t) return;
+    const i = setInterval(() => setAgora(Date.now()), 30_000);
+    return () => clearInterval(i);
+  }, [t]);
+  return t ? Math.max(0, Math.round((agora - t.toMillis()) / 60_000)) : null;
+}
+
+function mensagem(p: Pedido) {
+  const pet = p.pet.nome;
+  const m: Partial<Record<StatusPedido, string>> = {
+    aguardando: 'Aguardando o prestador aceitar',
+    aceito: 'Pedido aceito!',
+    a_caminho: `Indo buscar ${pet}`,
+    em_andamento: p.tipo === 'petsitter' ? `Cuidando de ${pet}` : `${pet} está passeando!`,
+    no_petshop: `${pet} chegou ao Pet Shop`,
+    servico_iniciado: 'Serviço em andamento',
+    pronto_retorno: `${pet} está pronto para voltar`,
+    retornando: `${pet} está voltando para casa`,
+    concluido: 'Serviço concluído',
+    cancelado: 'Pedido cancelado',
+    recusado: 'O prestador recusou este pedido',
+    expirado: 'O prestador não respondeu a tempo',
+  };
+  return m[p.status] ?? '';
+}
+
+/** Linha do tempo numerada (tela 9). */
+function LinhaDoTempo({ p }: { p: Pedido }) {
+  const fluxo: StatusPedido[] = fluxoStatus[p.tipo].filter((s) => s !== 'aguardando');
+  const atual = fluxo.indexOf(p.status);
+  return (
+    <View>
+      {fluxo.map((st, i) => {
+        const feito = i <= atual;
+        const corrente = i === atual;
+        const t = p.tempos[st];
+        return (
+          <View key={st} style={{ flexDirection: 'row', gap: 12 }}>
+            <View style={{ alignItems: 'center' }}>
+              <View
+                style={{
+                  width: 28,
+                  height: 28,
+                  borderRadius: 14,
+                  backgroundColor: feito ? cores.primaria : '#fff',
+                  borderWidth: 2,
+                  borderColor: feito ? cores.primaria : cores.borda,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}>
+                {feito && !corrente ? (
+                  <Ionicons name="checkmark" size={16} color="#fff" />
+                ) : (
+                  <Text style={{ color: feito ? '#fff' : cores.textoSuave, fontWeight: '700', fontSize: 12 }}>{i + 1}</Text>
+                )}
+              </View>
+              {i < fluxo.length - 1 && <View style={{ width: 2, flex: 1, minHeight: 18, backgroundColor: i < atual ? cores.primaria : cores.borda }} />}
+            </View>
+            <View style={{ flex: 1, paddingBottom: 14 }}>
+              <Text style={{ fontWeight: corrente ? '800' : '600', color: feito ? cores.texto : cores.textoSuave }}>{statusLabel(st, p.tipo)}</Text>
+              <Text style={{ fontSize: 12, color: cores.textoSuave }}>{t ? `${hora(t)}${corrente ? ' · Em andamento' : ''}` : 'Aguardando'}</Text>
+            </View>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+/** "Check-in às 14:02 · a 40 m do endereço" (a distância é o único dado de localização guardado). */
+function RegistroPresenca({ rotulo, p }: { rotulo: string; p?: Presenca }) {
+  if (!p) return null;
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 }}>
+      <Ionicons name="location" size={16} color={p.distanciaM == null ? cores.textoSuave : cores.primaria} />
+      <Texto suave tamanho={13}>
+        {rotulo} às {hora(p.em)} · {textoDistancia(p.distanciaM)}
+      </Texto>
+    </View>
+  );
+}
+
+/** Telas 8 e 9 — Acompanhamento do pedido (tutor e prestador). */
+export default function DetalhePedido() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { user } = useAuth();
+  const pedido = useWatch(watchPedido, [id]);
+  const prestador = useWatch(watchPerfil, pedido ? [pedido.prestadorId] : null);
+  const petShops = useWatch(watchPetShops, pedido?.petShopId ? [] : null);
+  // Prestador: outros serviços dele, para avisar de conflito de horário ao aceitar.
+  const meusPedidos = useWatch(watchPedidosPrestador, pedido && user?.uid === pedido.prestadorId ? [user.uid] : null);
+  // Tutor de passeio recorrente: os outros pedidos da série.
+  const pedidosTutor = useWatch(watchPedidosTutor, pedido?.serieId && user?.uid === pedido.tutorId ? [user.uid] : null);
+  const [privado, setPrivado] = useState<PedidoPrivado | null>(null);
+  const presenca = useWatch(watchPresenca, [id]) ?? {};
+  const meuProblema = useWatch(watchMeuProblema, user ? [id, user.uid] : null);
+  const [nota, setNota] = useState('5');
+  const [comentario, setComentario] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  const minutos = useMinutosDesde(pedido?.status === 'em_andamento' ? pedido.tempos.em_andamento : undefined);
+
+  // Dados privados: o prestador só lê depois de aceitar; relê a cada mudança de status
+  // (logo após aceitar a regra pode levar um instante para enxergar o novo status).
+  const status = pedido?.status;
+  useEffect(() => {
+    if (!status || !ativo(status) || status === 'aguardando') return setPrivado(null);
+    let cancelado = false;
+    (async () => {
+      for (let i = 0; i < 3 && !cancelado; i++) {
+        const p = await getPedidoPrivado(id);
+        if (p) return !cancelado && setPrivado(p);
+        await new Promise((r) => setTimeout(r, 1000));
+      }
+    })();
+    return () => {
+      cancelado = true;
+    };
+  }, [id, status]);
+
+  if (pedido === undefined) return <Carregando />;
+  if (!pedido) return <Tela><Texto>Pedido não encontrado.</Texto></Tela>;
+
+  const souPrestador = user?.uid === pedido.prestadorId;
+  const prox = proximoStatus(pedido.tipo, pedido.status);
+  const shop = petShops?.find((s) => s.id === pedido.petShopId);
+
+  async function ir(para: StatusPedido, pergunta?: string) {
+    if (pergunta && !(await confirm('Confirmar', pergunta))) return;
+    if (para === 'aceito') {
+      const ini = pedido!.agendadoPara.toMillis();
+      const fim = fimDoServico(pedido!.agendadoPara.toDate(), pedido!.duracaoMin).getTime();
+      const choque = (meusPedidos ?? []).find(
+        (p) =>
+          p.id !== pedido!.id &&
+          ativo(p.status) &&
+          p.status !== 'aguardando' &&
+          p.agendadoPara.toMillis() < fim &&
+          fimDoServico(p.agendadoPara.toDate(), p.duracaoMin).getTime() > ini,
+      );
+      if (choque && !(await confirm('Conflito de horário', `Você já tem "${tituloPedido(choque)}" às ${hora(choque.agendadoPara)}. Aceitar mesmo assim?`, 'Aceitar'))) {
+        return;
+      }
+    }
+    setOcupado(true);
+    try {
+      await mudarStatus(pedido!, para);
+    } catch {
+      notify('Erro', 'Não foi possível atualizar o pedido.');
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  /** Lê a localização; avisa e devolve null se negada ou longe do endereço. */
+  async function conferirLocal(acao: string) {
+    const v: Verificacao = await verificarPresenca(privado, pedido!.bairro);
+    if (v.ok) return v;
+    notify(
+      acao,
+      v.motivo === 'permissao'
+        ? 'Permita o acesso à localização para registrar sua presença no endereço do tutor.'
+        : `Você está ${textoDistancia(v.distanciaM)}. Vá até o endereço do tutor e tente de novo.`,
+    );
+    return null;
+  }
+
+  async function checkIn() {
+    setOcupado(true);
+    try {
+      const v = await conferirLocal('Check-in');
+      if (v) await fazerCheckIn(pedido!, v);
+    } catch {
+      notify('Erro', 'Não foi possível fazer o check-in.');
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  async function concluirComCheckOut() {
+    if (!(await confirm('Concluir', `Devolveu ${pedido!.pet.nome} em casa? Vamos registrar o check-out.`, 'Concluir'))) return;
+    setOcupado(true);
+    try {
+      const v = await conferirLocal('Check-out');
+      if (v) await mudarStatus(pedido!, 'concluido', (b) => checkOutNoBatch(b, pedido!, v));
+    } catch {
+      notify('Erro', 'Não foi possível concluir.');
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  const serie = pedido.serieId ? daSerie((souPrestador ? meusPedidos : pedidosTutor) ?? [], pedido.serieId) : [];
+  const pendentesSerie = serie.filter((p) => p.status === 'aguardando');
+  const futurosSerie = serie.filter((p) => p.status === 'aguardando' || p.status === 'aceito');
+
+  async function emLote(acao: (l: Pedido[]) => Promise<number>, lista: Pedido[], pergunta: string) {
+    if (!(await confirm('Passeios recorrentes', pergunta))) return;
+    setOcupado(true);
+    try {
+      const ok = await acao(lista);
+      if (ok < lista.length) notify('Atenção', `${ok} de ${lista.length} atualizados. Confira os outros na lista.`);
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  async function avaliar() {
+    setOcupado(true);
+    try {
+      await avaliarPedido(pedido!, Number(nota), comentario.trim());
+    } catch {
+      notify('Erro', 'Não foi possível enviar a avaliação.');
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  const tutorPodeCancelar = !souPrestador && (pedido.status === 'aguardando' || pedido.status === 'aceito');
+  const prestadorAge = souPrestador && (pedido.status === 'aguardando' || !!prox);
+  const rodape =
+    tutorPodeCancelar || prestadorAge ? (
+      <>
+        {souPrestador && pedido.status === 'aguardando' && (
+          <>
+            <Botao titulo="Aceitar pedido" carregando={ocupado} onPress={() => ir('aceito')} />
+            <Botao titulo="Recusar" variante="perigoContorno" onPress={() => ir('recusado', 'Recusar este pedido?')} />
+          </>
+        )}
+        {souPrestador && prox && (pedido.status === 'a_caminho' && !presenca.checkin ? (
+          <Botao
+            titulo={`Cheguei: check-in para buscar ${pedido.pet.nome}`}
+            icone={<Ionicons name="location" size={18} color="#fff" />}
+            carregando={ocupado}
+            onPress={checkIn}
+          />
+        ) : prox === 'concluido' ? (
+          <Botao
+            titulo={`Devolvi ${pedido.pet.nome}: check-out e concluir`}
+            icone={<Ionicons name="location" size={18} color="#fff" />}
+            carregando={ocupado}
+            onPress={concluirComCheckOut}
+          />
+        ) : (
+          <Botao titulo={acaoPrestador[prox] ?? statusLabel(prox, pedido.tipo)} carregando={ocupado} onPress={() => ir(prox)} />
+        ))}
+        {tutorPodeCancelar && <Botao titulo="Cancelar pedido" variante="perigoContorno" onPress={() => ir('cancelado', 'Cancelar este pedido?')} />}
+      </>
+    ) : undefined;
+
+  return (
+    <Tela rodape={rodape}>
+      {/* Cabeçalho: quem está com o pet */}
+      <Cartao>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          {souPrestador ? <Avatar nome={pedido.tutorNome} tamanho={56} /> : <Avatar foto={prestador?.foto} nome={pedido.prestadorNome} tamanho={56} />}
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={{ fontSize: 17, fontWeight: '800', color: cores.texto }}>{souPrestador ? pedido.tutorNome : pedido.prestadorNome}</Text>
+            {!souPrestador && prestador && <Nota nota={prestador.avaliacao} />}
+            <Texto negrito>{mensagem(pedido)}</Texto>
+            {minutos != null && (
+              <Texto suave tamanho={13}>
+                {minutos} min em andamento
+              </Texto>
+            )}
+          </View>
+          <SeloStatus status={pedido.status} />
+        </View>
+        <View style={{ flexDirection: 'row', gap: 10, marginTop: 6 }}>
+          <View style={{ flex: 1 }}>
+            <Botao
+              titulo="Conversar"
+              variante="secundario"
+              icone={<Ionicons name="chatbubbles-outline" size={18} color={cores.primaria} />}
+              onPress={async () => {
+                try {
+                  router.push(`/chat/${await abrirConversa(pedido)}`);
+                } catch {
+                  notify('Erro', 'Não foi possível abrir a conversa.');
+                }
+              }}
+            />
+          </View>
+          {!souPrestador && (
+            <View style={{ flex: 1 }}>
+              <Botao titulo="Ver perfil" variante="claro" onPress={() => router.push(`/prestador-perfil/${pedido.prestadorId}`)} />
+            </View>
+          )}
+        </View>
+      </Cartao>
+
+      {pedido.status === 'em_andamento' && pedido.tipo === 'passeio' && (
+        <View style={{ gap: 8 }}>
+          <MapaIlustrativo />
+          <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
+            <Ionicons name="location" size={18} color={cores.primaria} />
+            <View style={{ flex: 1 }}>
+              <Texto negrito tamanho={14}>
+                Localização em tempo real
+              </Texto>
+              <Texto suave tamanho={13}>
+                O trajeto no mapa chega com o GPS na próxima versão.
+              </Texto>
+            </View>
+          </View>
+        </View>
+      )}
+
+      <FotosServico pedido={pedido} uid={user!.uid} />
+
+      <Cartao>
+        <Subtitulo>{tituloPedido(pedido)}</Subtitulo>
+        <Texto suave tamanho={13}>
+          {dataHora(pedido.agendadoPara)} · {souPrestador ? `você recebe ${brl(dividirValor(pedido.valor).prestador)}` : `total ${brl(pedido.valor)}`}
+        </Texto>
+        <View style={{ height: 8 }} />
+        {pedido.status === 'aguardando' && prazoResposta(pedido) !== null && (
+          <Texto suave tamanho={13}>
+            {souPrestador ? 'Responda' : 'O prestador tem'} até {dataHora(new Date(prazoResposta(pedido)!))}
+            {souPrestador ? '. Depois disso o pedido expira.' : ' para responder.'}
+          </Texto>
+        )}
+        {statusDesfeitos.includes(pedido.status) ? (
+          <Texto cor={cores.perigo}>
+            {statusLabel(pedido.status, pedido.tipo)} às {hora(pedido.tempos[pedido.status])}
+          </Texto>
+        ) : (
+          <LinhaDoTempo p={pedido} />
+        )}
+        <RegistroPresenca rotulo="Check-in" p={presenca.checkin} />
+        <RegistroPresenca rotulo="Check-out" p={presenca.checkout} />
+      </Cartao>
+
+      {/* Pet (e pet shop no transporte) */}
+      <Cartao style={{ gap: 12 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <FotoPet foto={pedido.pet.foto} especie={pedido.pet.especie} tamanho={52} />
+          <View style={{ flex: 1 }}>
+            <Texto negrito>{pedido.pet.nome}</Texto>
+            <Texto suave tamanho={13}>
+              {pedido.pet.raca} · {pedido.pet.pesoKg} kg
+            </Texto>
+          </View>
+        </View>
+        {pedido.petShopNome && (
+          <View style={{ borderTopWidth: 1, borderTopColor: cores.borda, paddingTop: 12, gap: 4 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Ionicons name="storefront" size={20} color={cores.azul} />
+              <Texto negrito>{pedido.petShopNome}</Texto>
+            </View>
+            {shop && <Nota nota={shop.avaliacao} />}
+            {shop && (
+              <Texto suave tamanho={13}>
+                {shop.endereco}
+              </Texto>
+            )}
+            <View style={{ flexDirection: 'row', gap: 16, marginTop: 6, flexWrap: 'wrap' }}>
+              <Link onPress={() => router.push(`/petshop/${pedido.petShopId}`)}>Ver detalhes do Pet Shop</Link>
+              {shop && (
+                <Link onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${shop.nome} ${shop.endereco}`)}`)}>
+                  Ver localização
+                </Link>
+              )}
+            </View>
+          </View>
+        )}
+      </Cartao>
+
+      {pedido.observacoes ? (
+        <Cartao style={{ backgroundColor: cores.avisoClaro, borderColor: cores.avisoClaro }}>
+          <Texto negrito>Observações do tutor</Texto>
+          <Texto>{pedido.observacoes}</Texto>
+        </Cartao>
+      ) : null}
+
+      {privado && (
+        <Cartao>
+          <Subtitulo>Contato</Subtitulo>
+          {souPrestador ? (
+            <>
+              <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
+                <Ionicons name="home-outline" size={18} color={cores.textoSuave} />
+                <View style={{ flex: 1 }}>
+                  <Texto>{privado.endereco || 'Endereço não informado'}</Texto>
+                </View>
+              </View>
+              {privado.telefone ? (
+                <Link onPress={() => Linking.openURL(`tel:${privado.telefone}`)}>
+                  Ligar para {pedido.tutorNome.split(' ')[0]}: {privado.telefone}
+                </Link>
+              ) : null}
+            </>
+          ) : (
+            <Texto suave>Seu endereço e telefone foram liberados para {pedido.prestadorNome.split(' ')[0]}.</Texto>
+          )}
+        </Cartao>
+      )}
+
+      {!souPrestador && pedido.status === 'concluido' && !pedido.avaliado && (
+        <Cartao style={{ gap: 10 }}>
+          <Subtitulo>Como foi com {pedido.prestadorNome.split(' ')[0]}?</Subtitulo>
+          <Chips valor={nota} onChange={setNota} opcoes={['1', '2', '3', '4', '5'].map((n) => ({ valor: n, rotulo: `${n} ★` }))} />
+          <Campo value={comentario} onChangeText={setComentario} multiline placeholder="Conte como foi (opcional)" maxLength={500} />
+          <Botao titulo="Enviar avaliação" carregando={ocupado} onPress={avaliar} />
+        </Cartao>
+      )}
+      {serie.length > 1 && (
+        <Cartao style={{ gap: 8 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Ionicons name="repeat" size={20} color={cores.primaria} />
+            <Subtitulo>Série de {serie.length} passeios</Subtitulo>
+          </View>
+          {serie.map((p) => (
+            <Pressable key={p.id} onPress={() => p.id !== pedido.id && router.push(`/pedido/${p.id}`)} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Texto negrito={p.id === pedido.id} tamanho={14}>
+                {p.agendadoPara.toDate().toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' })} · {hora(p.agendadoPara)}
+              </Texto>
+              <SeloStatus status={p.status} />
+            </Pressable>
+          ))}
+          {souPrestador && pendentesSerie.length > 1 && (
+            <>
+              <Botao
+                titulo={`Aceitar os ${pendentesSerie.length} pendentes`}
+                carregando={ocupado}
+                onPress={() => emLote(aceitarSerie, pendentesSerie, `Aceitar ${pendentesSerie.length} passeios com ${pedido.pet.nome}?`)}
+              />
+              <Botao
+                titulo={`Recusar os ${pendentesSerie.length}`}
+                variante="perigoContorno"
+                onPress={() => emLote(recusarSerie, pendentesSerie, `Recusar ${pendentesSerie.length} passeios?`)}
+              />
+            </>
+          )}
+          {!souPrestador && futurosSerie.length > 1 && (
+            <Botao
+              titulo={`Cancelar os próximos ${futurosSerie.length}`}
+              variante="perigoContorno"
+              onPress={() => emLote(cancelarSerie, futurosSerie, `Cancelar os próximos ${futurosSerie.length} passeios desta série?`)}
+            />
+          )}
+        </Cartao>
+      )}
+      {meuProblema ? (
+        <Cartao style={{ gap: 4 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Ionicons name="flag" size={18} color={cores.perigo} />
+            <Texto negrito>
+              Problema relatado: {categoriaLabel[meuProblema.categoria]} · {statusProblemaLabel[meuProblema.status]}
+            </Texto>
+          </View>
+          {meuProblema.resposta ? <Texto>Resposta da equipe: {meuProblema.resposta}</Texto> : <Texto suave>Nossa equipe vai responder por aqui.</Texto>}
+        </Cartao>
+      ) : (
+        (user?.uid === pedido.tutorId || souPrestador) && pedido.status !== 'aguardando' && (
+          <Link cor={cores.perigo} onPress={() => router.push(`/problema/${pedido.id}`)}>
+            Relatar um problema
+          </Link>
+        )
+      )}
+      {!souPrestador && !ativo(pedido.status) && (
+        <Botao
+          titulo="Repetir este pedido"
+          variante="secundario"
+          icone={<Ionicons name="repeat" size={18} color={cores.primaria} />}
+          onPress={() => router.push(repetirPedido(pedido))}
+        />
+      )}
+      {!souPrestador && pedido.avaliado && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, justifyContent: 'center' }}>
+          <Ionicons name="checkmark-circle" size={18} color={cores.sucesso} />
+          <Texto suave>Você já avaliou este serviço.</Texto>
+        </View>
+      )}
+
+      {souPrestador && (
+        <>
+          <Subtitulo>Ficha do pet</Subtitulo>
+          <FichaPet pet={pedido.pet} />
+        </>
+      )}
+    </Tela>
+  );
+}

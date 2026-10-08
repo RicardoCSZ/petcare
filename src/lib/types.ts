@@ -1,0 +1,190 @@
+import type { Timestamp } from 'firebase/firestore';
+
+export type Papel = 'tutor' | 'prestador';
+export type TipoServico = 'passeio' | 'transporte' | 'petsitter';
+/** Chave do preço no perfil do prestador; as regras conferem o valor do pedido por ela. */
+export type ChavePreco = 'passeio30' | 'passeio60' | 'transporte' | 'petsitter';
+/** Valores em centavos. */
+export type Precos = Partial<Record<ChavePreco, number>>;
+
+/** users/{uid} — perfil público (legível por qualquer usuário logado). */
+export interface Perfil {
+  id: string;
+  papel?: Papel;
+  nome: string;
+  /** JPEG reduzido em data URI (sem Storage no plano Spark). */
+  foto?: string | null;
+  onboarded?: boolean;
+  bairro?: string;
+  cidade?: string;
+  uf?: string;
+  // Prestador
+  servicos?: TipoServico[];
+  /** Pets que atende; ausente = todos (src/lib/atendimento.ts). */
+  especies?: Especie[];
+  portes?: Porte[];
+  precos?: Precos;
+  anosExperiencia?: number;
+  bio?: string;
+  /** Dias e horários de atendimento + datas bloqueadas (público: tutores precisam ver). */
+  agenda?: Agenda;
+  // Campos de confiança: só as regras/admin alteram.
+  verificado?: boolean;
+  avaliacao?: number;
+  avaliacoes?: number;
+  /** Estatísticas: só mudam junto com a transição de um pedido (regras). */
+  aceitos?: number;
+  concluidos?: number;
+  cancelados?: number;
+  /** Pedidos que expiraram sem resposta. */
+  semResposta?: number;
+}
+
+export type DiaSemana = '0' | '1' | '2' | '3' | '4' | '5' | '6';
+
+/** Agenda semanal do prestador. Horários "HH:MM", no fuso do aparelho (Brasil). */
+export interface Agenda {
+  /** 0 = domingo … 6 = sábado; null = não atende. */
+  semana: Record<DiaSemana, { inicio: string; fim: string } | null>;
+  /** Datas de folga, "AAAA-MM-DD". */
+  bloqueios: string[];
+}
+
+/** ocupacoes/{pedidoId} — horário reservado de um prestador (sem dados do tutor). */
+export interface Ocupacao {
+  id: string;
+  prestadorId: string;
+  inicio: Timestamp;
+  fim: Timestamp;
+}
+
+/** contacts/{uid} — só o dono lê. */
+export interface Contato {
+  telefone?: string;
+  /** Texto montado a partir das partes abaixo (é o que vai para o prestador após o aceite). */
+  endereco?: string;
+  cep?: string;
+  rua?: string;
+  numero?: string;
+  complemento?: string;
+}
+
+export type Especie = 'cachorro' | 'gato' | 'outro';
+export type Porte = 'pequeno' | 'medio' | 'grande';
+export type Sexo = 'macho' | 'femea';
+
+/** pets/{id} — só o dono lê; o pedido leva uma cópia (PetResumo). */
+/** Ponto da imagem (0–1) no centro do quadro + zoom (1–3). */
+export interface AjusteFoto {
+  x: number;
+  y: number;
+  zoom: number;
+}
+
+export interface Pet {
+  id: string;
+  donoId: string;
+  nome: string;
+  foto?: string | null;
+  /** Enquadramento da foto no topo do perfil (ver FotoAjustada). */
+  fotoAjuste?: AjusteFoto | null;
+  especie: Especie;
+  raca: string;
+  sexo: Sexo;
+  idadeAnos: number;
+  pesoKg: number;
+  porte: Porte;
+  temperamento: string;
+  vacinas: string[];
+  castrado: boolean;
+  necessidadesEspeciais?: string;
+  observacoes?: string;
+  contatoVeterinario?: string;
+}
+
+export type PetResumo = Pick<
+  Pet,
+  'nome' | 'foto' | 'especie' | 'raca' | 'porte' | 'pesoKg' | 'temperamento' | 'vacinas' | 'castrado' | 'observacoes' | 'necessidadesEspeciais'
+>;
+
+export type ServicoPetShop = 'banho' | 'tosa' | 'banho_tosa' | 'veterinario' | 'unhas' | 'higiene';
+
+/** petShops/{id} — escrita só por admin. Preços em centavos. */
+export interface PetShop {
+  id: string;
+  nome: string;
+  endereco: string;
+  avaliacao: number;
+  servicos: Partial<Record<ServicoPetShop, number>>;
+}
+
+export type StatusPedido =
+  | 'aguardando'
+  | 'aceito'
+  | 'recusado'
+  /** O prestador não respondeu em 48 h (ou até o horário do serviço). */
+  | 'expirado'
+  | 'a_caminho'
+  | 'em_andamento'
+  | 'no_petshop'
+  | 'servico_iniciado'
+  | 'pronto_retorno'
+  | 'retornando'
+  | 'concluido'
+  | 'cancelado';
+
+/** pedidos/{id} */
+export interface Pedido {
+  id: string;
+  tipo: TipoServico;
+  tutorId: string;
+  tutorNome: string;
+  prestadorId: string;
+  prestadorNome: string;
+  petId: string;
+  pet: PetResumo;
+  bairro: string;
+  agendadoPara: Timestamp;
+  duracaoMin: number | null;
+  /** 'passeio' para passeios (preço composto por horas + meia hora); senão a chave do preço. */
+  chavePreco: ChavePreco | 'passeio';
+  valor: number;
+  /** Só passeio: composição do valor (conferida pelas regras). */
+  horas?: number;
+  meias?: number;
+  petShopId: string | null;
+  petShopNome: string | null;
+  servicoPetShop: ServicoPetShop | null;
+  valorPetShop: number | null;
+  status: StatusPedido;
+  /** Passeio recorrente: pedidos da mesma série (src/lib/serie.ts). */
+  serieId?: string;
+  /** Horário (servidor) em que cada status foi atingido. */
+  tempos: Partial<Record<StatusPedido, Timestamp>>;
+  avaliado: boolean;
+  /** Recados do tutor ao prestador (visível antes do aceite: não colocar dados pessoais). */
+  observacoes?: string;
+}
+
+/** pedidoPrivado/{id} — endereço e telefone do tutor; o prestador só lê depois de aceitar. */
+import type { LocalServico } from './geo';
+
+export interface PedidoPrivado {
+  tutorId: string;
+  prestadorId: string;
+  endereco: string;
+  telefone: string;
+  /** Coordenada do endereço, para o check-in (src/lib/presenca.ts). */
+  geo?: LocalServico | null;
+}
+
+/** reviews/{pedidoId} */
+export interface Review {
+  id: string;
+  tutorId: string;
+  tutorNome: string;
+  prestadorId: string;
+  nota: number;
+  comentario: string;
+  criadoEm?: Timestamp;
+}
