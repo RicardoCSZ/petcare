@@ -4,6 +4,8 @@ import { getAuth, initializeAuth, type Auth } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 import { Platform } from 'react-native';
 
+import { iniciarAppCheck } from './appCheck';
+
 const firebaseConfig = {
   apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY,
   authDomain: process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN,
@@ -20,6 +22,9 @@ export const isFirebaseConfigured = Boolean(firebaseConfig.apiKey && firebaseCon
 const app = getApps().length
   ? getApp()
   : initializeApp(isFirebaseConfigured ? firebaseConfig : { ...firebaseConfig, apiKey: 'nao-configurado', projectId: 'nao-configurado' });
+
+// App Check antes de Auth e Firestore (os pedidos já saem com o token). Desligado sem configuração.
+if (isFirebaseConfigured) iniciarAppCheck(app);
 
 function createAuth(): Auth {
   if (Platform.OS === 'web') return getAuth(app);

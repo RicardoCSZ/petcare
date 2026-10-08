@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { watchContato, watchIsAdmin, watchPerfil } from '@/lib/api';
 import { auth } from '@/lib/firebase';
 import { sairDoGoogle } from '@/lib/googleAuth';
+import { identificarUsuario } from '@/lib/monitoramento';
 import { desregistrarPush } from '@/lib/push';
 import type { Contato, Perfil } from '@/lib/types';
 
@@ -42,6 +43,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () =>
       onAuthStateChanged(auth, (u) => {
         setUser(u);
+        identificarUsuario(u?.uid ?? null);
         setAuthReady(true);
       }),
     [],

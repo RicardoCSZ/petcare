@@ -160,6 +160,23 @@ Fotos são JPEG reduzido em data URI (sem Storage no plano Spark): perfil/pet �
 - **GPS ao vivo** (`src/lib/rastreio.ts`, `src/components/mapa-ao-vivo.tsx`): em passeio e transporte, do "a caminho" à volta, o celular do prestador grava posição + trajeto em `pedidos/{id}/rastro/atual` (a cada ~15 s / 20 m, com a tela do pedido aberta). O tutor vê no mapa do OpenStreetMap (`mapa-osm.tsx`, tiles em imagem, sem chave de API) e os km percorridos. Antes de escalar: trocar o servidor de tiles por um provedor com plano.
 - **Vários pets** (até 3, passeio e pet sitter): o prestador define "pet adicional" (`precos.petExtra`; em branco = um pet só). O pedido guarda `outrosPetIds`/`outrosPets`; as regras conferem dono, espécie/porte de cada pet e o valor (base + extra × pets a mais).
 
+## Monitoramento de erros (Sentry)
+
+- `src/lib/monitoramento.ts`: liga só com `EXPO_PUBLIC_SENTRY_DSN` e fora do modo dev; usuário identificado só pelo uid (sem e-mail/nome).
+- Para ativar: criar conta em sentry.io → projeto React Native → copiar o DSN para `EXPO_PUBLIC_SENTRY_DSN` em `eas.json` (preview e production). O DSN não é segredo.
+- Source maps (stack trace legível): criar um auth token no Sentry, salvar como segredo do EAS (`SENTRY_AUTH_TOKEN`), preencher `organization`/`project` no plugin `@sentry/react-native` do `app.json` e remover `SENTRY_DISABLE_AUTO_UPLOAD` do `eas.json`.
+
+## Firebase App Check
+
+- `src/lib/appCheck.ts` (Android/iOS: módulo nativo `@react-native-firebase/app-check` → token entregue ao SDK JS por `CustomProvider`) e `appCheck.web.ts` (reCAPTCHA Enterprise).
+- Liga com `EXPO_PUBLIC_APPCHECK`: `playIntegrity` (já no perfil production) ou `debug` (APK de teste, com `EXPO_PUBLIC_APPCHECK_DEBUG_TOKEN`). Web: `EXPO_PUBLIC_RECAPTCHA_SITE_KEY`.
+- Passos no console (nesta ordem):
+  1. Firebase › App Check › app Android → Play Integrity (o SHA-256 já está cadastrado). Play Integrity só valida o app instalado pela Play Store (vincular o projeto no Play Console).
+  2. Para APK de teste: gerar um token de depuração no console e colocá-lo em `EXPO_PUBLIC_APPCHECK_DEBUG_TOKEN` + `EXPO_PUBLIC_APPCHECK=debug` no perfil preview.
+  3. Web: criar chave reCAPTCHA Enterprise e cadastrar no app da Web.
+  4. Acompanhar as métricas (pedidos verificados × não verificados) e **só então** ativar a aplicação obrigatória no Firestore e no Authentication. Ativar antes bloqueia o app.
+- iOS: `@react-native-firebase/app` exige `GoogleService-Info.plist` (registrar o app iOS no Firebase) antes do primeiro build iOS.
+
 ## Build Android (EAS)
 
 ```bash

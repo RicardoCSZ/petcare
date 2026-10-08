@@ -13,7 +13,9 @@
         "EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET": "petapp-rcs.firebasestorage.app",
         "EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID": "632013429302",
         "EXPO_PUBLIC_FIREBASE_APP_ID": "1:632013429302:web:a4379a2f8959703b69d697",
-        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "632013429302-rdas0v5ihl9getahuvcgjuvonso9ajhi.apps.googleusercontent.com"
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "632013429302-rdas0v5ihl9getahuvcgjuvonso9ajhi.apps.googleusercontent.com",
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true",
+        "EXPO_PUBLIC_AMBIENTE": "preview"
       },
       "android": {
         "buildType": "apk"
@@ -28,7 +30,10 @@
         "EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET": "petapp-rcs.firebasestorage.app",
         "EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID": "632013429302",
         "EXPO_PUBLIC_FIREBASE_APP_ID": "1:632013429302:web:a4379a2f8959703b69d697",
-        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "632013429302-rdas0v5ihl9getahuvcgjuvonso9ajhi.apps.googleusercontent.com"
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "632013429302-rdas0v5ihl9getahuvcgjuvonso9ajhi.apps.googleusercontent.com",
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true",
+        "EXPO_PUBLIC_AMBIENTE": "producao",
+        "EXPO_PUBLIC_APPCHECK": "playIntegrity"
       }
     }
   },

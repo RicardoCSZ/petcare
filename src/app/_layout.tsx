@@ -9,11 +9,16 @@ import { MenuInferior, useMostrarMenu } from '@/components/menu-inferior';
 import { PortaTermos } from '@/components/termos';
 import { cores } from '@/components/ui';
 import { AuthProvider } from '@/context/AuthContext';
+import { comMonitoramento, iniciarMonitoramento } from '@/lib/monitoramento';
 
 // UI pensada para celular: no navegador, coluna centralizada com largura de celular.
 const WEB_MAX_WIDTH = 520;
 
-export default function RootLayout() {
+iniciarMonitoramento();
+
+export default comMonitoramento(RootLayout);
+
+function RootLayout() {
   return (
     <SafeAreaProvider>
       <AuthProvider>
