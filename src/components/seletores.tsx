@@ -11,6 +11,7 @@ import { useWatch } from '@/lib/hooks';
 import { Calendario, MESES } from './calendario';
 import { CamposEndereco } from './campos-endereco';
 import { SeletorHora } from './seletor-hora';
+import { MAX_PETS } from '@/lib/format';
 import { Botao, Rotulo, Texto, cores } from './ui';
 import { FotoPet } from './visual';
 
@@ -136,7 +137,32 @@ export function CampoEndereco({ valor, onChange }: { valor: string; onChange: (v
 }
 
 /** Escolha do pet; seleciona o primeiro automaticamente. */
-export function SeletorPet({ valor, onChange }: { valor?: string; onChange: (id: string) => void }) {
+export function SeletorPet({
+  valor,
+  onChange,
+  outros,
+  onOutros,
+}: {
+  valor?: string;
+  onChange: (id: string) => void;
+  /** Com estes dois, permite escolher até MAX_PETS (o primeiro é o principal). */
+  outros?: string[];
+  onOutros?: (ids: string[]) => void;
+}) {
+  const varios = !!onOutros;
+  const escolhidos = [valor, ...(outros ?? [])].filter(Boolean) as string[];
+
+  function tocar(id: string) {
+    if (!varios) return onChange(id);
+    if (escolhidos.includes(id)) {
+      if (escolhidos.length === 1) return; // pelo menos um
+      const resto = escolhidos.filter((x) => x !== id);
+      onChange(resto[0]);
+      onOutros!(resto.slice(1));
+    } else if (escolhidos.length < MAX_PETS) {
+      onOutros!([...(outros ?? []), id]);
+    }
+  }
   const { user } = useAuth();
   const pets = useWatch(watchMeusPets, user ? [user.uid] : null);
 
@@ -151,14 +177,14 @@ export function SeletorPet({ valor, onChange }: { valor?: string; onChange: (id:
   }
   return (
     <View style={{ gap: 10 }}>
-      <Rotulo>Qual pet?</Rotulo>
+      <Rotulo>{varios && pets.length > 1 ? `Quais pets? (até ${MAX_PETS})` : 'Qual pet?'}</Rotulo>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         {pets.map((p) => {
-          const ativo = p.id === valor;
+          const ativo = escolhidos.includes(p.id);
           return (
             <Pressable
               key={p.id}
-              onPress={() => onChange(p.id)}
+              onPress={() => tocar(p.id)}
               style={{
                 flexDirection: 'row',
                 alignItems: 'center',

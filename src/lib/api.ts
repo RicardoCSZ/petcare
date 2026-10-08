@@ -22,8 +22,8 @@ import { db } from './firebase';
 import { fimDoServico } from './agenda';
 import { avisarAvaliacao, avisarNovoPedido, avisarStatus } from './avisos';
 import { abrirConversa } from './chat';
-import { localizarEndereco, type LocalServico } from './geo';
-import { orcamento, statusDesfeitos, vencido } from './format';
+import { localizarBairro, localizarEndereco, type LocalServico } from './geo';
+import { orcamento, statusDesfeitos, valorComPets, vencido } from './format';
 import type {
   AjusteFoto,
   Contato,
@@ -72,7 +72,16 @@ type CamposEditaveis = Omit<Perfil, 'id' | 'papel' | 'verificado' | 'avaliacao' 
 
 export async function salvarPerfil(uid: string, perfil: Partial<CamposEditaveis>, contato?: Contato) {
   if (contato) await setDoc(doc(db, 'contacts', uid), contato, { merge: true });
-  await updateDoc(doc(db, 'users', uid), { ...perfil, atualizadoEm: serverTimestamp() });
+  // Mudou a região: recalcula o centro do bairro (se o mapa falhar, mantém o anterior).
+  const geo = perfil.cidade ? await localizarBairro(perfil.bairro ?? '', perfil.cidade, perfil.uf ?? '') : null;
+  await updateDoc(doc(db, 'users', uid), { ...perfil, ...(geo && { geo }), atualizadoEm: serverTimestamp() });
+}
+
+/** Perfis antigos sem coordenada: calcula uma vez, ao abrir o app. */
+export async function completarGeo(uid: string, p: Perfil) {
+  if (p.geo || !p.cidade) return;
+  const geo = await localizarBairro(p.bairro ?? '', p.cidade, p.uf ?? '');
+  if (geo) await updateDoc(doc(db, 'users', uid), { geo }).catch(() => {});
 }
 
 export function watchContato(uid: string, cb: (c: Contato | null) => void) {
@@ -186,6 +195,8 @@ export interface NovoPedido {
   contato: Contato;
   prestador: Perfil;
   pet: Pet;
+  /** Pets a mais no mesmo pedido. */
+  outrosPets?: Pet[];
   agendadoPara: Date;
   duracaoMin: number | null;
   petShop: PetShop | null;
@@ -209,6 +220,9 @@ export interface NovoPedido {
 export async function criarPedido(n: NovoPedido) {
   const orc = orcamento(n.prestador.precos, n.tipo, n.duracaoMin);
   if (!orc) throw new Error('Prestador sem preço para este serviço.');
+  const outros = n.outrosPets ?? [];
+  const valor = valorComPets(orc.valor, n.prestador.precos, outros.length);
+  if (valor == null) throw new Error('Prestador não atende mais de um pet.');
   const valorPetShop = n.petShop && n.servicoPetShop ? (n.petShop.servicos[n.servicoPetShop] ?? null) : null;
 
   const bairro = [n.tutor.bairro, n.tutor.cidade].filter(Boolean).join(', ');
@@ -229,7 +243,8 @@ export async function criarPedido(n: NovoPedido) {
     agendadoPara: Timestamp.fromDate(n.agendadoPara),
     duracaoMin: n.duracaoMin,
     chavePreco: n.tipo === 'passeio' ? 'passeio' : n.tipo,
-    valor: orc.valor,
+    valor,
+    ...(outros.length && { outrosPetIds: outros.map((x) => x.id), outrosPets: outros.map(resumoPet) }),
     ...(n.tipo === 'passeio' && { horas: orc.horas, meias: orc.meias }),
     petShopId: n.petShop?.id ?? null,
     petShopNome: n.petShop?.nome ?? null,

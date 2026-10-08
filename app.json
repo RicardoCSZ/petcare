@@ -49,7 +49,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "O PetCare usa sua localização só no check-in e no check-out, para confirmar que você está no endereço do tutor. Guardamos apenas a distância até o endereço.",
+          "locationWhenInUsePermission": "O PetCare usa sua localização no check-in e no check-out, para confirmar que você está no endereço do tutor, e durante passeios e transportes, para o tutor acompanhar o pet no mapa.",
           "isAndroidBackgroundLocationEnabled": false,
           "isIosBackgroundLocationEnabled": false
         }

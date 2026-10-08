@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 
 import { brl } from '@/lib/format';
+import { formatarDistancia } from '@/lib/geo';
 import type { Perfil } from '@/lib/types';
 
 import { BotaoFavorito } from './botao-favorito';
@@ -15,9 +16,12 @@ export function CartaoPrestador({
   preco,
   onSelecionar,
   ocupado,
+  distanciaKm,
 }: {
   prestador: Perfil;
   preco: number | null;
+  /** Do bairro do tutor ao do prestador (aproximada). */
+  distanciaKm?: number | null;
   onSelecionar: () => void;
   ocupado?: boolean;
 }) {
@@ -44,6 +48,7 @@ export function CartaoPrestador({
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flex: 1 }}>
           <Ionicons name="location-outline" size={14} color={cores.textoSuave} />
           <Text style={{ color: cores.textoSuave, fontSize: 13 }} numberOfLines={1}>
+            {distanciaKm != null ? `~${formatarDistancia(distanciaKm * 1000)} · ` : ''}
             {[prestador.bairro, prestador.cidade].filter(Boolean).join(', ')}
           </Text>
         </View>

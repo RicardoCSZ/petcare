@@ -6,7 +6,7 @@ import { localizarEndereco } from './geo';
 import { novoSerieId, resumoSerie } from './serie';
 import { criarPedido } from './api';
 import { db } from './firebase';
-import { brl, dividirValor, orcamento, servicoLabel, textoDuracao } from './format';
+import { brl, dividirValor, nomesPets, orcamento, servicoLabel, textoDuracao, valorComPets } from './format';
 import { confirm, notify } from './notify';
 import { limparModelo } from './repetir';
 import type { Contato, Perfil, Pet, PetShop, ServicoPetShop, TipoServico } from './types';
@@ -19,6 +19,8 @@ import type { Contato, Perfil, Pet, PetShop, ServicoPetShop, TipoServico } from 
 export interface Rascunho {
   tipo: TipoServico;
   petId: string;
+  /** Mais pets no mesmo pedido (passeio / pet sitter). */
+  outrosPetIds?: string[];
   quando: Date;
   /** Passeio recorrente: todas as datas (a primeira é `quando`). */
   datas?: Date[];
@@ -45,7 +47,8 @@ export const limparRascunho = () => {
 
 /** Preço que este prestador cobra pelo rascunho atual (null = não atende essa variação). */
 export function precoDo(prestador: Perfil, r: Rascunho) {
-  return orcamento(prestador.precos, r.tipo, r.duracaoMin)?.valor ?? null;
+  const base = orcamento(prestador.precos, r.tipo, r.duracaoMin)?.valor;
+  return base == null ? null : valorComPets(base, prestador.precos, r.outrosPetIds?.length ?? 0);
 }
 
 /**
@@ -63,7 +66,9 @@ export async function enviarRascunho(tutor: Perfil, contato: Contato | null, pre
     r.petShopId ? getDoc(doc(db, 'petShops', r.petShopId)) : Promise.resolve(null),
   ]);
   const pet = { id: petSnap.id, ...petSnap.data() } as Pet;
-  const naoAtende = motivoNaoAtende(prestador, pet);
+  const outrosSnaps = await Promise.all((r.outrosPetIds ?? []).map((pid) => getDoc(doc(db, 'pets', pid))));
+  const outrosPets = outrosSnaps.filter((s) => s.exists()).map((s) => ({ id: s.id, ...s.data() }) as Pet);
+  const naoAtende = [pet, ...outrosPets].map((x) => motivoNaoAtende(prestador, x)).find(Boolean);
   if (naoAtende) {
     notify(prestador.nome.split(' ')[0], `${naoAtende}. Escolha outro prestador.`);
     return null;
@@ -76,7 +81,7 @@ export async function enviarRascunho(tutor: Perfil, contato: Contato | null, pre
   const ok = await confirm(
     serie ? 'Confirmar passeios' : 'Confirmar pedido',
     (serie ? `${resumoSerie(datas)}.\n${brl(valor)} por passeio, total ${brl(valor * datas.length)}. ` : '') +
-      `${servicoLabel[r.tipo].titulo}${r.tipo === 'passeio' && r.duracaoMin ? ` de ${textoDuracao(r.duracaoMin)}` : ''} para ${pet.nome} com ${prestador.nome}: ${brl(valor)}` +
+      `${servicoLabel[r.tipo].titulo}${r.tipo === 'passeio' && r.duracaoMin ? ` de ${textoDuracao(r.duracaoMin)}` : ''} para ${nomesPets({ pet, outrosPets })} com ${prestador.nome}: ${brl(valor)}` +
       ` (prestador recebe ${brl(repasse)}, taxa do app ${brl(app)}).` +
       (petShop && r.servicoPetShop ? `\nServiço no pet shop pago no local: ${brl(petShop.servicos[r.servicoPetShop] ?? 0)}.` : '') +
       '\n\nSeu endereço e telefone só são liberados depois que o prestador aceitar.',
@@ -90,6 +95,7 @@ export async function enviarRascunho(tutor: Perfil, contato: Contato | null, pre
     contato: contato ?? {},
     prestador,
     pet,
+    outrosPets,
     duracaoMin: r.duracaoMin,
     petShop,
     servicoPetShop: r.servicoPetShop ?? null,

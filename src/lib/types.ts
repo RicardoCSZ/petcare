@@ -5,7 +5,10 @@ export type TipoServico = 'passeio' | 'transporte' | 'petsitter';
 /** Chave do preço no perfil do prestador; as regras conferem o valor do pedido por ela. */
 export type ChavePreco = 'passeio30' | 'passeio60' | 'transporte' | 'petsitter';
 /** Valores em centavos. */
-export type Precos = Partial<Record<ChavePreco, number>>;
+export type Precos = Partial<Record<ChavePreco, number>> & {
+  /** Acréscimo por pet a mais no mesmo passeio/visita; ausente = só um pet por pedido. */
+  petExtra?: number;
+};
 
 /** users/{uid} — perfil público (legível por qualquer usuário logado). */
 export interface Perfil {
@@ -18,6 +21,8 @@ export interface Perfil {
   bairro?: string;
   cidade?: string;
   uf?: string;
+  /** Centro do bairro (src/lib/geo.ts): distância até o prestador. */
+  geo?: { lat: number; lng: number };
   // Prestador
   servicos?: TipoServico[];
   /** Pets que atende; ausente = todos (src/lib/atendimento.ts). */
@@ -157,6 +162,9 @@ export interface Pedido {
   servicoPetShop: ServicoPetShop | null;
   valorPetShop: number | null;
   status: StatusPedido;
+  /** Pets além do principal (`pet`), no mesmo passeio ou visita. */
+  outrosPetIds?: string[];
+  outrosPets?: PetResumo[];
   /** Passeio recorrente: pedidos da mesma série (src/lib/serie.ts). */
   serieId?: string;
   /** Horário (servidor) em que cada status foi atingido. */

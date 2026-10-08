@@ -31,6 +31,19 @@ async function buscar(q: string): Promise<PontoGeo | null> {
   }
 }
 
+/**
+ * Centro do bairro (ou da cidade) do perfil. Precisão de bairro de propósito: perfis são lidos por
+ * todos os usuários, então nunca guardamos posição de rua neles.
+ */
+export async function localizarBairro(bairro: string, cidade: string, uf: string): Promise<PontoGeo | null> {
+  const tentativas = [bairro && `${bairro}, ${cidade}, ${uf}`, cidade && `${cidade}, ${uf}`].filter(Boolean) as string[];
+  for (const q of tentativas) {
+    const p = await buscar(q);
+    if (p) return { lat: Math.round(p.lat * 1e4) / 1e4, lng: Math.round(p.lng * 1e4) / 1e4 };
+  }
+  return null;
+}
+
 /** Endereço completo; se não achar, o centro do bairro (menos preciso). */
 export async function localizarEndereco(endereco: string, bairro: string): Promise<LocalServico | null> {
   const exato = endereco.trim() ? await buscar(endereco) : null;

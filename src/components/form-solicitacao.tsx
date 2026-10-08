@@ -5,7 +5,7 @@ import { Text, View } from 'react-native';
 
 import { useAuth } from '@/context/AuthContext';
 import { watchPrestadores } from '@/lib/api';
-import { brl, orcamento } from '@/lib/format';
+import { brl, orcamento, servicoAceitaVariosPets } from '@/lib/format';
 import { useWatch } from '@/lib/hooks';
 import { definirRascunho } from '@/lib/rascunho';
 import { SEMANAS_PADRAO, datasDaSerie } from '@/lib/serie';
@@ -15,7 +15,7 @@ import { lerModelo, proximoNoHorario } from '@/lib/repetir';
 import type { ServicoPetShop, TipoServico } from '@/lib/types';
 
 import { CampoEndereco, SeletorDataHora, SeletorPet } from './seletores';
-import { Botao, Campo, Carregando, Erro, Tela, cores } from './ui';
+import { Botao, Campo, Carregando, Erro, Tela, Texto, cores } from './ui';
 
 type Props = Parameters<typeof Formulario>[0];
 
@@ -53,6 +53,7 @@ function Formulario({
   const { contato } = useAuth();
   const [modelo] = useState(() => lerModelo(tipo));
   const [petId, setPetId] = useState<string | undefined>(modelo?.petId);
+  const [outrosPetIds, setOutrosPetIds] = useState<string[]>([]);
   const [quando, setQuando] = useState<Date | null>(() => (modelo ? proximoNoHorario(modelo.hora) : null));
   const [endereco, setEndereco] = useState(contato?.endereco ?? '');
   const [observacoes, setObservacoes] = useState(modelo?.observacoes ?? '');
@@ -74,6 +75,7 @@ function Formulario({
     definirRascunho({
       tipo,
       petId,
+      outrosPetIds: outrosPetIds.length ? outrosPetIds : undefined,
       quando,
       datas: datas && datas.length > 1 ? datas : undefined,
       duracaoMin,
@@ -115,7 +117,16 @@ function Formulario({
         </View>
       )}
       {topo}
-      <SeletorPet valor={petId} onChange={setPetId} />
+      <SeletorPet
+        valor={petId}
+        onChange={setPetId}
+        {...(servicoAceitaVariosPets(tipo) && { outros: outrosPetIds, onOutros: setOutrosPetIds })}
+      />
+      {outrosPetIds.length > 0 && (
+        <Texto suave tamanho={13}>
+          Só aparecem prestadores que aceitam mais de um pet; cada pet a mais tem um acréscimo no preço.
+        </Texto>
+      )}
       {extra}
       <SeletorDataHora valor={quando} onChange={setQuando} duracaoMin={duracaoMin ?? 60} />
       {recorrente && <SeletorRecorrencia valor={repetir} onChange={setRepetir} inicio={quando} />}

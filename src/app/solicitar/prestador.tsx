@@ -7,8 +7,9 @@ import { CartaoPrestador } from '@/components/cartao-prestador';
 import { Abas, Avatar, Botao, Carregando, Cartao, Erro, Subtitulo, Tela, Texto, cores } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
 import { fimDoServico, motivoIndisponivel, verificarDisponibilidade, watchOcupacoesFuturas } from '@/lib/agenda';
-import { watchPet, watchPrestadores } from '@/lib/api';
+import { watchMeusPets, watchPrestadores } from '@/lib/api';
 import { atendePet, motivoNaoAtende } from '@/lib/atendimento';
+import { distanciaKm } from '@/lib/geo';
 import { watchFavoritos } from '@/lib/favoritos';
 import { dataHora, servicoLabel, textoDuracao } from '@/lib/format';
 import { useWatch } from '@/lib/hooks';
@@ -16,7 +17,7 @@ import { enviarRascunho, lerRascunho, precoDo } from '@/lib/rascunho';
 import { resumoSerie } from '@/lib/serie';
 import type { Perfil } from '@/lib/types';
 
-type Ordem = 'todos' | 'favoritos' | 'avaliacao' | 'preco';
+type Ordem = 'todos' | 'perto' | 'favoritos' | 'avaliacao' | 'preco';
 
 /** Tela 7 — Escolha do prestador. */
 export default function EscolherPrestador() {
@@ -24,7 +25,9 @@ export default function EscolherPrestador() {
   const { user, perfil, contato } = useAuth();
   const prestadores = useWatch(watchPrestadores, rascunho ? [rascunho.tipo] : null);
   const ocupacoes = useWatch(watchOcupacoesFuturas, []);
-  const pet = useWatch(watchPet, rascunho ? [rascunho.petId] : null);
+  const meusPets = useWatch(watchMeusPets, user ? [user.uid] : null);
+  const pet = meusPets ? (meusPets.find((x) => x.id === rascunho?.petId) ?? null) : undefined;
+  const outrosPets = (meusPets ?? []).filter((x) => rascunho?.outrosPetIds?.includes(x.id));
   const favoritos = useWatch(watchFavoritos, user ? [user.uid] : null) ?? [];
   const [ordem, setOrdem] = useState<Ordem>('todos');
   const [enviando, setEnviando] = useState<string>();
@@ -45,9 +48,11 @@ export default function EscolherPrestador() {
     return null;
   };
   // Só quem oferece esta variação do serviço e atende este pet (espécie e porte).
-  const candidatos = prestadores.filter((p) => p.id !== user?.uid && precoDo(p, r) != null && (!pet || atendePet(p, pet)));
+  const candidatos = prestadores.filter((p) => p.id !== user?.uid && precoDo(p, r) != null && [pet, ...outrosPets].every((x) => !x || atendePet(p, x)));
   const indisponiveis = candidatos.filter((p) => motivo(p));
   const ehFav = (p: Perfil) => favoritos.includes(p.id);
+  const km = (p: Perfil) => (perfil?.geo && p.geo ? distanciaKm(perfil.geo, p.geo) : null);
+  const kmOuLonge = (p: Perfil) => km(p) ?? Infinity;
   const lista = candidatos
     .filter((p) => !motivo(p))
     .filter((p) => ordem !== 'favoritos' || ehFav(p))
@@ -56,7 +61,9 @@ export default function EscolherPrestador() {
         ? (b.avaliacao ?? 0) - (a.avaliacao ?? 0)
         : ordem === 'preco'
           ? (precoDo(a, r) ?? 0) - (precoDo(b, r) ?? 0)
-          : Number(ehFav(b)) - Number(ehFav(a)), // "Todos": favoritos primeiro; depois verificados (ordem de watchPrestadores)
+          : ordem === 'perto'
+            ? kmOuLonge(a) - kmOuLonge(b)
+            : Number(ehFav(b)) - Number(ehFav(a)), // "Todos": favoritos primeiro; depois verificados (ordem de watchPrestadores)
     );
 
   // Repetir pedido: o prestador do pedido original, se ele atende este serviço e está livre.
@@ -89,6 +96,7 @@ export default function EscolherPrestador() {
         onChange={setOrdem}
         opcoes={[
           { valor: 'todos', rotulo: 'Todos' },
+          { valor: 'perto', rotulo: 'Perto' },
           { valor: 'favoritos', rotulo: '❤ Favoritos' },
           { valor: 'avaliacao', rotulo: 'Avaliações' },
           { valor: 'preco', rotulo: 'Preço' },
@@ -134,7 +142,7 @@ export default function EscolherPrestador() {
         </Texto>
       )}
       {lista.map((p) => (
-        <CartaoPrestador key={p.id} prestador={p} preco={precoDo(p, r)} ocupado={enviando === p.id} onSelecionar={() => selecionar(p)} />
+        <CartaoPrestador key={p.id} prestador={p} preco={precoDo(p, r)} distanciaKm={km(p)} ocupado={enviando === p.id} onSelecionar={() => selecionar(p)} />
       ))}
       {indisponiveis.length > 0 && (
         <>

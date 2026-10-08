@@ -1,4 +1,4 @@
-import { dataHora, servicoPetShopLabel, statusLabel, textoDuracao } from './format';
+import { dataHora, nomesPets, servicoPetShopLabel, statusLabel, textoDuracao } from './format';
 import { enviarPush } from './push';
 import type { Pedido, StatusPedido } from './types';
 
@@ -6,10 +6,10 @@ import type { Pedido, StatusPedido } from './types';
 
 const primeiro = (nome: string) => nome.split(' ')[0];
 
-function descricao(p: Pick<Pedido, 'tipo' | 'pet' | 'duracaoMin' | 'servicoPetShop'>) {
-  if (p.tipo === 'passeio') return `Passeio${p.duracaoMin ? ` de ${textoDuracao(p.duracaoMin)}` : ''} com ${p.pet.nome}`;
+function descricao(p: Pick<Pedido, 'tipo' | 'pet' | 'outrosPets' | 'duracaoMin' | 'servicoPetShop'>) {
+  if (p.tipo === 'passeio') return `Passeio${p.duracaoMin ? ` de ${textoDuracao(p.duracaoMin)}` : ''} com ${nomesPets(p)}`;
   if (p.tipo === 'transporte') return `${p.servicoPetShop ? servicoPetShopLabel[p.servicoPetShop].titulo : 'Transporte'} de ${p.pet.nome}`;
-  return `Pet sitter para ${p.pet.nome}`;
+  return `Pet sitter para ${nomesPets(p)}`;
 }
 
 /** Tutor fez um pedido → prestador. */

@@ -6,7 +6,7 @@ import { Linking, Pressable, Text, View } from 'react-native';
 import { tituloPedido } from '@/components/cartao-pedido';
 import { FichaPet } from '@/components/ficha-pet';
 import { FotosServico } from '@/components/fotos-servico';
-import { MapaIlustrativo } from '@/components/mapa-ilustrativo';
+import { MapaAoVivo } from '@/components/mapa-ao-vivo';
 import { Avatar, Botao, Campo, Carregando, Cartao, Chips, Link, Nota, Subtitulo, Tela, Texto, cores } from '@/components/ui';
 import { FotoPet, SeloStatus } from '@/components/visual';
 import { useAuth } from '@/context/AuthContext';
@@ -316,22 +316,7 @@ export default function DetalhePedido() {
         </View>
       </Cartao>
 
-      {pedido.status === 'em_andamento' && pedido.tipo === 'passeio' && (
-        <View style={{ gap: 8 }}>
-          <MapaIlustrativo />
-          <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
-            <Ionicons name="location" size={18} color={cores.primaria} />
-            <View style={{ flex: 1 }}>
-              <Texto negrito tamanho={14}>
-                Localização em tempo real
-              </Texto>
-              <Texto suave tamanho={13}>
-                O trajeto no mapa chega com o GPS na próxima versão.
-              </Texto>
-            </View>
-          </View>
-        </View>
-      )}
+      <MapaAoVivo pedido={pedido} souPrestador={souPrestador} />
 
       <FotosServico pedido={pedido} uid={user!.uid} />
 
@@ -369,6 +354,18 @@ export default function DetalhePedido() {
             </Texto>
           </View>
         </View>
+        {(pedido.outrosPets ?? []).map((o) => (
+          <View key={o.nome} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: 1, borderTopColor: cores.borda, paddingTop: 12 }}>
+            <FotoPet foto={o.foto} especie={o.especie} tamanho={44} />
+            <View style={{ flex: 1 }}>
+              <Texto negrito>{o.nome}</Texto>
+              <Texto suave tamanho={13}>
+                {o.raca} · {o.pesoKg} kg{o.temperamento ? ` · ${o.temperamento}` : ''}
+              </Texto>
+              {o.observacoes ? <Texto suave tamanho={13}>{o.observacoes}</Texto> : null}
+            </View>
+          </View>
+        ))}
         {pedido.petShopNome && (
           <View style={{ borderTopWidth: 1, borderTopColor: cores.borda, paddingTop: 12, gap: 4 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>

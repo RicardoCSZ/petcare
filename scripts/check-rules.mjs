@@ -573,6 +573,69 @@ await login(demo('joao'));
 await mustPass('prestador volta a atender todos', () => updateDoc(doc(db, 'users', joao), { portes: deleteField() }));
 await logout();
 
+// ---------- Vários pets, centro do bairro e GPS ao vivo ----------
+await login(demo('joao'));
+const precosJoao = (await getDoc(doc(db, 'users', joao))).data().precos;
+const PET_EXTRA = 1500;
+await mustFail('preço com chave desconhecida', () => updateDoc(doc(db, 'users', joao), { precos: { ...precosJoao, gorjeta: 5 } }));
+await mustPass('prestador cobra pet adicional', () => updateDoc(doc(db, 'users', joao), { precos: { ...precosJoao, petExtra: PET_EXTRA } }));
+await mustFail('geo do perfil com rua', () => updateDoc(doc(db, 'users', joao), { geo: { lat: -23.56, lng: -46.69, rua: 'Rua X' } }));
+await mustFail('geo fora do planeta', () => updateDoc(doc(db, 'users', joao), { geo: { lat: 123, lng: -46.69 } }));
+await mustPass('prestador salva o centro do bairro', () => updateDoc(doc(db, 'users', joao), { geo: { lat: -23.5614, lng: -46.6919 } }));
+await logout();
+
+await login(demo('maria'));
+const { id: _ignorado, ...dadosPet } = pet;
+const petMel = await addDoc(collection(db, 'pets'), { ...dadosPet, nome: 'Mel (teste)', foto: null });
+const resumoMel = { ...pedidoBase().pet, nome: 'Mel (teste)' };
+const valor2 = prestJoao.precos.passeio60 + PET_EXTRA;
+await mustFail('2 pets cobrando como 1', () => criar({ outrosPetIds: [petMel.id], outrosPets: [resumoMel] }));
+await mustFail('o mesmo pet duas vezes', () => criar({ outrosPetIds: [pet.id], outrosPets: [resumoMel], valor: valor2 }));
+await mustFail('pet inexistente junto', () => criar({ outrosPetIds: ['nao-existe'], outrosPets: [resumoMel], valor: valor2 }));
+await mustFail('lista de pets sem o resumo', () => criar({ outrosPetIds: [petMel.id], valor: valor2 }));
+await mustFail('4 pets no mesmo passeio', () =>
+  criar({ outrosPetIds: [petMel.id, 'a', 'b'], outrosPets: [resumoMel, resumoMel, resumoMel], valor: prestJoao.precos.passeio60 + 3 * PET_EXTRA }),
+);
+let idDois;
+await mustPass('passeio com 2 pets e preço certo', async () => {
+  idDois = await criar({ outrosPetIds: [petMel.id], outrosPets: [resumoMel], valor: valor2 });
+});
+if (idDois) await ir('cancelado', undefined, { pedidoId: idDois });
+await deleteDoc(petMel);
+
+// GPS ao vivo: pedido normal até "a caminho".
+let idRastro;
+await mustPass('tutora cria passeio para testar o GPS', async () => {
+  idRastro = await criar();
+});
+await logout();
+const rastroRef = () => doc(db, 'pedidos', idRastro, 'rastro', 'atual');
+const rastroOk = (extra = {}) => ({ lat: -23.5614, lng: -46.6919, precisao: 8, em: serverTimestamp(), pontos: [{ lat: -23.5614, lng: -46.6919 }], ...extra });
+await login(demo('joao'));
+await mustFail('GPS antes de aceitar', () => setDoc(rastroRef(), rastroOk()));
+await ir('aceito', undefined, { pedidoId: idRastro });
+await ir('a_caminho', undefined, { pedidoId: idRastro });
+await mustFail('GPS com campo extra', () => setDoc(rastroRef(), rastroOk({ velocidade: 3 })));
+await mustFail('GPS com horário falso', () => setDoc(rastroRef(), rastroOk({ em: Timestamp.fromMillis(Date.now() - 600_000) })));
+await mustFail('GPS em outro documento', () => setDoc(doc(db, 'pedidos', idRastro, 'rastro', 'historico'), rastroOk()));
+await mustPass('prestador compartilha a posição a caminho', () => setDoc(rastroRef(), rastroOk()));
+await mustPass('prestador atualiza a posição', () => setDoc(rastroRef(), rastroOk({ lat: -23.562, pontos: [{ lat: -23.5614, lng: -46.6919 }, { lat: -23.562, lng: -46.6919 }] })));
+await logout();
+await login(demo('maria'));
+await mustPass('tutora vê o prestador no mapa', () => getDoc(rastroRef()));
+await mustFail('tutora grava posição no lugar do prestador', () => setDoc(rastroRef(), rastroOk()));
+await logout();
+await login(demo('ana'));
+await mustFail('outro prestador vê o mapa', () => getDoc(rastroRef()));
+await logout();
+// Fecha o pedido de teste (check-in, andamento e conclusão com check-out).
+await login(demo('joao'));
+await checkIn(idRastro);
+await ir('em_andamento', undefined, { pedidoId: idRastro });
+await ir('concluido', undefined, { pedidoId: idRastro });
+await mustFail('GPS depois de concluído', () => setDoc(rastroRef(), rastroOk()));
+await logout();
+
 // ---------- Termos e exclusão de conta ----------
 const negado = (msg) => Object.assign(new Error(msg), { code: 'permission-denied' });
 await login(demo('maria'));

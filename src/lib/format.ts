@@ -37,6 +37,22 @@ export const chavePrecoLabel: Record<ChavePreco, string> = {
   petsitter: 'Visita de pet sitter',
 };
 
+/** Até 3 pets no mesmo passeio ou visita de pet sitter (espelho de outrosOk em firestore.rules). */
+export const MAX_PETS = 3;
+export const servicoAceitaVariosPets = (t: TipoServico) => t === 'passeio' || t === 'petsitter';
+
+/** Valor com os pets a mais; null se o prestador não cobra (= não aceita) pet adicional. */
+export function valorComPets(base: number, precos: Precos | undefined, extras: number) {
+  if (!extras) return base;
+  return precos?.petExtra ? base + precos.petExtra * extras : null;
+}
+
+/** "Thor", "Thor e Mel", "Thor, Mel e Bob". */
+export function nomesPets(p: { pet: { nome: string }; outrosPets?: { nome: string }[] }) {
+  const n = [p.pet.nome, ...(p.outrosPets ?? []).map((x) => x.nome)];
+  return n.length === 1 ? n[0] : `${n.slice(0, -1).join(', ')} e ${n[n.length - 1]}`;
+}
+
 /** Chaves de preço que cada serviço exige no perfil do prestador. */
 export const chavesDoServico: Record<TipoServico, ChavePreco[]> = {
   passeio: ['passeio30', 'passeio60'],

@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { Platform } from 'react-native';
 
 import { useAuth } from '@/context/AuthContext';
+import { completarGeo } from '@/lib/api';
 import { configurarNotificacoes, registrarPush } from '@/lib/push';
 
 configurarNotificacoes();
@@ -16,6 +17,13 @@ export function GerenciadorPush() {
   useEffect(() => {
     if (pronto && user) registrarPush(user.uid);
   }, [pronto, user]);
+
+  // Perfis criados antes da distância por bairro ganham a coordenada na primeira abertura.
+  const semGeo = pronto && perfil && !perfil.geo;
+  useEffect(() => {
+    if (semGeo && user && perfil) void completarGeo(user.uid, perfil);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [semGeo, user?.uid]);
 
   useEffect(() => {
     if (Platform.OS === 'web') return;

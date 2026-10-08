@@ -43,7 +43,7 @@ service cloud.firestore {
     // Campos de confiança (papel, verificado, avaliacao, avaliacoes) não são editáveis pelo dono.
     match /users/{uid} {
       function precosOk(d) {
-        return !('precos' in d) || d.precos.keys().hasOnly(['passeio30', 'passeio60', 'transporte', 'petsitter']);
+        return !('precos' in d) || d.precos.keys().hasOnly(['passeio30', 'passeio60', 'transporte', 'petsitter', 'petExtra']);
       }
 
       function agendaOk(d) {
@@ -55,6 +55,13 @@ service cloud.firestore {
 
       function servicosOk(d) {
         return !('servicos' in d) || (d.servicos is list && d.servicos.hasOnly(['passeio', 'transporte', 'petsitter']));
+      }
+
+      // Centro do bairro (src/lib/geo.ts): só lat/lng, nunca posição de rua.
+      function geoOk(d) {
+        return !('geo' in d) || (d.geo.keys().hasOnly(['lat', 'lng'])
+          && d.geo.lat is number && d.geo.lat >= -90 && d.geo.lat <= 90
+          && d.geo.lng is number && d.geo.lng >= -180 && d.geo.lng <= 180);
       }
 
       // Pets que o prestador atende (ausente = todos). Lista vazia não: ninguém conseguiria pedir.
@@ -143,7 +150,7 @@ service cloud.firestore {
         && !request.resource.data.keys().hasAny(['ultimaReview', 'aceitos', 'concluidos', 'cancelados', 'semResposta', 'statsPedido'])
         && fotoOk(request.resource.data)
         && precosOk(request.resource.data) && servicosOk(request.resource.data) && agendaOk(request.resource.data)
-        && atendimentoOk(request.resource.data);
+        && atendimentoOk(request.resource.data) && geoOk(request.resource.data);
 
       // O dono pode abrir mão do selo (verificado → false), nunca se dar o selo. Mudou os serviços
       // mantendo o selo (ex.: passou a oferecer transporte)? Os documentos precisam cobrir.
@@ -155,7 +162,7 @@ service cloud.firestore {
         && (!changed().hasAny(['servicos']) || request.resource.data.get('verificado', false) == false
             || docsOk(request.resource.data))
         && precosOk(request.resource.data) && servicosOk(request.resource.data) && agendaOk(request.resource.data)
-        && atendimentoOk(request.resource.data);
+        && atendimentoOk(request.resource.data) && geoOk(request.resource.data);
 
       allow update: if signedIn() && me() != uid && resource.data.papel == 'prestador'
         && changed().hasOnly(['avaliacao', 'avaliacoes', 'ultimaReview'])
@@ -338,6 +345,7 @@ service cloud.firestore {
       // Passeio: 30 min a 4 h, de meia em meia hora; valor = horas × preço de 1 h + meia hora × preço de 30 min
       // (espelho de orcamento() em src/lib/format.ts). Demais serviços: preço fixo da chave.
       function valorOk(d, precos) {
+        let extra = d.get('outrosPetIds', []).size() * precos.get('petExtra', 0);
         return d.tipo == 'passeio'
           ? (d.chavePreco == 'passeio'
              && d.duracaoMin is int && d.duracaoMin >= 30 && d.duracaoMin <= 240
@@ -345,8 +353,8 @@ service cloud.firestore {
              && d.horas * 60 + d.meias * 30 == d.duracaoMin
              && (d.horas == 0 || precos.get('passeio60', 0) > 0)
              && (d.meias == 0 || precos.get('passeio30', 0) > 0)
-             && d.valor == d.horas * precos.get('passeio60', 0) + d.meias * precos.get('passeio30', 0))
-          : (d.chavePreco == d.tipo && d.valor == precos.get(d.chavePreco, -1)
+             && d.valor == d.horas * precos.get('passeio60', 0) + d.meias * precos.get('passeio30', 0) + extra)
+          : (d.chavePreco == d.tipo && d.valor == precos.get(d.chavePreco, -1) + extra
              && !d.keys().hasAny(['horas', 'meias']));
       }
 
@@ -359,6 +367,24 @@ service cloud.firestore {
           : (d.petShopId == null && d.servicoPetShop == null && d.valorPetShop == null && d.petShopNome == null);
       }
 
+      // Outro pet do mesmo tutor que o prestador atende (espécie e porte).
+      function outroPetOk(petId, prest) {
+        let p = get(doc_('pets', petId)).data;
+        return p.donoId == me()
+          && (!('especies' in prest) || p.especie in prest.especies)
+          && (!('portes' in prest) || p.porte in prest.portes);
+      }
+
+      // Até 2 pets a mais (MAX_PETS em src/lib/format.ts), só em passeio/pet sitter e com preço de pet adicional.
+      function outrosOk(d, prest) {
+        let ids = d.get('outrosPetIds', []);
+        return ids is list && ids.size() <= 2 && d.get('outrosPets', []).size() == ids.size()
+          && (ids.size() == 0
+              || (d.tipo in ['passeio', 'petsitter'] && prest.get('precos', {}).get('petExtra', 0) > 0
+                  && !(d.petId in ids) && outroPetOk(ids[0], prest)
+                  && (ids.size() == 1 || (ids[0] != ids[1] && outroPetOk(ids[1], prest)))));
+      }
+
       function criacaoOk(d) {
         let prest = get(doc_('users', d.prestadorId)).data;
         let tutor = get(doc_('users', me())).data;
@@ -366,7 +392,8 @@ service cloud.firestore {
         return d.keys().hasOnly(['tipo', 'tutorId', 'tutorNome', 'prestadorId', 'prestadorNome', 'petId', 'pet', 'bairro',
                                  'agendadoPara', 'duracaoMin', 'chavePreco', 'valor', 'petShopId', 'petShopNome',
                                  'servicoPetShop', 'valorPetShop', 'status', 'tempos', 'avaliado', 'observacoes',
-                                 'horas', 'meias', 'serieId'])
+                                 'horas', 'meias', 'serieId', 'outrosPetIds', 'outrosPets'])
+          && outrosOk(d, prest)
           && d.get('serieId', '') is string && d.get('serieId', '').size() <= 40
           && d.get('observacoes', '') is string && d.get('observacoes', '').size() <= 500
           && d.tutorId == me() && d.prestadorId != me()
@@ -466,6 +493,25 @@ service cloud.firestore {
           && (request.resource.data.precisaoM == null || request.resource.data.precisaoM is int)
           && ((tipo == 'checkin' && pedido().status == 'a_caminho')
               || (tipo == 'checkout' && pedido().status in ['em_andamento', 'retornando']));
+      }
+
+      // GPS ao vivo (src/lib/rastreio.ts): posição atual + trajeto, gravados pelo prestador só durante
+      // o serviço (passeio e transporte); só as partes leem.
+      match /rastro/{rid} {
+        function pedido() {
+          return get(doc_('pedidos', id)).data;
+        }
+
+        allow read: if signedIn() && (me() == pedido().tutorId || me() == pedido().prestadorId);
+
+        allow create, update: if signedIn() && rid == 'atual' && me() == pedido().prestadorId
+          && pedido().tipo in ['passeio', 'transporte']
+          && pedido().status in ['a_caminho', 'em_andamento', 'no_petshop', 'servico_iniciado', 'pronto_retorno', 'retornando']
+          && request.resource.data.keys().hasOnly(['lat', 'lng', 'precisao', 'em', 'pontos'])
+          && request.resource.data.lat is number && request.resource.data.lng is number
+          && (request.resource.data.precisao == null || request.resource.data.precisao is int)
+          && request.resource.data.em == request.time
+          && request.resource.data.pontos is list && request.resource.data.pontos.size() <= 400;
       }
 
       // Marca como avaliado junto com a criação da review (mesma transação).

@@ -46,6 +46,7 @@ function Formulario() {
   const [precos, setPrecos] = useState<Partial<Record<ChavePreco, string>>>(() =>
     Object.fromEntries(Object.entries(perfil?.precos ?? {}).map(([k, v]) => [k, reais(v)])),
   );
+  const [petExtra, setPetExtra] = useState(perfil?.precos?.petExtra ? reais(perfil.precos.petExtra) : '');
   const [especies, setEspecies] = useState<Especie[]>(perfil?.especies ?? TODAS_ESPECIES);
   const [portes, setPortes] = useState<Porte[]>(perfil?.portes ?? TODOS_PORTES);
   const [anos, setAnos] = useState(perfil?.anosExperiencia ? String(perfil.anosExperiencia) : '');
@@ -76,6 +77,11 @@ function Formulario() {
         const v = parseReais(precos[k] ?? '');
         if (!v) return setErro(`Informe o preço: ${chavePrecoLabel[k]}.`);
         precosCentavos[k] = v;
+      }
+      if (petExtra.trim()) {
+        const v = parseReais(petExtra);
+        if (!v) return setErro('Preço do pet adicional inválido (ou deixe em branco).');
+        precosCentavos.petExtra = v;
       }
     }
 
@@ -171,6 +177,17 @@ function Formulario() {
               placeholder="0,00"
             />
           ))}
+          {(servicos.includes('passeio') || servicos.includes('petsitter')) && (
+            <>
+              <Campo
+                rotulo="Pet adicional no mesmo passeio/visita (opcional)"
+                value={petExtra}
+                onChangeText={setPetExtra}
+                keyboardType="decimal-pad"
+                placeholder="Em branco = só um pet por pedido"
+              />
+            </>
+          )}
           <Subtitulo>Pets que você atende</Subtitulo>
           <ChipsMulti valor={especies} onChange={setEspecies} opcoes={ESPECIES} />
           <Rotulo>Porte</Rotulo>

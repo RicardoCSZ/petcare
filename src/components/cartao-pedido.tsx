@@ -1,18 +1,19 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
 
-import { brl, dataHora, dividirValor, servicoPetShopLabel, textoDuracao } from '@/lib/format';
+import { brl, dataHora, dividirValor, nomesPets, servicoPetShopLabel, textoDuracao } from '@/lib/format';
 import type { Pedido } from '@/lib/types';
 
 import { Cartao, Texto, cores } from './ui';
 import { FotoPet, SeloStatus } from './visual';
 
 export function tituloPedido(p: Pedido) {
+  const pets = nomesPets(p);
   if (p.tipo === 'transporte') {
     return p.servicoPetShop ? `${servicoPetShopLabel[p.servicoPetShop].titulo} · ${p.pet.nome}` : `Transporte com ${p.pet.nome}`;
   }
-  if (p.tipo === 'passeio') return `Passeio${p.duracaoMin ? ` de ${textoDuracao(p.duracaoMin)}` : ''} com ${p.pet.nome}`;
-  return `Pet sitter com ${p.pet.nome}`;
+  if (p.tipo === 'passeio') return `Passeio${p.duracaoMin ? ` de ${textoDuracao(p.duracaoMin)}` : ''} com ${pets}`;
+  return `Pet sitter com ${pets}`;
 }
 
 export function CartaoPedido({ pedido, visao }: { pedido: Pedido; visao: 'tutor' | 'prestador' }) {
