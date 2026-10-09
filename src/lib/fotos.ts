@@ -23,8 +23,8 @@ export interface FotoServico {
 export const IMAGEM_SERVICO = { largura: 1080, qualidade: 0.6 };
 export const MAX_FOTO = 400_000;
 
-/** Status em que o prestador pode mandar foto (espelhado em firestore.rules). */
-export const STATUS_COM_FOTO: StatusPedido[] = ['aceito', 'a_caminho', 'em_andamento', 'no_petshop', 'servico_iniciado', 'pronto_retorno', 'retornando'];
+/** Status em que o prestador pode mandar foto: só com o pet sob seus cuidados (espelhado em firestore.rules). */
+export const STATUS_COM_FOTO: StatusPedido[] = ['em_andamento', 'no_petshop', 'servico_iniciado', 'pronto_retorno', 'retornando'];
 
 export function watchFotos(pedidoId: string, cb: (fotos: FotoServico[]) => void) {
   const q = query(collection(db, 'pedidos', pedidoId, 'fotos'), orderBy('criadoEm', 'asc'));

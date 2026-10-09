@@ -423,6 +423,11 @@ await mustFail('foto antes do aceite', async () => {
   await addDoc(collection(db, 'pedidos', idFoto, 'fotos'), foto(joao));
 });
 await mustPass('prestador aceita (fotos)', () => ir('aceito', undefined, { pedidoId: idFoto }));
+await mustFail('foto depois do aceite, antes do passeio', () => addDoc(collection(db, 'pedidos', idFoto, 'fotos'), foto(joao)));
+await ir('a_caminho', undefined, { pedidoId: idFoto });
+await mustFail('foto a caminho', () => addDoc(collection(db, 'pedidos', idFoto, 'fotos'), foto(joao)));
+await checkIn(idFoto);
+await ir('em_andamento', undefined, { pedidoId: idFoto });
 let fotoId;
 await mustPass('prestador envia foto', async () => {
   fotoId = (await addDoc(collection(db, 'pedidos', idFoto, 'fotos'), foto(joao))).id;
@@ -440,9 +445,6 @@ await mustFail('terceiro vê as fotos', () => getDocs(collection(db, 'pedidos', 
 await logout();
 await login(demo('joao'));
 await mustPass('prestador apaga foto enviada por engano', () => deleteDoc(doc(db, 'pedidos', idFoto, 'fotos', fotoId)));
-await ir('a_caminho', undefined, { pedidoId: idFoto });
-await checkIn(idFoto);
-await ir('em_andamento', undefined, { pedidoId: idFoto });
 await ir('concluido', undefined, { pedidoId: idFoto });
 await mustFail('foto depois de concluído', () => addDoc(collection(db, 'pedidos', idFoto, 'fotos'), foto(joao)));
 await logout();

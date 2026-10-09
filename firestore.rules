@@ -452,7 +452,7 @@ service cloud.firestore {
         // Cancelou/recusou/expirou: o horário volta a ficar livre (ocupação removida no mesmo batch).
         && (!(request.resource.data.status in ['cancelado', 'recusado', 'expirado']) || !existsAfter(doc_('ocupacoes', id)));
 
-      // Fotos durante o serviço: só as partes veem; só o prestador envia, com o serviço ativo
+      // Fotos durante o serviço: só as partes veem; só o prestador envia, com o pet sob seus cuidados
       // (espelho de STATUS_COM_FOTO em src/lib/fotos.ts).
       match /fotos/{fotoId} {
         function pedido() {
@@ -462,7 +462,7 @@ service cloud.firestore {
         allow read: if signedIn() && (me() == pedido().tutorId || me() == pedido().prestadorId);
 
         allow create: if signedIn() && me() == pedido().prestadorId
-          && pedido().status in ['aceito', 'a_caminho', 'em_andamento', 'no_petshop', 'servico_iniciado', 'pronto_retorno', 'retornando']
+          && pedido().status in ['em_andamento', 'no_petshop', 'servico_iniciado', 'pronto_retorno', 'retornando']
           && request.resource.data.keys().hasOnly(['autorId', 'imagem', 'legenda', 'criadoEm'])
           && request.resource.data.autorId == me()
           && request.resource.data.imagem is string && request.resource.data.imagem.size() <= 400000
@@ -471,7 +471,7 @@ service cloud.firestore {
 
         // O prestador pode apagar uma foto enviada por engano enquanto o serviço está ativo.
         allow delete: if signedIn() && me() == resource.data.autorId
-          && pedido().status in ['aceito', 'a_caminho', 'em_andamento', 'no_petshop', 'servico_iniciado', 'pronto_retorno', 'retornando'];
+          && pedido().status in ['em_andamento', 'no_petshop', 'servico_iniciado', 'pronto_retorno', 'retornando'];
       }
 
       // Check-in (chegou para buscar o pet) e check-out (devolveu): só o prestador, uma vez cada,
