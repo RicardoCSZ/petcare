@@ -79,14 +79,14 @@ export default function Chat() {
               style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <Avatar foto={outro?.foto} nome={nome} tamanho={34} />
               <View>
-                <Text style={{ fontWeight: '700', fontSize: 16, color: cores.texto }}>{nome}</Text>
-                <Text style={{ fontSize: 12, color: cores.textoSuave }}>{outro?.papel === 'prestador' ? 'Prestador' : 'Tutor'}</Text>
+                <Text style={{ fontWeight: '700', fontSize: 16, color: '#fff' }}>{nome}</Text>
+                <Text style={{ fontSize: 12, color: 'rgba(255,255,255,0.85)' }}>{outro?.papel === 'prestador' ? 'Prestador' : 'Tutor'}</Text>
               </View>
             </Pressable>
           ),
           headerRight: () => (
             <Pressable onPress={() => router.push(`/pedido/${conversa.pedidoId}`)} hitSlop={10} style={{ paddingHorizontal: 8 }} accessibilityLabel="Ver pedido">
-              <Ionicons name="paw-outline" size={22} color={cores.primaria} />
+              <Ionicons name="paw-outline" size={22} color="#fff" />
             </Pressable>
           ),
         }}

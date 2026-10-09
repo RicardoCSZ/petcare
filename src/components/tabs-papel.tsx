@@ -5,6 +5,7 @@ import { Tabs } from 'expo-router/js-tabs';
 import { useAuth } from '@/context/AuthContext';
 import type { Papel } from '@/lib/types';
 
+import { CabecalhoTela } from './cabecalho-tela';
 import { Carregando, cores, type NomeIcone } from './ui';
 
 export interface Aba {
@@ -30,10 +31,8 @@ export function TabsPapel({ papel, abas }: { papel: Papel; abas: Aba[] }) {
         tabBarLabelStyle: { fontWeight: '600' },
         // O menu inferior global (components/menu-inferior.tsx) substitui esta barra em todas as telas.
         tabBarStyle: { display: 'none' },
-        headerStyle: { backgroundColor: cores.fundo },
-        headerShadowVisible: false,
-        headerTintColor: cores.texto,
-        headerTitleStyle: { fontWeight: '700' },
+        // Mesmo cabeçalho verde das outras telas.
+        header: ({ options }) => <CabecalhoTela titulo={typeof options.title === 'string' ? options.title : ''} />,
       }}>
       {abas.map((a) => (
         <Tabs.Screen

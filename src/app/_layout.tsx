@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { Platform, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { CabecalhoTela } from '@/components/cabecalho-tela';
 import { ProvedorMenu } from '@/components/contexto-menu';
 import { GerenciadorPush } from '@/components/gerenciador-push';
 import { MenuInferior, useMostrarMenu } from '@/components/menu-inferior';
@@ -49,16 +50,21 @@ function Navegacao() {
       <View style={{ flex: 1 }}>
         <Stack
           screenOptions={{
-            headerStyle: { backgroundColor: cores.fundo },
-            headerTintColor: cores.texto,
-            headerShadowVisible: false,
-            headerBackTitle: 'Voltar',
+            // Cabeçalho verde em todas as telas (components/cabecalho-tela.tsx).
+            header: ({ navigation, options, back }) => (
+              <CabecalhoTela
+                titulo={typeof options.title === 'string' ? options.title : ''}
+                tituloCustom={typeof options.headerTitle === 'function' ? (options.headerTitle as never) : undefined}
+                direita={options.headerRight as never}
+                onVoltar={back ? navigation.goBack : undefined}
+              />
+            ),
             contentStyle: { backgroundColor: cores.fundo },
           }}>
           <Stack.Screen name="index" options={{ headerShown: false }} />
           <Stack.Screen name="boas-vindas" options={{ headerShown: false }} />
           <Stack.Screen name="login" options={{ headerShown: false }} />
-          <Stack.Screen name="cadastro" options={{ title: '' }} />
+          <Stack.Screen name="cadastro" options={{ title: 'Criar conta' }} />
           <Stack.Screen name="papel" options={{ headerShown: false }} />
           <Stack.Screen name="meus-dados" options={{ title: 'Meus dados' }} />
           <Stack.Screen name="tutor" options={{ headerShown: false }} />

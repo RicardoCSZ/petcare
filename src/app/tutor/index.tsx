@@ -3,8 +3,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, type Href } from 'expo-router';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
+import { CabecalhoInicio } from '@/components/cabecalho-inicio';
 import { CartaoPedido, tituloPedido } from '@/components/cartao-pedido';
-import { Avatar, Botao, Cartao, Link, Subtitulo, Tela, Texto, Titulo, cores } from '@/components/ui';
+import { Avatar, Botao, Cartao, Link, Subtitulo, Tela, Texto, cores } from '@/components/ui';
 import { IconePasseioAnimado } from '@/components/icone-passeio';
 import { IconePetSitterAnimado } from '@/components/icone-petsitter';
 import { IconeTransporteAnimado } from '@/components/icone-transporte';
@@ -32,21 +33,23 @@ export default function InicioTutor() {
   const ativos = pedidos?.filter((p) => ativo(p.status)) ?? [];
   // Último serviço concluído (a lista vem do mais recente para o mais antigo).
   const ultimo = pedidos?.find((p) => p.status === 'concluido');
+  const paraAvaliar = pedidos?.filter((p) => p.status === 'concluido' && !p.avaliado).length ?? 0;
 
   return (
-    <Tela edges={['top']}>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' }}>
-        <View>
-          <Titulo>Olá, {perfil?.nome.split(' ')[0]}!</Titulo>
-          <Texto suave>Como podemos ajudar hoje?</Texto>
-        </View>
-        <Pressable onPress={() => router.push('/tutor/servicos')} hitSlop={10} style={{ padding: 4 }}>
-          <Ionicons name="notifications-outline" size={24} color={cores.texto} />
-          {ativos.length > 0 && (
-            <View style={{ position: 'absolute', top: 2, right: 3, width: 9, height: 9, borderRadius: 5, backgroundColor: cores.perigo }} />
-          )}
-        </Pressable>
-      </View>
+    <Tela semPadding>
+      <CabecalhoInicio
+        nome={perfil?.nome}
+        subtitulo={
+          ativos.length
+            ? `Você tem ${ativos.length} ${ativos.length === 1 ? 'serviço em andamento' : 'serviços em andamento'}.`
+            : paraAvaliar
+              ? `${paraAvaliar === 1 ? 'Um serviço espera' : `${paraAvaliar} serviços esperam`} sua avaliação.`
+              : 'Como podemos ajudar hoje?'
+        }
+        avisos={ativos.length + paraAvaliar}
+        rotaAvisos="/tutor/servicos"
+      />
+      <View style={{ padding: 20, gap: 16 }}>
 
       {ativos.slice(0, 2).map((p) => (
         <CartaoPedido key={p.id} pedido={p} visao="tutor" />
@@ -121,6 +124,7 @@ export default function InicioTutor() {
         icone={<Ionicons name="add" size={20} color={cores.primaria} />}
         onPress={() => router.push('/pet/novo')}
       />
+      </View>
     </Tela>
   );
 }
