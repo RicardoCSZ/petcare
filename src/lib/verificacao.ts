@@ -14,7 +14,7 @@ import {
 
 import { avisarDocumento } from './avisos';
 import { db } from './firebase';
-import type { Perfil } from './types';
+import type { Perfil, Veiculo } from './types';
 
 /**
  * Documentos de verificação do prestador.
@@ -22,9 +22,10 @@ import type { Perfil } from './types';
  * - verificacaoImagens/{uid}_{tipo}: a foto em JPEG data URI, separada para a fila do admin
  *   listar sem baixar todas as imagens (sem Storage no plano Spark).
  * O selo `verificado` só é aceito pelas regras com os obrigatórios aprovados.
+ * Transporte (`transporteOk`) exige também CNH e CRLV aprovados; o CRLV guarda o carro (com placa).
  */
 
-export type TipoDoc = 'identidade' | 'selfie' | 'antecedentes' | 'residencia' | 'cnh';
+export type TipoDoc = 'identidade' | 'selfie' | 'antecedentes' | 'residencia' | 'cnh' | 'crlv';
 export type StatusDoc = 'pendente' | 'aprovado' | 'recusado';
 
 export interface DefDoc {
@@ -41,7 +42,11 @@ export const TIPOS_DOC: DefDoc[] = [
   { tipo: 'residencia', titulo: 'Comprovante de residência', desc: 'Conta de luz, água ou internet dos últimos 3 meses', icone: 'home-outline' },
   { tipo: 'antecedentes', titulo: 'Antecedentes criminais', desc: 'Certidão emitida nos últimos 90 dias', icone: 'document-text-outline' },
   { tipo: 'cnh', titulo: 'CNH válida', desc: 'Obrigatória para transporte de pets', icone: 'car-outline' },
+  { tipo: 'crlv', titulo: 'Documento do carro (CRLV)', desc: 'CRLV em dia do carro usado no transporte', icone: 'car-sport-outline' },
 ];
+
+/** Para receber pedidos de transporte (espelho de transporteDocsOk em firestore.rules). */
+export const DOCS_TRANSPORTE: TipoDoc[] = ['cnh', 'crlv'];
 
 /** Obrigatórios para o selo. Espelhado em firestore.rules (função docsOk) — mantenha iguais. */
 export function docsObrigatorios(perfil: Pick<Perfil, 'servicos'>): TipoDoc[] {
@@ -64,6 +69,8 @@ export interface DocVerificacao {
   tipo: TipoDoc;
   status: StatusDoc;
   cpf?: string;
+  /** Só no CRLV. */
+  veiculo?: Veiculo;
   motivo?: string;
   enviadoEm?: Timestamp;
   analisadoEm?: Timestamp;
@@ -74,6 +81,17 @@ export const IMAGEM_DOC = { largura: 1400, qualidade: 0.6 };
 export const MAX_IMAGEM = 900_000;
 
 const idDoc = (uid: string, tipo: TipoDoc) => `${uid}_${tipo}`;
+
+/** Placa antiga (ABC1234) ou Mercosul (ABC1D23), sem traço. Espelho de firestore.rules. */
+export const normalizarPlaca = (p: string) => p.toUpperCase().replace(/[^A-Z0-9]/g, '');
+export const placaValida = (p: string) => /^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$/.test(normalizarPlaca(p));
+export const formatarPlaca = (p: string) => {
+  const n = normalizarPlaca(p);
+  // Antiga com traço (ABC-1234); Mercosul sem (ABC1D23).
+  return /^[A-Z]{3}[0-9]{4}$/.test(n) ? `${n.slice(0, 3)}-${n.slice(3)}` : n;
+};
+export const ANO_MIN_VEICULO = 1980;
+export const textoVeiculo = (v: { modelo: string; cor: string; ano?: number }) => `${v.modelo} ${v.cor.toLowerCase()}${v.ano ? ` · ${v.ano}` : ''}`;
 
 /** Valida CPF (dígitos verificadores). Aceita com ou sem pontuação. */
 export function cpfValido(cpf: string) {
@@ -98,10 +116,12 @@ export function watchMeusDocs(uid: string, cb: (docs: DocVerificacao[]) => void)
   return onSnapshot(q, (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as DocVerificacao)));
 }
 
-export async function enviarDoc(uid: string, nome: string, tipo: TipoDoc, imagem: string, cpf?: string) {
+export async function enviarDoc(uid: string, nome: string, tipo: TipoDoc, imagem: string, cpf?: string, veiculo?: Veiculo) {
   if (imagem.length > MAX_IMAGEM) throw new Error('muito-grande');
   const id = idDoc(uid, tipo);
   const batch = writeBatch(db);
+  // CRLV novo (ex.: trocou de carro): transporte pausa até a nova análise (as regras exigem).
+  if (tipo === 'crlv') batch.update(doc(db, 'users', uid), { transporteOk: false });
   batch.set(doc(db, 'verificacaoImagens', id), { uid, imagem });
   batch.set(doc(db, 'verificacaoDocs', id), {
     uid,
@@ -110,8 +130,17 @@ export async function enviarDoc(uid: string, nome: string, tipo: TipoDoc, imagem
     status: 'pendente',
     enviadoEm: serverTimestamp(),
     ...(tipo === 'identidade' && { cpf: (cpf ?? '').replace(/\D/g, '') }),
+    ...(tipo === 'crlv' && veiculo && {
+      veiculo: { modelo: veiculo.modelo.trim(), cor: veiculo.cor.trim(), ano: veiculo.ano, placa: normalizarPlaca(veiculo.placa) },
+    }),
   });
   await batch.commit();
+}
+
+/** Carro do CRLV aprovado do próprio prestador (vai no pedido de transporte ao aceitar). */
+export async function meuVeiculo(uid: string): Promise<Veiculo | null> {
+  const d = (await getDoc(doc(db, 'verificacaoDocs', idDoc(uid, 'crlv')))).data() as DocVerificacao | undefined;
+  return d?.status === 'aprovado' && d.veiculo ? d.veiculo : null;
 }
 
 export async function getImagemDoc(id: string) {
@@ -148,15 +177,29 @@ export async function analisarDoc(d: DocVerificacao, aprovar: boolean, motivo = 
   return verificado;
 }
 
-/** Selo = todos os obrigatórios aprovados (as regras conferem o mesmo). */
+/**
+ * Selo = todos os obrigatórios aprovados; transporte = CNH e CRLV aprovados, com o carro do CRLV
+ * publicado no perfil (sem a placa). As regras conferem o mesmo.
+ */
 export async function recalcularSelo(uid: string) {
   const [perfilSnap, docs] = await Promise.all([
     getDoc(doc(db, 'users', uid)),
     getDocs(query(collection(db, 'verificacaoDocs'), where('uid', '==', uid))),
   ]);
   const perfil = perfilSnap.data() as Perfil;
-  const aprovados = new Set(docs.docs.filter((x) => x.data().status === 'aprovado').map((x) => x.data().tipo as TipoDoc));
+  const lista = docs.docs.map((x) => x.data() as DocVerificacao);
+  const aprovados = new Set(lista.filter((x) => x.status === 'aprovado').map((x) => x.tipo));
   const verificado = docsObrigatorios(perfil).every((t) => aprovados.has(t));
-  if (perfil.verificado !== verificado) await updateDoc(doc(db, 'users', uid), { verificado });
+  const crlv = lista.find((x) => x.tipo === 'crlv' && x.status === 'aprovado');
+  const transporteOk = DOCS_TRANSPORTE.every((t) => aprovados.has(t)) && !!crlv?.veiculo;
+  const mudancas: Partial<Perfil> = {};
+  if (perfil.verificado !== verificado) mudancas.verificado = verificado;
+  if ((perfil.transporteOk ?? false) !== transporteOk) mudancas.transporteOk = transporteOk;
+  if (transporteOk && crlv?.veiculo) {
+    const { modelo, cor, ano } = crlv.veiculo;
+    const v = perfil.veiculo;
+    if (!v || v.modelo !== modelo || v.cor !== cor || v.ano !== ano) mudancas.veiculo = { modelo, cor, ano };
+  }
+  if (Object.keys(mudancas).length) await updateDoc(doc(db, 'users', uid), mudancas);
   return verificado;
 }

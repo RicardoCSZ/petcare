@@ -172,6 +172,25 @@ if (petShops.size) {
   await mustPass('transporte válido', async () => {
     idTransporte = await criar({ ...transporte, valorPetShop: preco });
   });
+  await mustFail('transporte com motorista sem CNH e CRLV aprovados', () =>
+    criar({ ...transporte, prestadorId: carlos, prestadorNome: 'Carlos Lima', valor: 4500, valorPetShop: preco }),
+  );
+  if (idTransporte) {
+    await logout();
+    await login(demo('joao'));
+    const carro = (await getDoc(doc(db, 'verificacaoDocs', `${joao}_crlv`))).data()?.veiculo;
+    const noPedido = carro && { modelo: carro.modelo, cor: carro.cor, placa: carro.placa };
+    await mustFail('aceita transporte sem informar o carro', () => ir('aceito', undefined, { pedidoId: idTransporte }));
+    await mustFail('aceita transporte com placa diferente do CRLV', () =>
+      ir('aceito', undefined, { pedidoId: idTransporte, campos: { veiculo: { ...noPedido, placa: 'AAA0A00' } } }),
+    );
+    await mustPass('aceita transporte com o carro do CRLV', () => ir('aceito', undefined, { pedidoId: idTransporte, campos: { veiculo: noPedido } }));
+    await mustFail('prestador troca o carro depois do aceite', () =>
+      updateDoc(doc(db, 'pedidos', idTransporte), { veiculo: { ...noPedido, cor: 'Rosa' } }),
+    );
+    await logout();
+    await login(demo('maria'));
+  }
   // Não deixa pedido de teste pendurado na conta demo.
   if (idTransporte) await ir('cancelado', undefined, { pedidoId: idTransporte });
   // Vários serviços no mesmo transporte: valorPetShop = soma.
@@ -218,7 +237,7 @@ const presencaRef = (pedidoId, tipo) => doc(db, 'pedidos', pedidoId, 'presenca',
 const presencaOk = (extra = {}) => ({ em: serverTimestamp(), distanciaM: 40, precisaoM: 12, ...extra });
 const checkIn = (pedidoId = id, extra) => setDoc(presencaRef(pedidoId, 'checkin'), presencaOk(extra));
 /** Transição como o app faz: status + horário, e o contador do prestador quando a transição conta. */
-async function ir(status, tempo = serverTimestamp(), { pedidoId = id, stats = true, extra = 1, marca, liberar = true, checkout = status === 'concluido' } = {}) {
+async function ir(status, tempo = serverTimestamp(), { pedidoId = id, stats = true, extra = 1, marca, liberar = true, checkout = status === 'concluido', campos = {} } = {}) {
   const atual = (await getDoc(doc(db, 'pedidos', pedidoId))).data();
   const contador =
     atual.status === 'aguardando' && status === 'aceito' ? 'aceitos'
@@ -226,7 +245,7 @@ async function ir(status, tempo = serverTimestamp(), { pedidoId = id, stats = tr
     : atual.status === 'aceito' && status === 'cancelado' ? 'cancelados'
     : status === 'expirado' ? 'semResposta' : null;
   const b = writeBatch(db);
-  b.update(doc(db, 'pedidos', pedidoId), { status, [`tempos.${status}`]: tempo });
+  b.update(doc(db, 'pedidos', pedidoId), { status, [`tempos.${status}`]: tempo, ...campos });
   if (checkout) b.set(presencaRef(pedidoId, 'checkout'), presencaOk());
   if (liberar && ['cancelado', 'recusado', 'expirado'].includes(status)) b.delete(doc(db, 'ocupacoes', pedidoId));
   if (contador && stats) {
@@ -366,6 +385,24 @@ await mustFail('documento em nome de outra pessoa', () => enviar(joao, 'selfie')
 await mustFail('imagem acima de 900 KB', () => enviar(carlos, 'selfie', {}, 'data:image/jpeg;base64,' + 'A'.repeat(900_000)));
 await mustPass('prestador envia selfie', () => enviar(carlos, 'selfie'));
 await mustPass('prestador lê o próprio documento', () => getDoc(doc(db, 'verificacaoDocs', `${carlos}_selfie`)));
+const CARRO = { modelo: 'Fiat Argo', cor: 'Prata', ano: 2020, placa: 'TST1A23' };
+/** CRLV como o app envia: pausa o transporte no mesmo batch. */
+const enviarCrlv = (uid, veiculo, { pausa = true } = {}) => {
+  const b = writeBatch(db);
+  if (pausa) b.update(doc(db, 'users', uid), { transporteOk: false });
+  b.set(doc(db, 'verificacaoImagens', `${uid}_crlv`), { uid, imagem: IMG });
+  b.set(doc(db, 'verificacaoDocs', `${uid}_crlv`), {
+    uid, nome: 'Carlos Lima', tipo: 'crlv', status: 'pendente', enviadoEm: serverTimestamp(), ...(veiculo && { veiculo }),
+  });
+  return b.commit();
+};
+await mustFail('CRLV sem os dados do carro', () => enviarCrlv(carlos, null));
+await mustFail('CRLV com placa inválida', () => enviarCrlv(carlos, { ...CARRO, placa: 'ABC-12' }));
+await mustFail('CRLV com ano inválido', () => enviarCrlv(carlos, { ...CARRO, ano: 1900 }));
+await mustFail('carro fora do CRLV', () => enviar(carlos, 'selfie', { veiculo: CARRO }));
+await mustPass('prestador envia CRLV', () => enviarCrlv(carlos, CARRO));
+await mustFail('prestador se libera para transporte', () => updateDoc(doc(db, 'users', carlos), { transporteOk: true }));
+await mustFail('prestador muda o carro do perfil', () => updateDoc(doc(db, 'users', carlos), { veiculo: { modelo: 'Ferrari', cor: 'Vermelha', ano: 2024 } }));
 await mustFail('prestador lê documento de outro', () => getDoc(doc(db, 'verificacaoImagens', `${joao}_identidade`)));
 await mustFail('prestador reenvia documento aprovado de outro', () => enviar(joao, 'identidade', { cpf: '52998224725' }));
 await logout();
@@ -374,6 +411,12 @@ await login(demo('joao'));
 await mustFail('reenviar documento já aprovado', () =>
   setDoc(doc(db, 'verificacaoImagens', `${joao}_identidade`), { uid: joao, imagem: IMG }),
 );
+const carroJoao = (await getDoc(doc(db, 'verificacaoDocs', `${joao}_crlv`))).data()?.veiculo;
+await mustFail('troca a imagem do CRLV aprovado sem reenviar o documento', () =>
+  setDoc(doc(db, 'verificacaoImagens', `${joao}_crlv`), { uid: joao, imagem: IMG }),
+);
+await mustFail('troca de carro sem pausar o transporte', () => enviarCrlv(joao, carroJoao, { pausa: false }));
+await mustPass('troca de carro pausa o transporte', () => enviarCrlv(joao, carroJoao));
 await logout();
 
 await login(demo('maria'));
@@ -399,6 +442,25 @@ await mustPass('admin recusa com motivo', () => updateDoc(selfieCarlos, { status
 await mustFail('admin altera outros campos do documento', () => updateDoc(selfieCarlos, { tipo: 'cnh' }));
 await mustPass('admin mantém selo de quem tem documentos', () => updateDoc(doc(db, 'users', ana), { verificado: true }));
 await mustFail('admin se dá o selo', () => updateDoc(doc(db, 'users', admin), { verificado: true }));
+const publico = (v) => ({ modelo: v.modelo, cor: v.cor, ano: v.ano });
+await mustFail('admin libera transporte sem CNH e CRLV aprovados', () =>
+  updateDoc(doc(db, 'users', carlos), { transporteOk: true, veiculo: publico(CARRO) }),
+);
+await mustFail('admin libera transporte com CRLV em análise', () =>
+  updateDoc(doc(db, 'users', joao), { transporteOk: true, veiculo: publico(carroJoao) }),
+);
+await mustPass('admin aprova o novo CRLV', () =>
+  updateDoc(doc(db, 'verificacaoDocs', `${joao}_crlv`), { status: 'aprovado', motivo: '', analisadoEm: serverTimestamp() }),
+);
+await mustFail('admin publica carro diferente do CRLV', () =>
+  updateDoc(doc(db, 'users', joao), { transporteOk: true, veiculo: { ...publico(carroJoao), cor: 'Rosa' } }),
+);
+await mustPass('admin libera transporte com CNH e CRLV aprovados', () =>
+  updateDoc(doc(db, 'users', joao), { transporteOk: true, veiculo: publico(carroJoao) }),
+);
+// Não deixa o CRLV de teste do Carlos na fila do admin.
+await deleteDoc(doc(db, 'verificacaoDocs', `${carlos}_crlv`));
+await deleteDoc(doc(db, 'verificacaoImagens', `${carlos}_crlv`));
 await logout();
 
 // ---------- Chat ----------

@@ -7,8 +7,10 @@ import { Botao, Campo, Carregando, Cartao, Erro, Subtitulo, Tela, Texto, cores, 
 import { useAuth } from '@/context/AuthContext';
 import { useWatch } from '@/lib/hooks';
 import { escolherImagem, perguntarOrigem } from '@/lib/imagens';
-import { notify } from '@/lib/notify';
+import { confirm, notify } from '@/lib/notify';
 import {
+  ANO_MIN_VEICULO,
+  DOCS_TRANSPORTE,
   IMAGEM_DOC,
   MAX_IMAGEM,
   STATUS_DOC,
@@ -17,6 +19,9 @@ import {
   docsObrigatorios,
   enviarDoc,
   formatarCpf,
+  formatarPlaca,
+  placaValida,
+  textoVeiculo,
   watchMeusDocs,
   type DefDoc,
   type DocVerificacao,
@@ -75,9 +80,31 @@ export default function Documentos() {
         Seus documentos só são vistos por você e pela equipe do PetCare.
       </Texto>
 
+      {/* Transporte: CNH + CRLV aprovados liberam os pedidos (independe do selo). */}
+      {perfil.servicos?.includes('transporte') && (
+        <Cartao style={{ gap: 6, borderColor: perfil.transporteOk ? cores.sucesso : cores.aviso, borderWidth: 1.5 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Ionicons name={perfil.transporteOk ? 'car-sport' : 'car-sport-outline'} size={22} color={perfil.transporteOk ? cores.sucesso : cores.aviso} />
+            <Texto negrito>{perfil.transporteOk ? 'Transporte liberado' : 'Transporte bloqueado'}</Texto>
+          </View>
+          <Texto suave tamanho={13}>
+            {perfil.transporteOk
+              ? `Você recebe pedidos de transporte${perfil.veiculo ? ` com o ${textoVeiculo(perfil.veiculo)}` : ''}.`
+              : 'Para aparecer para os tutores e receber pedidos de transporte, envie a CNH e o documento do carro (CRLV) e aguarde a aprovação.'}
+          </Texto>
+        </Cartao>
+      )}
+
       <Subtitulo>Documentos</Subtitulo>
       {TIPOS_DOC.map((def) => (
-        <CartaoDoc key={def.tipo} def={def} obrigatorio={obrigatorios.includes(def.tipo)} doc={porTipo[def.tipo]} uid={user.uid} nome={perfil.nome} />
+        <CartaoDoc
+          key={def.tipo}
+          def={def}
+          obrigatorio={obrigatorios.includes(def.tipo) || (!!perfil.servicos?.includes('transporte') && DOCS_TRANSPORTE.includes(def.tipo))}
+          doc={porTipo[def.tipo]}
+          uid={user.uid}
+          nome={perfil.nome}
+        />
       ))}
 
       <Botao titulo="Voltar para o início" variante="secundario" onPress={() => router.replace('/')} />
@@ -87,15 +114,33 @@ export default function Documentos() {
 
 function CartaoDoc({ def, obrigatorio, doc, uid, nome }: { def: DefDoc; obrigatorio: boolean; doc?: DocVerificacao; uid: string; nome: string }) {
   const [cpf, setCpf] = useState(doc?.cpf ? formatarCpf(doc.cpf) : '');
+  const [modelo, setModelo] = useState(doc?.veiculo?.modelo ?? '');
+  const [cor, setCor] = useState(doc?.veiculo?.cor ?? '');
+  const [ano, setAno] = useState(doc?.veiculo?.ano ? String(doc.veiculo.ano) : '');
+  const [placa, setPlaca] = useState(doc?.veiculo?.placa ? formatarPlaca(doc.veiculo.placa) : '');
+  const [trocandoCarro, setTrocandoCarro] = useState(false);
   const [erro, setErro] = useState('');
   const [enviando, setEnviando] = useState(false);
   const status = doc ? STATUS_DOC[doc.status] : null;
-  const travado = doc?.status === 'aprovado';
+  const pedeCarro = def.tipo === 'crlv';
+  // Aprovado fica travado; o CRLV pode ser trocado (outro carro), pausando o transporte até a nova análise.
+  const travado = doc?.status === 'aprovado' && !trocandoCarro;
   const pedeCpf = def.tipo === 'identidade';
+  const anoAtual = new Date().getFullYear();
 
   async function enviar() {
     setErro('');
     if (pedeCpf && !cpfValido(cpf)) return setErro('CPF inválido.');
+    const anoN = Number(ano);
+    if (pedeCarro) {
+      if (modelo.trim().length < 2) return setErro('Informe o modelo do carro (ex.: Fiat Argo).');
+      if (cor.trim().length < 3) return setErro('Informe a cor do carro.');
+      if (!Number.isInteger(anoN) || anoN < ANO_MIN_VEICULO || anoN > anoAtual + 1) return setErro('Ano do carro inválido.');
+      if (!placaValida(placa)) return setErro('Placa inválida. Use ABC-1234 ou ABC1D23.');
+      if (doc?.status === 'aprovado' && !(await confirm('Trocar de carro', 'Você para de receber pedidos de transporte até o novo CRLV ser aprovado. Continuar?', 'Continuar'))) {
+        return;
+      }
+    }
     const origem = await perguntarOrigem(def.titulo);
     if (!origem) return;
     setEnviando(true);
@@ -103,7 +148,8 @@ function CartaoDoc({ def, obrigatorio, doc, uid, nome }: { def: DefDoc; obrigato
       const imagem = await escolherImagem(origem, IMAGEM_DOC);
       if (!imagem) return;
       if (imagem.length > MAX_IMAGEM) return setErro('Imagem grande demais. Tente uma foto mais próxima do documento.');
-      await enviarDoc(uid, nome, def.tipo, imagem, pedeCpf ? cpf : undefined);
+      await enviarDoc(uid, nome, def.tipo, imagem, pedeCpf ? cpf : undefined, pedeCarro ? { modelo, cor, ano: anoN, placa } : undefined);
+      setTrocandoCarro(false);
       notify('Documento enviado', 'A equipe vai analisar em breve.');
     } catch {
       setErro('Não foi possível enviar. Tente novamente.');
@@ -131,7 +177,32 @@ function CartaoDoc({ def, obrigatorio, doc, uid, nome }: { def: DefDoc; obrigato
       </View>
       {doc?.status === 'recusado' && doc.motivo ? <Text style={{ color: cores.perigo }}>Motivo: {doc.motivo}</Text> : null}
       {pedeCpf && !travado && <Campo rotulo="CPF" value={cpf} onChangeText={(v) => setCpf(formatarCpf(v))} keyboardType="number-pad" placeholder="000.000.000-00" />}
+      {pedeCarro && travado && doc?.veiculo && (
+        <Texto tamanho={14}>
+          {textoVeiculo(doc.veiculo)} · {formatarPlaca(doc.veiculo.placa)}
+        </Texto>
+      )}
+      {pedeCarro && !travado && (
+        <View style={{ gap: 8 }}>
+          <Campo rotulo="Modelo" value={modelo} onChangeText={setModelo} placeholder="Ex.: Fiat Argo" maxLength={40} />
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <View style={{ flex: 1 }}>
+              <Campo rotulo="Cor" value={cor} onChangeText={setCor} placeholder="Ex.: Prata" maxLength={20} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Campo rotulo="Ano" value={ano} onChangeText={(v) => setAno(v.replace(/\D/g, '').slice(0, 4))} keyboardType="number-pad" placeholder="2020" />
+            </View>
+          </View>
+          <Campo rotulo="Placa" value={placa} onChangeText={(v) => setPlaca(formatarPlaca(v).slice(0, 8))} autoCapitalize="characters" placeholder="ABC1D23" />
+          <Texto suave tamanho={12}>
+            Modelo e cor aparecem no seu perfil. A placa só é mostrada ao tutor depois que você aceita o transporte.
+          </Texto>
+        </View>
+      )}
       <Erro>{erro}</Erro>
+      {pedeCarro && doc?.status === 'aprovado' && !trocandoCarro && (
+        <Botao titulo="Trocar de carro" variante="claro" onPress={() => setTrocandoCarro(true)} />
+      )}
       {!travado && (
         <Botao
           titulo={doc ? 'Enviar outra foto' : 'Enviar foto'}

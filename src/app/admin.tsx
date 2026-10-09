@@ -11,7 +11,9 @@ import { notify } from '@/lib/notify';
 import {
   analisarDoc,
   formatarCpf,
+  formatarPlaca,
   getImagemDoc,
+  textoVeiculo,
   tituloDoc,
   watchDocsPendentes,
   type DocVerificacao,
@@ -50,6 +52,9 @@ export default function Admin() {
             <Texto>{p.verificado ? '✅ Verificado' : 'Não verificado'}</Texto>
           </Linha>
           <Texto suave>{[p.bairro, p.cidade].filter(Boolean).join(', ')}</Texto>
+          {p.servicos?.includes('transporte') && (
+            <Texto suave>{p.transporteOk ? `🚗 Transporte liberado${p.veiculo ? ` · ${textoVeiculo(p.veiculo)}` : ''}` : '🚫 Transporte sem CNH/CRLV aprovados'}</Texto>
+          )}
         </Cartao>
       ))}
 
@@ -87,6 +92,11 @@ function CartaoAnalise({ doc, proprio, onVer }: { doc: DocVerificacao; proprio: 
       </Texto>
       <Texto suave>Enviado {dataHora(doc.enviadoEm)}</Texto>
       {doc.cpf ? <Texto>CPF: {formatarCpf(doc.cpf)}</Texto> : null}
+      {doc.veiculo ? (
+        <Texto>
+          Carro: {textoVeiculo(doc.veiculo)} · placa {formatarPlaca(doc.veiculo.placa)} (confira no CRLV)
+        </Texto>
+      ) : null}
       <Botao titulo="Ver imagem" variante="secundario" onPress={onVer} />
       {proprio ? (
         <Texto suave>Seus próprios documentos são analisados por outro admin.</Texto>

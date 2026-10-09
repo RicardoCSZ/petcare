@@ -36,6 +36,10 @@ export interface Perfil {
   agenda?: Agenda;
   // Campos de confiança: só as regras/admin alteram.
   verificado?: boolean;
+  /** CNH e CRLV aprovados: pode receber pedidos de transporte (só admin liga; regras conferem). */
+  transporteOk?: boolean;
+  /** Carro do transporte, copiado do CRLV aprovado (placa fica só no documento e no pedido aceito). */
+  veiculo?: VeiculoPublico;
   avaliacao?: number;
   avaliacoes?: number;
   /** Estatísticas: só mudam junto com a transição de um pedido (regras). */
@@ -44,6 +48,17 @@ export interface Perfil {
   cancelados?: number;
   /** Pedidos que expiraram sem resposta. */
   semResposta?: number;
+}
+
+export interface VeiculoPublico {
+  modelo: string;
+  cor: string;
+  ano: number;
+}
+
+export interface Veiculo extends VeiculoPublico {
+  /** Placa normalizada: ABC1234 ou ABC1D23 (Mercosul). */
+  placa: string;
 }
 
 export type DiaSemana = '0' | '1' | '2' | '3' | '4' | '5' | '6';
@@ -164,6 +179,8 @@ export interface Pedido {
   /** Serviços a mais no mesmo pet shop (além de servicoPetShop); valorPetShop é a soma de todos. */
   servicosExtras?: ServicoPetShop[];
   valorPetShop: number | null;
+  /** Transporte aceito: carro do motorista (do CRLV aprovado), para o tutor conferir na busca. */
+  veiculo?: { modelo: string; cor: string; placa: string };
   status: StatusPedido;
   /** Pets além do principal (`pet`), no mesmo passeio ou visita. */
   outrosPetIds?: string[];

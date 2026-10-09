@@ -3,7 +3,7 @@ import { doc, onSnapshot, serverTimestamp, setDoc, type Timestamp } from 'fireba
 import { db } from './firebase';
 
 /** Mude a data quando os termos mudarem: todo mundo aceita a nova versão na próxima abertura. */
-export const VERSAO_TERMOS = '2026-10-08';
+export const VERSAO_TERMOS = '2026-10-09';
 
 /** Troque pelo e-mail real de atendimento antes de publicar nas lojas. */
 export const EMAIL_SUPORTE = 'suporte@petcare.app';
@@ -45,7 +45,7 @@ export const TERMOS: { titulo: string; texto: string }[] = [
   {
     titulo: '4. Compromissos do prestador',
     texto:
-      'Informar dados, experiência e documentos verdadeiros; cumprir os serviços aceitos; fazer check-in ao buscar o pet e check-out ao devolvê-lo, no endereço do tutor; conduzir o pet sempre com coleira e guia e nunca soltá-lo em via pública; não dar alimentos, petiscos ou remédios sem autorização do tutor; avisar o tutor imediatamente sobre qualquer incidente (fuga, briga, ferimento, mal-estar); usar as fotos do serviço apenas para mostrar o pet ao tutor.',
+      'Informar dados, experiência e documentos verdadeiros; cumprir os serviços aceitos; fazer check-in ao buscar o pet e check-out ao devolvê-lo, no endereço do tutor; conduzir o pet sempre com coleira e guia e nunca soltá-lo em via pública; não dar alimentos, petiscos ou remédios sem autorização do tutor; avisar o tutor imediatamente sobre qualquer incidente (fuga, briga, ferimento, mal-estar); usar as fotos do serviço apenas para mostrar o pet ao tutor. No transporte ao pet shop: ter CNH válida e usar carro próprio ou autorizado, com documentação (CRLV) e licenciamento em dia, o mesmo carro aprovado no app; levar o pet em caixa de transporte ou com cinto pet, nunca solto, no colo do motorista ou no porta-malas; dirigir respeitando as leis de trânsito. O transporte só é liberado depois que a CNH e o CRLV são aprovados pela equipe do PetCare.',
   },
   {
     titulo: '5. Compromissos do tutor',
@@ -60,12 +60,12 @@ export const TERMOS: { titulo: string; texto: string }[] = [
   {
     titulo: '7. Cancelamentos',
     texto:
-      'O tutor pode cancelar um pedido antes de o serviço começar. O prestador pode recusar pedidos. Pedidos não respondidos em 48 horas (ou até o horário do serviço, o que vier antes) expiram e o horário é liberado. Cancelamentos depois do aceite e pedidos sem resposta aparecem nas estatísticas do perfil do prestador.',
+      'O tutor pode cancelar um pedido que ainda aguarda resposta a qualquer momento. Depois do aceite, pode cancelar até 30 minutos antes do horário; se o serviço não tiver começado até 1 hora depois do horário, pode cancelar de novo. O prestador pode recusar pedidos. Pedidos não respondidos em 48 horas (ou até o horário do serviço, o que vier antes) expiram e o horário é liberado. Cancelamentos depois do aceite e pedidos sem resposta aparecem nas estatísticas do perfil do prestador.',
   },
   {
     titulo: '8. Privacidade e proteção de dados (LGPD)',
     texto:
-      'Tratamos os dados necessários para o app funcionar: nome, foto, e-mail, telefone, endereço e CEP; os dados dos seus pets; as fotos enviadas durante os serviços e as mensagens do chat. Dos prestadores, também o CPF e as fotos dos documentos de verificação (identidade, selfie, comprovante de residência, antecedentes e CNH), que só a equipe de verificação vê. Seu telefone e endereço só são liberados ao prestador depois que ele aceita o pedido, e apenas enquanto o serviço está em andamento. A localização do prestador é lida no check-in e no check-out (só a distância até o endereço do tutor é guardada) e, durante passeios e transportes, compartilhada ao vivo com o tutor daquele pedido, com o trajeto salvo no pedido. O perfil guarda só o centro do bairro, usado para mostrar a distância aproximada até o prestador. Os dados ficam armazenados no Google Firebase, e as notificações são entregues pelo serviço da Expo. Você pode pedir acesso, correção ou exclusão dos seus dados (LGPD, art. 18).',
+      'Tratamos os dados necessários para o app funcionar: nome, foto, e-mail, telefone, endereço e CEP; os dados dos seus pets; as fotos enviadas durante os serviços e as mensagens do chat. Dos prestadores, também o CPF e as fotos dos documentos de verificação (identidade, selfie, comprovante de residência, antecedentes, CNH e documento do carro), que só a equipe de verificação vê. Para o transporte, o modelo, a cor e o ano do carro aparecem no perfil público do motorista; a placa só é mostrada ao tutor depois que o motorista aceita o pedido. Seu telefone e endereço só são liberados ao prestador depois que ele aceita o pedido, e apenas enquanto o serviço está em andamento. A localização do prestador é lida no check-in e no check-out (só a distância até o endereço do tutor é guardada) e, durante passeios e transportes, compartilhada ao vivo com o tutor daquele pedido, com o trajeto salvo no pedido. O perfil guarda só o centro do bairro, usado para mostrar a distância aproximada até o prestador. Os dados ficam armazenados no Google Firebase, e as notificações são entregues pelo serviço da Expo. Você pode pedir acesso, correção ou exclusão dos seus dados (LGPD, art. 18).',
   },
   {
     titulo: '9. Exclusão da conta',

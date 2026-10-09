@@ -24,6 +24,7 @@ import { avisarAvaliacao, avisarNovoPedido, avisarStatus } from './avisos';
 import { abrirConversa } from './chat';
 import { localizarBairro, localizarEndereco, type LocalServico } from './geo';
 import { orcamento, precoServicos, statusDesfeitos, valorComPets, vencido } from './format';
+import { meuVeiculo } from './verificacao';
 import type {
   AjusteFoto,
   Contato,
@@ -102,6 +103,8 @@ export function watchPrestadores(tipo: TipoServico, cb: (lista: Perfil[]) => voi
     cb(
       docs<Perfil>(snap)
         .filter((p) => p.onboarded)
+        // Transporte só com CNH e CRLV aprovados (as regras também recusam o pedido).
+        .filter((p) => tipo !== 'transporte' || p.transporteOk)
         // Verificados primeiro, depois melhor avaliação.
         .sort((a, b) => Number(!!b.verificado) - Number(!!a.verificado) || (b.avaliacao ?? 0) - (a.avaliacao ?? 0)),
     ),
@@ -357,9 +360,16 @@ function contadorDa(de: StatusPedido, para: StatusPedido) {
  * prestador, o incremento vai no mesmo batch — as regras exigem as duas coisas juntas.
  */
 export async function mudarStatus(pedido: Pedido, status: StatusPedido, junto?: (batch: WriteBatch) => void, { avisar = true } = {}) {
+  // Transporte aceito leva o carro do CRLV aprovado (o tutor confere modelo, cor e placa na busca).
+  let veiculo: { modelo: string; cor: string; placa: string } | undefined;
+  if (pedido.tipo === 'transporte' && pedido.status === 'aguardando' && status === 'aceito') {
+    const v = await meuVeiculo(pedido.prestadorId);
+    if (!v) throw new Error('sem-crlv');
+    veiculo = { modelo: v.modelo, cor: v.cor, placa: v.placa };
+  }
   const batch = writeBatch(db);
   junto?.(batch); // ex.: check-out na conclusão
-  batch.update(doc(db, 'pedidos', pedido.id), { status, [`tempos.${status}`]: serverTimestamp() });
+  batch.update(doc(db, 'pedidos', pedido.id), { status, [`tempos.${status}`]: serverTimestamp(), ...(veiculo && { veiculo }) });
   // Não vai mais acontecer: libera o horário na agenda do prestador.
   if (statusDesfeitos.includes(status)) batch.delete(doc(db, 'ocupacoes', pedido.id));
   const contador = contadorDa(pedido.status, status);

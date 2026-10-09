@@ -96,6 +96,16 @@ service cloud.firestore {
           && (!('transporte' in d.get('servicos', [])) || aprovado('cnh'));
       }
 
+      // Transporte liberado (transporteOk) = CNH e CRLV aprovados; o carro público é o do CRLV, sem a placa
+      // (espelho de recalcularSelo em src/lib/verificacao.ts).
+      function carroDoCrlv(d, crlv) {
+        return crlv.status == 'aprovado'
+          && d.get('veiculo', null) == {'modelo': crlv.veiculo.modelo, 'cor': crlv.veiculo.cor, 'ano': crlv.veiculo.ano};
+      }
+      function transporteDocsOk(d) {
+        return aprovado('cnh') && carroDoCrlv(d, get(doc_('verificacaoDocs', uid + '_crlv')).data);
+      }
+
       // Estatísticas: só mudam junto com a transição de um pedido deste prestador (mesmo batch),
       // +1 no contador daquela transição. O pedido, por sua vez, exige o incremento (statsPedido).
       // statsPedido = "idDoPedido:novoStatus" — único por transição, então nunca conta duas vezes.
@@ -147,7 +157,8 @@ service cloud.firestore {
         && request.resource.data.verificado == false
         && request.resource.data.avaliacao == 0
         && request.resource.data.avaliacoes == 0
-        && !request.resource.data.keys().hasAny(['ultimaReview', 'aceitos', 'concluidos', 'cancelados', 'semResposta', 'statsPedido'])
+        && !request.resource.data.keys().hasAny(['ultimaReview', 'aceitos', 'concluidos', 'cancelados', 'semResposta', 'statsPedido',
+                                                 'transporteOk', 'veiculo'])
         && fotoOk(request.resource.data)
         && precosOk(request.resource.data) && servicosOk(request.resource.data) && agendaOk(request.resource.data)
         && atendimentoOk(request.resource.data) && geoOk(request.resource.data);
@@ -156,9 +167,11 @@ service cloud.firestore {
       // mantendo o selo (ex.: passou a oferecer transporte)? Os documentos precisam cobrir.
       allow update: if signedIn() && me() == uid && nomeOk(request.resource.data)
         && !changed().hasAny(['papel', 'avaliacao', 'avaliacoes', 'ultimaReview', 'criadoEm',
-                              'aceitos', 'concluidos', 'cancelados', 'semResposta', 'statsPedido'])
+                              'aceitos', 'concluidos', 'cancelados', 'semResposta', 'statsPedido', 'veiculo'])
         && fotoOk(request.resource.data)
         && (!changed().hasAny(['verificado']) || request.resource.data.verificado == false)
+        // Transporte: o dono só pausa (ex.: trocou de carro); liberar é do admin.
+        && (!changed().hasAny(['transporteOk']) || request.resource.data.transporteOk == false)
         && (!changed().hasAny(['servicos']) || request.resource.data.get('verificado', false) == false
             || docsOk(request.resource.data))
         && precosOk(request.resource.data) && servicosOk(request.resource.data) && agendaOk(request.resource.data)
@@ -175,10 +188,13 @@ service cloud.firestore {
       // Exclusão da conta pelo próprio usuário (src/lib/conta.ts).
       allow delete: if signedIn() && me() == uid;
 
-      // Selo de verificado: admin, nunca no próprio perfil, e só com os documentos aprovados.
+      // Selo de verificado e transporte: admin, nunca no próprio perfil, e só com os documentos aprovados.
       allow update: if isAdmin() && me() != uid
-        && changed().hasOnly(['verificado']) && request.resource.data.verificado is bool
-        && (request.resource.data.verificado == false || docsOk(resource.data));
+        && changed().hasOnly(['verificado', 'transporteOk', 'veiculo'])
+        && (!changed().hasAny(['verificado']) || request.resource.data.verificado == false || docsOk(resource.data))
+        && (!changed().hasAny(['transporteOk', 'veiculo'])
+            || request.resource.data.get('transporteOk', false) == false
+            || (request.resource.data.transporteOk == true && transporteDocsOk(request.resource.data)));
     }
 
     // ---------- Documentos de verificação ----------
@@ -191,17 +207,22 @@ service cloud.firestore {
 
       allow create, update: if signedIn()
         && id == me() + '_' + request.resource.data.tipo
-        && request.resource.data.keys().hasOnly(['uid', 'nome', 'tipo', 'status', 'enviadoEm', 'cpf'])
+        && request.resource.data.keys().hasOnly(['uid', 'nome', 'tipo', 'status', 'enviadoEm', 'cpf', 'veiculo'])
         && request.resource.data.uid == me()
         && nomeOk(request.resource.data)
-        && request.resource.data.tipo in ['identidade', 'selfie', 'antecedentes', 'residencia', 'cnh']
+        && request.resource.data.tipo in ['identidade', 'selfie', 'antecedentes', 'residencia', 'cnh', 'crlv']
         && request.resource.data.status == 'pendente'
+        // Carro vai junto (e só) com o CRLV.
+        && (request.resource.data.tipo == 'crlv') == ('veiculo' in request.resource.data)
+        && (!('veiculo' in request.resource.data) || veiculoOk(request.resource.data.veiculo))
         && request.resource.data.enviadoEm == request.time
         // CPF vai junto (e só) com o documento de identidade: 11 dígitos.
         && (request.resource.data.tipo == 'identidade') == ('cpf' in request.resource.data)
         && (!('cpf' in request.resource.data) || request.resource.data.cpf.matches('[0-9]{11}'))
         && get(doc_('users', me())).data.papel == 'prestador'
-        && (resource == null || resource.data.status != 'aprovado');
+        // Aprovado fica travado, menos o CRLV (trocou de carro): aí o transporte pausa no mesmo batch.
+        && (resource == null || resource.data.status != 'aprovado' || request.resource.data.tipo == 'crlv')
+        && (request.resource.data.tipo != 'crlv' || getAfter(doc_('users', me())).data.get('transporteOk', false) == false);
 
       // Dono apaga ao excluir a conta, depois de abrir mão do selo (senão apagaria os documentos e manteria o selo).
       allow delete: if signedIn() && id.split('_')[0] == me() && semSelo();
@@ -216,6 +237,15 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Placa antiga (ABC1234) ou Mercosul (ABC1D23), já normalizada (espelho de placaValida).
+    function veiculoOk(v) {
+      return v is map && v.keys().hasOnly(['modelo', 'cor', 'ano', 'placa'])
+        && v.modelo is string && v.modelo.size() >= 2 && v.modelo.size() <= 40
+        && v.cor is string && v.cor.size() >= 3 && v.cor.size() <= 20
+        && v.ano is int && v.ano >= 1980 && v.ano <= 2100
+        && v.placa is string && v.placa.matches('[A-Z]{3}[0-9][A-Z0-9][0-9]{2}');
+    }
+
     function semSelo() {
       return !exists(doc_('users', me())) || get(doc_('users', me())).data.get('verificado', false) == false;
     }
@@ -228,12 +258,15 @@ service cloud.firestore {
       allow get: if signedIn() && (id.split('_')[0] == me() || isAdmin());
 
       allow write: if signedIn()
-        && id in [me() + '_identidade', me() + '_selfie', me() + '_antecedentes', me() + '_residencia', me() + '_cnh']
+        && id in [me() + '_identidade', me() + '_selfie', me() + '_antecedentes', me() + '_residencia', me() + '_cnh', me() + '_crlv']
         && request.resource.data.keys().hasOnly(['uid', 'imagem'])
         && request.resource.data.uid == me()
         && request.resource.data.imagem is string
         && request.resource.data.imagem.size() <= 900000
-        && (!exists(meta()) || get(meta()).data.status != 'aprovado');
+        // CRLV pode ser trocado, mas só junto com o documento voltando para análise.
+        && (id == me() + '_crlv'
+            ? getAfter(meta()).data.status == 'pendente'
+            : (!exists(meta()) || get(meta()).data.status != 'aprovado'));
 
       allow delete: if isAdmin() || (signedIn() && id.split('_')[0] == me() && semSelo());
     }
@@ -405,6 +438,8 @@ service cloud.firestore {
                                  'servicoPetShop', 'servicosExtras', 'valorPetShop', 'status', 'tempos', 'avaliado', 'observacoes',
                                  'horas', 'meias', 'serieId', 'outrosPetIds', 'outrosPets'])
           && outrosOk(d, prest)
+          // Transporte só com motorista de CNH e CRLV aprovados.
+          && (d.tipo != 'transporte' || prest.get('transporteOk', false) == true)
           && d.get('serieId', '') is string && d.get('serieId', '').size() <= 40
           && d.get('observacoes', '') is string && d.get('observacoes', '').size() <= 500
           && d.tutorId == me() && d.prestadorId != me()
@@ -458,8 +493,23 @@ service cloud.firestore {
 
       allow create: if signedIn() && criacaoOk(request.resource.data);
 
+      // Transporte aceito leva o carro do CRLV aprovado do motorista (modelo, cor e placa).
+      function veiculoDoCrlv(crlv) {
+        return crlv.status == 'aprovado'
+          && request.resource.data.veiculo == {'modelo': crlv.veiculo.modelo, 'cor': crlv.veiculo.cor, 'placa': crlv.veiculo.placa};
+      }
+      function veiculoAceiteOk() {
+        let aceiteTransporte = resource.data.tipo == 'transporte' && resource.data.status == 'aguardando'
+          && request.resource.data.status == 'aceito';
+        return !aceiteTransporte
+          ? !changed().hasAny(['veiculo'])
+          : (getAfter(doc_('users', resource.data.prestadorId)).data.get('transporteOk', false) == true
+             && veiculoDoCrlv(get(doc_('verificacaoDocs', resource.data.prestadorId + '_crlv')).data));
+      }
+
       allow update: if isParte(resource.data)
-        && changed().hasOnly(['status', 'tempos'])
+        && changed().hasOnly(['status', 'tempos', 'veiculo'])
+        && veiculoAceiteOk()
         && request.resource.data.tempos.diff(resource.data.tempos).affectedKeys().hasOnly([request.resource.data.status])
         && request.resource.data.tempos[request.resource.data.status] == request.time
         && transicaoOk() && statsOk()

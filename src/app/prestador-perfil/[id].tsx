@@ -17,6 +17,7 @@ import { distanciaKm, formatarDistancia } from '@/lib/geo';
 import { useWatch } from '@/lib/hooks';
 import { enviarRascunho, lerRascunho, precoDo } from '@/lib/rascunho';
 import type { Perfil } from '@/lib/types';
+import { textoVeiculo } from '@/lib/verificacao';
 
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
@@ -229,6 +230,16 @@ export default function PerfilPrestador() {
               <Text style={{ color: cores.textoSuave }}>Ainda sem avaliações. Seja o primeiro a contratar!</Text>
             )}
           </Bloco>
+
+          {p.servicos?.includes('transporte') && p.transporteOk && p.veiculo ? (
+            <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center', backgroundColor: cores.azulClaro, borderRadius: 14, padding: 12 }}>
+              <Ionicons name="car-sport" size={24} color={cores.azul} />
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontWeight: '800', color: cores.texto }}>{textoVeiculo(p.veiculo)}</Text>
+                <Text style={{ color: cores.textoSuave, fontSize: 12 }}>CNH e documento do carro conferidos. A placa aparece no pedido aceito.</Text>
+              </View>
+            </View>
+          ) : null}
 
           {p.verificado ? (
             <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', paddingHorizontal: 4 }}>

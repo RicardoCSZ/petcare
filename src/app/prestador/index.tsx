@@ -48,6 +48,9 @@ export default function InicioPrestador() {
     })
     .reduce((s, p) => s + dividirValor(p.valor).prestador, 0);
 
+  // Oferece transporte mas CNH/CRLV ainda não aprovados: não aparece para os tutores.
+  const semTransporte = !!perfil.servicos?.includes('transporte') && !perfil.transporteOk;
+
   return (
     <Tela semPadding>
       <CabecalhoInicio
@@ -95,7 +98,7 @@ export default function InicioPrestador() {
 
       <View style={{ paddingHorizontal: 20, paddingTop: 20, gap: 22 }}>
         {/* Pendências do cadastro */}
-        {(!perfil.agenda || !perfil.verificado) && (
+        {(!perfil.agenda || !perfil.verificado || semTransporte) && (
           <View style={{ gap: 10 }}>
             {!perfil.agenda && (
               <Aviso
@@ -103,6 +106,14 @@ export default function InicioPrestador() {
                 titulo="Configure sua agenda"
                 texto="Sem dias e horários, você não aparece como disponível."
                 rota="/prestador/agenda"
+              />
+            )}
+            {semTransporte && (
+              <Aviso
+                icone="car-sport-outline"
+                titulo="Libere o transporte"
+                texto="Envie a CNH e o documento do carro (CRLV). Sem eles, você não recebe pedidos de transporte."
+                rota="/documentos"
               />
             )}
             {!perfil.verificado && (

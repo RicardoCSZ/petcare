@@ -67,6 +67,8 @@ const IMAGEM_DEMO =
 
 /** CPF de teste com dígitos verificadores válidos (não pertence a ninguém conhecido). */
 const CPF_DEMO = '52998224725';
+/** Carro de demonstração (CRLV): placa fictícia no formato Mercosul. */
+const CARRO_DEMO = { modelo: 'Fiat Doblò', cor: 'Prata', ano: 2019, placa: 'PET1A23' };
 
 /** Envia um documento como o app faz (se ainda não existir: aprovados ficam travados). */
 async function enviarDoc({ uid, db }, tipo) {
@@ -74,9 +76,12 @@ async function enviarDoc({ uid, db }, tipo) {
   if ((await getDoc(doc(db, 'verificacaoDocs', id))).exists()) return;
   const nome = (await getDoc(doc(db, 'users', uid))).data().nome;
   const b = writeBatch(db);
+  if (tipo === 'crlv') b.update(doc(db, 'users', uid), { transporteOk: false });
   b.set(doc(db, 'verificacaoImagens', id), { uid, imagem: IMAGEM_DEMO });
   b.set(doc(db, 'verificacaoDocs', id), {
-    uid, nome, tipo, status: 'pendente', enviadoEm: serverTimestamp(), ...(tipo === 'identidade' && { cpf: CPF_DEMO }),
+    uid, nome, tipo, status: 'pendente', enviadoEm: serverTimestamp(),
+    ...(tipo === 'identidade' && { cpf: CPF_DEMO }),
+    ...(tipo === 'crlv' && { veiculo: CARRO_DEMO }),
   });
   await b.commit();
 }
@@ -121,7 +126,7 @@ if ((await getDoc(doc(admin.db, 'admins', admin.uid))).exists()) {
 
   // Verificação pelo fluxo real: prestador envia, admin aprova, selo só com os obrigatórios aprovados.
   const verificar = [
-    [demo('joao'), ['identidade', 'selfie', 'residencia', 'antecedentes', 'cnh']],
+    [demo('joao'), ['identidade', 'selfie', 'residencia', 'antecedentes', 'cnh', 'crlv']],
     [demo('ana'), ['identidade', 'selfie', 'residencia', 'antecedentes']],
   ];
   for (const [email, tipos] of verificar) {
@@ -134,6 +139,11 @@ if ((await getDoc(doc(admin.db, 'admins', admin.uid))).exists()) {
       }
     }
     await updateDoc(doc(admin.db, 'users', p.uid), { verificado: true });
+    // CNH + CRLV aprovados: libera o transporte com o carro do CRLV (sem a placa).
+    if (tipos.includes('crlv')) {
+      const { modelo, cor, ano } = CARRO_DEMO;
+      await updateDoc(doc(admin.db, 'users', p.uid), { transporteOk: true, veiculo: { modelo, cor, ano } });
+    }
   }
   // Carlos fica com a identidade na fila do admin.
   await enviarDoc(await sessao(demo('carlos')), 'identidade');

@@ -36,6 +36,7 @@ import {
 import { useWatch } from '@/lib/hooks';
 import { confirm, notify } from '@/lib/notify';
 import { categoriaLabel, statusProblemaLabel, watchMeuProblema } from '@/lib/problemas';
+import { formatarPlaca, textoVeiculo } from '@/lib/verificacao';
 import { DISTANCIA_MAX_M, checkOutNoBatch, fazerCheckIn, textoDistancia, verificarPresenca, watchPresenca, type Presenca, type Verificacao } from '@/lib/presenca';
 import type { Pedido, PedidoPrivado, StatusPedido } from '@/lib/types';
 
@@ -190,8 +191,11 @@ export default function DetalhePedido() {
     setOcupado(true);
     try {
       await mudarStatus(pedido!, para);
-    } catch {
-      notify('Erro', 'Não foi possível atualizar o pedido.');
+    } catch (e) {
+      if (e instanceof Error && e.message === 'sem-crlv') {
+        notify('CNH e CRLV', 'Para aceitar transportes, envie a CNH e o documento do carro (CRLV) e aguarde a aprovação.');
+        router.push('/documentos');
+      } else notify('Erro', 'Não foi possível atualizar o pedido.');
     } finally {
       setOcupado(false);
     }
@@ -344,6 +348,23 @@ Se você já está no endereço, continue. O tutor verá essa distância.`,
           </View>
           <SeloStatus status={pedido.status} />
         </View>
+        {/* Transporte aceito: carro do motorista, para conferir na hora da busca. */}
+        {pedido.veiculo && (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: cores.azulClaro, borderRadius: 12, padding: 10, marginTop: 6 }}>
+            <Ionicons name="car-sport" size={22} color={cores.azul} />
+            <View style={{ flex: 1 }}>
+              <Texto negrito tamanho={14}>
+                {textoVeiculo(pedido.veiculo)}
+              </Texto>
+              <Texto suave tamanho={12}>
+                {souPrestador ? 'Carro informado ao tutor' : 'Confira o carro e a placa antes de entregar o pet'}
+              </Texto>
+            </View>
+            <View style={{ backgroundColor: '#fff', borderRadius: 6, borderWidth: 1.5, borderColor: cores.texto, paddingHorizontal: 8, paddingVertical: 3 }}>
+              <Text style={{ fontWeight: '800', letterSpacing: 1, color: cores.texto }}>{formatarPlaca(pedido.veiculo.placa)}</Text>
+            </View>
+          </View>
+        )}
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 6 }}>
           <View style={{ flex: 1 }}>
             <Botao
