@@ -1,18 +1,23 @@
 import { useState } from 'react';
-import { Image, Text, View, type LayoutChangeEvent } from 'react-native';
+import { Image, Platform, Text, View, type LayoutChangeEvent } from 'react-native';
 
 import type { PontoGeo } from '@/lib/geo';
 
 import { cores } from './ui';
 
 /**
- * Mapa leve do OpenStreetMap montado com as imagens dos quadrados (tiles) — sem chave de API e sem
- * módulo nativo. Mostra o trajeto (pontos) e a posição atual (marcador) centralizada.
- * Antes de escalar, trocar o servidor de tiles por um provedor com plano (ex.: MapTiler):
- * a política do tile.openstreetmap.org é para uso leve.
+ * Mapa leve com dados do OpenStreetMap montado com as imagens dos quadrados (tiles) — sem chave
+ * de API e sem módulo nativo. Mostra o trajeto (pontos) e a posição atual (marcador) centralizada.
+ * Tiles da CARTO: o tile.openstreetmap.org bloqueia apps ("Access blocked") pela política de uso.
+ * Antes de escalar, trocar por um provedor com plano (ex.: MapTiler ou CARTO pago).
  */
 
 const TILE = 256;
+const SUBDOMINIOS = ['a', 'b', 'c', 'd'];
+// Navegadores não deixam definir User-Agent (mandam a origem da página).
+const HEADERS = Platform.OS === 'web' ? undefined : { 'User-Agent': 'PetCare/1.0 (app)' };
+const urlTile = (x: number, y: number) =>
+  `https://${SUBDOMINIOS[Math.abs(x + y) % 4]}.basemaps.cartocdn.com/rastertiles/voyager/${ZOOM}/${x}/${y}.png`;
 const ZOOM = 16;
 
 /** Posição em "pixels do mundo" (Web Mercator) no zoom dado. */
@@ -49,7 +54,7 @@ export function MapaOSM({ centro, pontos = [], altura = 220 }: { centro: PontoGe
       {tiles.map((t) => (
         <Image
           key={`${t.x}-${t.y}`}
-          source={{ uri: `https://tile.openstreetmap.org/${ZOOM}/${t.x}/${t.y}.png` }}
+          source={{ uri: urlTile(t.x, t.y), headers: HEADERS }}
           style={{ position: 'absolute', width: TILE, height: TILE, left: t.x * TILE - x0, top: t.y * TILE - y0 }}
         />
       ))}
@@ -79,7 +84,7 @@ export function MapaOSM({ centro, pontos = [], altura = 220 }: { centro: PontoGe
         />
       )}
       <Text style={{ position: 'absolute', right: 6, bottom: 4, fontSize: 10, color: '#333', backgroundColor: 'rgba(255,255,255,0.8)', paddingHorizontal: 4 }}>
-        © OpenStreetMap
+        © OpenStreetMap © CARTO
       </Text>
     </View>
   );
