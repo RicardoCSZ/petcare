@@ -435,9 +435,10 @@ service cloud.firestore {
         let pet = get(doc_('pets', d.petId)).data;
         return d.keys().hasOnly(['tipo', 'tutorId', 'tutorNome', 'prestadorId', 'prestadorNome', 'petId', 'pet', 'bairro',
                                  'agendadoPara', 'duracaoMin', 'chavePreco', 'valor', 'petShopId', 'petShopNome',
-                                 'servicoPetShop', 'servicosExtras', 'valorPetShop', 'status', 'tempos', 'avaliado', 'observacoes',
+                                 'servicoPetShop', 'servicosExtras', 'valorPetShop', 'rotina', 'status', 'tempos', 'avaliado', 'observacoes',
                                  'horas', 'meias', 'serieId', 'outrosPetIds', 'outrosPets'])
           && outrosOk(d, prest)
+          && rotinaOk(d)
           // Transporte só com motorista de CNH e CRLV aprovados.
           && (d.tipo != 'transporte' || prest.get('transporteOk', false) == true)
           && d.get('serieId', '') is string && d.get('serieId', '').size() <= 40
@@ -493,6 +494,18 @@ service cloud.firestore {
 
       allow create: if signedIn() && criacaoOk(request.resource.data);
 
+      // Pet sitter: rotina da visita, até 10 itens de 2 a 60 caracteres (espelho de src/lib/diario.ts).
+      function tarefaOk(r, i) {
+        return r.size() <= i || (r[i] is string && r[i].size() >= 2 && r[i].size() <= 60);
+      }
+      function rotinaOk(d) {
+        let r = d.get('rotina', null);
+        return r == null
+          || (d.tipo == 'petsitter' && r is list && r.size() >= 1 && r.size() <= 10 && r.toSet().size() == r.size()
+              && tarefaOk(r, 0) && tarefaOk(r, 1) && tarefaOk(r, 2) && tarefaOk(r, 3) && tarefaOk(r, 4)
+              && tarefaOk(r, 5) && tarefaOk(r, 6) && tarefaOk(r, 7) && tarefaOk(r, 8) && tarefaOk(r, 9));
+      }
+
       // Transporte aceito leva o carro do CRLV aprovado do motorista (modelo, cor e placa).
       function veiculoDoCrlv(crlv) {
         return crlv.status == 'aprovado'
@@ -518,6 +531,35 @@ service cloud.firestore {
         && (request.resource.data.status != 'concluido' || existsAfter(presenca('checkout')))
         // Cancelou/recusou/expirou: o horário volta a ficar livre (ocupação removida no mesmo batch).
         && (!(request.resource.data.status in ['cancelado', 'recusado', 'expirado']) || !existsAfter(doc_('ocupacoes', id)));
+
+      // Diário de cuidados (pet sitter): só as partes leem; só o prestador escreve, durante a visita,
+      // sem editar nem apagar. Itens da rotina têm id fixo tarefa_{i} (uma vez cada); o resto é livre.
+      // Espelho de src/lib/diario.ts.
+      match /diario/{rid} {
+        function pedido() {
+          return get(doc_('pedidos', id)).data;
+        }
+        function tarefaDoPedido(d) {
+          let i = int(rid.split('_')[1]);
+          return d.tipo == 'tarefa' && d.status in ['feito', 'nao_feito']
+            && i < pedido().get('rotina', []).size() && d.tarefa == pedido().rotina[i]
+            && (d.status == 'feito' || d.nota.size() > 0);
+        }
+
+        allow read: if signedIn() && (me() == pedido().tutorId || me() == pedido().prestadorId);
+
+        allow create: if signedIn() && me() == pedido().prestadorId
+          && pedido().tipo == 'petsitter' && pedido().status == 'em_andamento'
+          && request.resource.data.keys().hasOnly(['prestadorId', 'tutorId', 'tipo', 'nota', 'tarefa', 'status', 'criadoEm'])
+          && request.resource.data.prestadorId == me() && request.resource.data.tutorId == pedido().tutorId
+          && request.resource.data.criadoEm == request.time
+          && request.resource.data.nota is string && request.resource.data.nota.size() <= 500
+          && (rid.matches('tarefa_[0-9]')
+              ? tarefaDoPedido(request.resource.data)
+              : (request.resource.data.tipo in ['alimentacao', 'agua', 'necessidades', 'brincadeira', 'remedio', 'humor', 'ocorrencia', 'observacao']
+                 && !request.resource.data.keys().hasAny(['tarefa', 'status'])
+                 && (!(request.resource.data.tipo in ['ocorrencia', 'observacao']) || request.resource.data.nota.size() > 0)));
+      }
 
       // Fotos durante o serviço: só as partes veem; só o prestador envia, com o pet sob seus cuidados
       // (espelho de STATUS_COM_FOTO em src/lib/fotos.ts).

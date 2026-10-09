@@ -545,6 +545,54 @@ await ir('concluido', undefined, { pedidoId: idFoto });
 await mustFail('foto depois de concluído', () => addDoc(collection(db, 'pedidos', idFoto, 'fotos'), foto(joao)));
 await logout();
 
+// ---------- Diário de cuidados (pet sitter) ----------
+const ROTINA = ['Colocar comida', 'Trocar a água', 'Brincar'];
+const sitter = (extra = {}) => ({ tipo: 'petsitter', chavePreco: 'petsitter', duracaoMin: null, valor: prestJoao.precos.petsitter, ...extra });
+const diario = (pid) => collection(db, 'pedidos', pid, 'diario');
+const reg = (extra = {}) => ({ prestadorId: joao, tutorId: maria, tipo: 'alimentacao', nota: 'Comeu tudo', criadoEm: serverTimestamp(), ...extra });
+const tarefa = (i, extra = {}) => reg({ tipo: 'tarefa', tarefa: ROTINA[i], status: 'feito', nota: '', ...extra });
+await login(demo('maria'));
+await mustFail('rotina em passeio', () => criar({ rotina: ROTINA }));
+await mustFail('rotina com 11 itens', () => criar(sitter({ rotina: Array.from({ length: 11 }, (_, i) => `Item ${i}`) })));
+await mustFail('rotina com item curto demais', () => criar(sitter({ rotina: ['x'] })));
+await mustFail('rotina com item repetido', () => criar(sitter({ rotina: ['Brincar', 'Brincar'] })));
+let idSitter;
+await mustPass('pet sitter com rotina', async () => {
+  idSitter = await criar(sitter({ rotina: ROTINA }));
+});
+await logout();
+await login(demo('joao'));
+await ir('aceito', undefined, { pedidoId: idSitter });
+await mustFail('diário antes da visita começar', () => setDoc(doc(diario(idSitter), 'tarefa_0'), tarefa(0)));
+await ir('a_caminho', undefined, { pedidoId: idSitter });
+await checkIn(idSitter);
+await ir('em_andamento', undefined, { pedidoId: idSitter });
+await mustPass('cuidador marca item da rotina', () => setDoc(doc(diario(idSitter), 'tarefa_0'), tarefa(0)));
+await mustFail('cuidador remarca item da rotina', () => setDoc(doc(diario(idSitter), 'tarefa_0'), tarefa(0, { status: 'nao_feito', nota: 'Mudei de ideia' })));
+await mustFail('item não feito sem motivo', () => setDoc(doc(diario(idSitter), 'tarefa_1'), tarefa(1, { status: 'nao_feito' })));
+await mustPass('item não feito com motivo', () => setDoc(doc(diario(idSitter), 'tarefa_1'), tarefa(1, { status: 'nao_feito', nota: 'Sem água filtrada' })));
+await mustFail('item com texto diferente da rotina', () => setDoc(doc(diario(idSitter), 'tarefa_2'), tarefa(2, { tarefa: 'Dar banho' })));
+await mustFail('item fora da rotina', () => setDoc(doc(diario(idSitter), 'tarefa_5'), tarefa(0)));
+await mustPass('registro livre', () => addDoc(diario(idSitter), reg()));
+await mustFail('ocorrência sem descrição', () => addDoc(diario(idSitter), reg({ tipo: 'ocorrencia', nota: '' })));
+await mustFail('registro livre com tipo inventado', () => addDoc(diario(idSitter), reg({ tipo: 'banho' })));
+await mustFail('registro livre fingindo item da rotina', () => addDoc(diario(idSitter), reg({ tipo: 'tarefa', tarefa: 'Brincar', status: 'feito' })));
+await mustFail('registro com horário inventado', () => addDoc(diario(idSitter), reg({ criadoEm: Timestamp.now() })));
+const registros = await getDocs(diario(idSitter));
+await mustFail('cuidador apaga registro', () => deleteDoc(registros.docs[0].ref));
+await logout();
+await login(demo('maria'));
+await mustPass('tutora lê o diário', () => getDocs(diario(idSitter)));
+await mustFail('tutora escreve no diário', () => addDoc(diario(idSitter), reg({ prestadorId: joao })));
+await logout();
+await login(demo('ana'));
+await mustFail('terceiro lê o diário', () => getDocs(diario(idSitter)));
+await logout();
+await login(demo('joao'));
+await ir('concluido', undefined, { pedidoId: idSitter });
+await mustFail('registro depois de concluído', () => addDoc(diario(idSitter), reg()));
+await logout();
+
 // ---------- Favoritos ----------
 await login(demo('maria'));
 await mustPass('tutor favorita prestador', () => setDoc(doc(db, 'favoritos', maria), { ids: arrayUnion(joao) }, { merge: true }));

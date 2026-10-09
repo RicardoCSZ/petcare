@@ -13,6 +13,7 @@ export interface ModeloPedido {
   petShopId: string | null;
   servicoPetShop: ServicoPetShop | null;
   servicosExtras?: ServicoPetShop[];
+  rotina?: string[];
   observacoes: string;
   prestadorId: string;
   prestadorNome: string;
@@ -34,6 +35,7 @@ export function repetirPedido(p: Pedido): Href {
     petShopId: p.petShopId,
     servicoPetShop: p.servicoPetShop,
     servicosExtras: p.servicosExtras,
+    rotina: p.rotina,
     observacoes: p.observacoes ?? '',
     prestadorId: p.prestadorId,
     prestadorNome: p.prestadorNome,

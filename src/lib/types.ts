@@ -179,6 +179,8 @@ export interface Pedido {
   /** Serviços a mais no mesmo pet shop (além de servicoPetShop); valorPetShop é a soma de todos. */
   servicosExtras?: ServicoPetShop[];
   valorPetShop: number | null;
+  /** Pet sitter: rotina da visita escolhida pelo tutor (vira o checklist do diário). */
+  rotina?: string[];
   /** Transporte aceito: carro do motorista (do CRLV aprovado), para o tutor conferir na busca. */
   veiculo?: { modelo: string; cor: string; placa: string };
   status: StatusPedido;

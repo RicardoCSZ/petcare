@@ -5,6 +5,7 @@ import { Linking, Pressable, Text, View } from 'react-native';
 
 import { tituloPedido } from '@/components/cartao-pedido';
 import { FichaPet } from '@/components/ficha-pet';
+import { CartaoDiario } from '@/components/cartao-diario';
 import { FotosServico } from '@/components/fotos-servico';
 import { MapaAoVivo } from '@/components/mapa-ao-vivo';
 import { Avatar, Botao, Campo, Carregando, Cartao, Chips, Link, Nota, Subtitulo, Tela, Texto, cores } from '@/components/ui';
@@ -390,6 +391,8 @@ Se você já está no endereço, continue. O tutor verá essa distância.`,
       </Cartao>
 
       <MapaAoVivo pedido={pedido} souPrestador={souPrestador} />
+
+      <CartaoDiario pedido={pedido} souPrestador={souPrestador} />
 
       <FotosServico pedido={pedido} uid={user!.uid} />
 

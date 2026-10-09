@@ -206,6 +206,8 @@ export interface NovoPedido {
   servicoPetShop: ServicoPetShop | null;
   /** Serviços a mais no mesmo pet shop. */
   servicosExtras?: ServicoPetShop[];
+  /** Pet sitter: itens da visita. */
+  rotina?: string[];
   /** Endereço do serviço (padrão: o do cadastro). Vai para pedidoPrivado. */
   endereco: string;
   observacoes: string;
@@ -256,6 +258,7 @@ export async function criarPedido(n: NovoPedido) {
     petShopNome: n.petShop?.nome ?? null,
     servicoPetShop: n.servicoPetShop,
     ...(extras.length && { servicosExtras: extras }),
+    ...(n.tipo === 'petsitter' && n.rotina?.length && { rotina: n.rotina }),
     valorPetShop,
     status: 'aguardando',
     tempos: { aguardando: serverTimestamp() },
