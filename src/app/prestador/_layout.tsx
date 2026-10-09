@@ -8,7 +8,7 @@ export default function PrestadorLayout() {
         { name: 'index', title: 'Pedidos', icone: 'file-tray-outline', iconeAtivo: 'file-tray' },
         { name: 'agenda', title: 'Agenda', icone: 'calendar-outline', iconeAtivo: 'calendar' },
         { name: 'historico', title: 'Histórico', icone: 'time-outline', iconeAtivo: 'time' },
-        { name: 'perfil', title: 'Perfil', icone: 'person-outline', iconeAtivo: 'person' },
+        { name: 'perfil', title: 'Perfil', icone: 'person-outline', iconeAtivo: 'person', header: false },
       ]}
     />
   );
