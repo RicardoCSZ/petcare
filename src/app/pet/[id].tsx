@@ -1,23 +1,29 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { ActivityIndicator, Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { FichaPet } from '@/components/ficha-pet';
+import { tituloPedido } from '@/components/cartao-pedido';
 import { AJUSTE_PADRAO, FotoAjustada, ZOOM_MAX } from '@/components/foto-ajustavel';
-import { Botao, Carregando, Link, Subtitulo, Texto, cores } from '@/components/ui';
-import { ajustarFotoPet, atualizarFotoPet, excluirPet, watchPet } from '@/lib/api';
+import { Botao, Carregando, Link, Texto, cores, raio } from '@/components/ui';
+import { SeloStatus, visualServico } from '@/components/visual';
+import { useAuth } from '@/context/AuthContext';
+import { ajustarFotoPet, atualizarFotoPet, excluirPet, watchPedidosTutor, watchPet } from '@/lib/api';
+import { dataHora } from '@/lib/format';
 import { useWatch } from '@/lib/hooks';
 import { FOTO_PET, escolherImagem, perguntarOrigem } from '@/lib/imagens';
 import { confirm, notify } from '@/lib/notify';
+import { limparModelo } from '@/lib/repetir';
 import type { AjusteFoto } from '@/lib/types';
 
 /** Tela 5 — Detalhe do pet. */
 export default function PerfilPet() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const pet = useWatch(watchPet, [id]);
+  const { user } = useAuth();
+  const pedidos = useWatch(watchPedidosTutor, user ? [user.uid] : null);
   const topo = useSafeAreaInsets().top;
   const [salvandoFoto, setSalvandoFoto] = useState(false);
   /** Rascunho do enquadramento enquanto o dono ajusta a foto; null = fora do modo de ajuste. */
@@ -91,6 +97,11 @@ export default function PerfilPet() {
     </Pressable>
   );
 
+  const servicosPet = (pedidos ?? []).filter((p) => p.petId === pet.id || p.outrosPetIds?.includes(pet.id));
+  const concluidosPet = servicosPet.filter((p) => p.status === 'concluido').length;
+  // Telefone no texto do veterinário (8+ dígitos) vira botão de ligar.
+  const telefoneVet = (pet.contatoVeterinario?.match(/[\d()\s-]{8,}/)?.[0] ?? '').replace(/\D/g, '');
+
   const botaoTopo = (icone: 'arrow-back' | 'pencil', onPress: () => void) => (
     <Pressable
       onPress={onPress}
@@ -163,32 +174,173 @@ export default function PerfilPet() {
           </View>
         </View>
 
-        <View style={{ padding: 20, gap: 18, marginTop: -20, backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24 }}>
-          <View style={{ gap: 4 }}>
+        <View style={{ paddingHorizontal: 20, paddingTop: 20, paddingBottom: 8, gap: 16, marginTop: -20, backgroundColor: cores.fundo, borderTopLeftRadius: 24, borderTopRightRadius: 24 }}>
+          {/* Nome e dados básicos */}
+          <View style={{ gap: 10 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Text style={{ fontSize: 28, fontWeight: '800', color: cores.texto }}>{pet.nome}</Text>
-              <Ionicons name={pet.sexo === 'macho' ? 'male' : 'female'} size={22} color={pet.sexo === 'macho' ? cores.azul : '#E0559B'} />
+              <Text style={{ fontSize: 28, fontWeight: '800', color: cores.texto, flexShrink: 1 }} numberOfLines={1}>
+                {pet.nome}
+              </Text>
+              <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: pet.sexo === 'macho' ? cores.azulClaro : '#FCE7F1', alignItems: 'center', justifyContent: 'center' }}>
+                <Ionicons name={pet.sexo === 'macho' ? 'male' : 'female'} size={17} color={pet.sexo === 'macho' ? cores.azul : '#E0559B'} />
+              </View>
             </View>
-            <Texto suave>
-              {pet.raca} · {pet.idadeAnos || '< 1'} {pet.idadeAnos === 1 ? 'ano' : 'anos'} · {pet.pesoKg} kg
-            </Texto>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              <Pilula icone={ICONE_ESPECIE[pet.especie]} texto={pet.raca || ESPECIE[pet.especie]} />
+              <Pilula icone="cake-variant-outline" texto={pet.idadeAnos ? `${pet.idadeAnos} ${pet.idadeAnos === 1 ? 'ano' : 'anos'}` : 'Filhote'} />
+              <Pilula icone="weight-kilogram" texto={`${pet.pesoKg} kg`} />
+            </View>
           </View>
 
-          <FichaPet pet={pet} />
+          {/* Quatro blocos coloridos */}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+            <Bloco icone="ruler" cor={cores.primaria} fundo={cores.primariaClara} valor={PORTE[pet.porte]} rotulo="Porte" />
+            <Bloco icone="emoticon-happy-outline" cor={cores.aviso} fundo={cores.avisoClaro} valor={pet.temperamento || '—'} rotulo="Temperamento" />
+            <Bloco icone="medical-bag" cor={cores.roxo} fundo={cores.roxoClaro} valor={pet.castrado ? 'Castrado' : 'Não castrado'} rotulo="Castração" />
+            <Bloco icone="needle" cor={cores.azul} fundo={cores.azulClaro} valor={String(pet.vacinas.length)} rotulo={pet.vacinas.length === 1 ? 'Vacina' : 'Vacinas'} />
+          </View>
 
-          {pet.contatoVeterinario ? (
-            <View style={{ gap: 4 }}>
-              <Subtitulo>Veterinário</Subtitulo>
-              <Texto suave>{pet.contatoVeterinario}</Texto>
+          {/* Saúde */}
+          <Secao icone="heart-pulse" titulo="Saúde">
+            <Text style={{ fontSize: 13, fontWeight: '700', color: cores.textoSuave }}>VACINAS</Text>
+            {pet.vacinas.length === 0 ? (
+              <Text style={{ color: cores.textoSuave }}>Nenhuma informada. Mantenha as vacinas em dia para os passeios.</Text>
+            ) : (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {pet.vacinas.map((v) => (
+                  <View key={v} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: cores.primariaClara, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 }}>
+                    <Ionicons name="checkmark-circle" size={15} color={cores.sucesso} />
+                    <Text style={{ color: cores.primaria, fontWeight: '700' }}>{v}</Text>
+                  </View>
+                ))}
+              </View>
+            )}
+            <Text style={{ fontSize: 13, fontWeight: '700', color: cores.textoSuave, marginTop: 6 }}>NECESSIDADES ESPECIAIS</Text>
+            <Text style={{ color: pet.necessidadesEspeciais ? cores.texto : cores.textoSuave, lineHeight: 20 }}>{pet.necessidadesEspeciais || 'Não possui'}</Text>
+          </Secao>
+
+          {/* Recados para o prestador */}
+          {pet.observacoes ? (
+            <View style={{ flexDirection: 'row', gap: 10, backgroundColor: cores.avisoClaro, borderRadius: raio.g, padding: 14 }}>
+              <Ionicons name="chatbox-ellipses" size={20} color={cores.aviso} />
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={{ fontWeight: '800', color: cores.texto }}>Para o prestador saber</Text>
+                <Text style={{ color: cores.texto, lineHeight: 20 }}>{pet.observacoes}</Text>
+              </View>
             </View>
           ) : null}
 
-          <Botao titulo="Editar perfil" variante="secundario" onPress={() => router.push({ pathname: '/pet/novo', params: { id: pet.id } })} />
-          <Link onPress={excluir} cor={cores.perigo}>
-            Excluir pet
-          </Link>
+          {/* Veterinário */}
+          {pet.contatoVeterinario ? (
+            <Secao icone="hospital-box-outline" titulo="Veterinário">
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <Text style={{ flex: 1, color: cores.texto, lineHeight: 20 }}>{pet.contatoVeterinario}</Text>
+                {telefoneVet ? (
+                  <Pressable
+                    onPress={() => Linking.openURL(`tel:${telefoneVet}`)}
+                    accessibilityLabel="Ligar para o veterinário"
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: cores.primaria, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 }}>
+                    <Ionicons name="call" size={14} color="#fff" />
+                    <Text style={{ color: '#fff', fontWeight: '700' }}>Ligar</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            </Secao>
+          ) : null}
+
+          {/* Serviços com este pet */}
+          <Secao icone="paw" titulo="Serviços com o pet">
+            {servicosPet.length === 0 ? (
+              <Text style={{ color: cores.textoSuave }}>Nenhum serviço ainda.</Text>
+            ) : (
+              <>
+                <Text style={{ color: cores.textoSuave }}>
+                  {concluidosPet} {concluidosPet === 1 ? 'serviço concluído' : 'serviços concluídos'}
+                </Text>
+                {servicosPet.slice(0, 3).map((p) => (
+                  <Pressable
+                    key={p.id}
+                    onPress={() => router.push(`/pedido/${p.id}`)}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderTopWidth: 1, borderTopColor: cores.borda }}>
+                    <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: visualServico[p.tipo].claro, alignItems: 'center', justifyContent: 'center' }}>
+                      <Ionicons name={visualServico[p.tipo].icone} size={17} color={visualServico[p.tipo].cor} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text numberOfLines={1} style={{ fontWeight: '700', color: cores.texto }}>
+                        {tituloPedido(p)}
+                      </Text>
+                      <Text style={{ fontSize: 12, color: cores.textoSuave }}>
+                        {dataHora(p.agendadoPara)} · {p.prestadorNome.split(' ')[0]}
+                      </Text>
+                    </View>
+                    <SeloStatus status={p.status} />
+                  </Pressable>
+                ))}
+              </>
+            )}
+          </Secao>
+
+          {/* Ações */}
+          <Botao
+            titulo={pet.especie === 'cachorro' ? 'Pedir um passeio' : 'Pedir pet sitter'}
+            icone={<Ionicons name={pet.especie === 'cachorro' ? 'walk' : 'home'} size={18} color="#fff" />}
+            onPress={() => {
+              limparModelo();
+              router.push(pet.especie === 'cachorro' ? '/solicitar/passeio' : '/solicitar/petsitter');
+            }}
+          />
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <View style={{ flex: 1 }}>
+              <Botao titulo="Editar ficha" variante="secundario" onPress={() => router.push({ pathname: '/pet/novo', params: { id: pet.id } })} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Botao titulo="Excluir pet" variante="perigoContorno" onPress={excluir} />
+            </View>
+          </View>
         </View>
       </ScrollView>
+    </View>
+  );
+}
+
+const PORTE = { pequeno: 'Pequeno', medio: 'Médio', grande: 'Grande' } as const;
+const ESPECIE = { cachorro: 'Cachorro', gato: 'Gato', outro: 'Pet' } as const;
+const ICONE_ESPECIE = { cachorro: 'dog', gato: 'cat', outro: 'paw' } as const;
+type IconeMCI = keyof typeof MaterialCommunityIcons.glyphMap;
+
+function Pilula({ icone, texto }: { icone: IconeMCI; texto: string }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: '#fff', borderRadius: 999, borderWidth: 1, borderColor: cores.borda, paddingHorizontal: 10, paddingVertical: 5 }}>
+      <MaterialCommunityIcons name={icone} size={15} color={cores.primaria} />
+      <Text style={{ color: cores.texto, fontWeight: '600' }}>{texto}</Text>
+    </View>
+  );
+}
+
+function Bloco({ icone, cor, fundo, valor, rotulo }: { icone: IconeMCI; cor: string; fundo: string; valor: string; rotulo: string }) {
+  return (
+    <View style={{ flexBasis: '47%', flexGrow: 1, backgroundColor: '#fff', borderRadius: raio.g, borderWidth: 1, borderColor: cores.borda, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+      <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: fundo, alignItems: 'center', justifyContent: 'center' }}>
+        <MaterialCommunityIcons name={icone} size={21} color={cor} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={{ fontWeight: '800', color: cores.texto }} numberOfLines={1}>
+          {valor}
+        </Text>
+        <Text style={{ fontSize: 12, color: cores.textoSuave }}>{rotulo}</Text>
+      </View>
+    </View>
+  );
+}
+
+function Secao({ icone, titulo, children }: { icone: IconeMCI; titulo: string; children: ReactNode }) {
+  return (
+    <View style={{ backgroundColor: '#fff', borderRadius: raio.g, borderWidth: 1, borderColor: cores.borda, padding: 14, gap: 8 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 2 }}>
+        <MaterialCommunityIcons name={icone} size={20} color={cores.primaria} />
+        <Text style={{ fontSize: 16, fontWeight: '800', color: cores.texto }}>{titulo}</Text>
+      </View>
+      {children}
     </View>
   );
 }
