@@ -21,6 +21,7 @@ export interface Perfil {
   bairro?: string;
   cidade?: string;
   uf?: string;
+  criadoEm?: Timestamp;
   /** Centro do bairro (src/lib/geo.ts): distância até o prestador. */
   geo?: { lat: number; lng: number };
   // Prestador

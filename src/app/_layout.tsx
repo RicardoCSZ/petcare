@@ -76,7 +76,7 @@ function Navegacao() {
           <Stack.Screen name="solicitar/petsitter" options={{ title: 'Cuidador de Pet' }} />
           <Stack.Screen name="solicitar/prestador" options={{ title: 'Escolher prestador' }} />
           <Stack.Screen name="pedido/[id]" options={{ title: 'Acompanhar serviço' }} />
-          <Stack.Screen name="prestador-perfil/[id]" options={{ title: 'Perfil do prestador' }} />
+          <Stack.Screen name="prestador-perfil/[id]" options={{ headerShown: false }} />
           <Stack.Screen name="avaliacoes/[id]" options={{ title: 'Avaliações' }} />
           <Stack.Screen name="petshop/[id]" options={{ title: 'Pet Shop' }} />
           <Stack.Screen name="documentos" options={{ title: 'Verificação do prestador' }} />
