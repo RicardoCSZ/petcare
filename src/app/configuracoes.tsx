@@ -1,0 +1,89 @@
+import { Ionicons } from '@expo/vector-icons';
+import Constants from 'expo-constants';
+import * as Notifications from 'expo-notifications';
+import { router } from 'expo-router';
+import { sendPasswordResetEmail } from 'firebase/auth';
+import { useEffect, useState } from 'react';
+import { Linking, Platform, Text, View } from 'react-native';
+
+import { Botao, Cartao, Subtitulo, Tela, Texto, cores } from '@/components/ui';
+import { useAuth } from '@/context/AuthContext';
+import { entrouComSenha } from '@/lib/conta';
+import { auth } from '@/lib/firebase';
+import { notify } from '@/lib/notify';
+
+/** Configurações: conta (e-mail, senha), notificações e exclusão da conta. */
+export default function Configuracoes() {
+  const { user } = useAuth();
+  const [notificacoes, setNotificacoes] = useState<'ativas' | 'bloqueadas' | 'web' | null>(null);
+  const [enviando, setEnviando] = useState(false);
+
+  useEffect(() => {
+    if (Platform.OS === 'web') return setNotificacoes('web');
+    Notifications.getPermissionsAsync()
+      .then((p) => setNotificacoes(p.granted ? 'ativas' : 'bloqueadas'))
+      .catch(() => setNotificacoes('bloqueadas'));
+  }, []);
+
+  if (!user) return null;
+  const comSenha = entrouComSenha(user);
+
+  async function redefinirSenha() {
+    if (!user?.email) return;
+    setEnviando(true);
+    try {
+      await sendPasswordResetEmail(auth, user.email);
+      notify('E-mail enviado', `Enviamos um link para ${user.email} para você criar uma nova senha.`);
+    } catch {
+      notify('Erro', 'Não foi possível enviar o e-mail. Tente de novo em alguns minutos.');
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  return (
+    <Tela>
+      <Subtitulo>Conta</Subtitulo>
+      <Cartao style={{ gap: 4 }}>
+        <Texto suave tamanho={13}>
+          E-mail
+        </Texto>
+        <Texto>{user.email}</Texto>
+        <Texto suave tamanho={13}>
+          {comSenha ? 'Entra com e-mail e senha' : 'Entra com a conta Google'}
+        </Texto>
+      </Cartao>
+      {comSenha ? (
+        <Botao titulo="Redefinir senha" variante="secundario" carregando={enviando} onPress={redefinirSenha} />
+      ) : (
+        <Texto suave tamanho={13}>
+          A senha é a da sua conta Google; para trocá-la, use as configurações do Google.
+        </Texto>
+      )}
+
+      <Subtitulo>Notificações</Subtitulo>
+      <Cartao style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <Ionicons
+          name={notificacoes === 'ativas' ? 'notifications' : 'notifications-off-outline'}
+          size={22}
+          color={notificacoes === 'ativas' ? cores.primaria : cores.textoSuave}
+        />
+        <View style={{ flex: 1 }}>
+          <Texto negrito>
+            {notificacoes === 'ativas' ? 'Ativas' : notificacoes === 'bloqueadas' ? 'Desligadas neste aparelho' : notificacoes === 'web' ? 'Só no app do celular' : '…'}
+          </Texto>
+          <Texto suave tamanho={13}>
+            Avisos de pedidos, etapas do serviço, mensagens e fotos.
+          </Texto>
+        </View>
+      </Cartao>
+      {notificacoes === 'bloqueadas' && <Botao titulo="Abrir ajustes do celular" variante="secundario" onPress={() => Linking.openSettings()} />}
+
+      <Subtitulo>Privacidade</Subtitulo>
+      <Botao titulo="Termos e privacidade" variante="claro" onPress={() => router.push('/termos')} />
+      <Botao titulo="Excluir minha conta" variante="perigoContorno" onPress={() => router.push('/excluir-conta')} />
+
+      <Text style={{ color: cores.textoSuave, textAlign: 'center', marginTop: 24, fontSize: 12 }}>PetCare v{Constants.expoConfig?.version ?? '1.0.0'}</Text>
+    </Tela>
+  );
+}

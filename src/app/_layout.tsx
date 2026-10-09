@@ -82,6 +82,8 @@ function Navegacao() {
           <Stack.Screen name="excluir-conta" options={{ title: 'Excluir conta' }} />
           <Stack.Screen name="problema/[id]" options={{ title: 'Relatar problema' }} />
           <Stack.Screen name="admin-problemas" options={{ title: 'Problemas relatados' }} />
+          <Stack.Screen name="ajuda" options={{ title: 'Central de ajuda' }} />
+          <Stack.Screen name="configuracoes" options={{ title: 'Configurações' }} />
         </Stack>
       </View>
       {mostrarMenu && <MenuInferior />}

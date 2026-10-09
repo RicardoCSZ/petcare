@@ -149,9 +149,10 @@ export function MenuPerfil() {
           },
         ] as Item[])
       : []),
+    { icone: 'help-circle-outline', titulo: 'Central de ajuda', sub: 'Dúvidas frequentes e contato', rota: '/ajuda' },
     { icone: 'chatbubbles-outline', titulo: 'Conversas', sub: 'Chat com tutores e prestadores', rota: '/conversas', cor: cores.roxo },
     { icone: 'document-lock-outline', titulo: 'Termos e privacidade', sub: 'Regras de uso e como tratamos seus dados', rota: '/termos' },
-    { icone: 'trash-outline', titulo: 'Excluir conta', sub: 'Apaga seus dados do PetCare', rota: '/excluir-conta', cor: cores.perigo },
+    { icone: 'settings-outline', titulo: 'Configurações', sub: 'Senha, notificações e conta', rota: '/configuracoes', cor: cores.textoSuave },
   ];
 
   async function sair() {
