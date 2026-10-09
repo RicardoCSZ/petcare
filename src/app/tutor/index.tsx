@@ -6,6 +6,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { CartaoPedido, tituloPedido } from '@/components/cartao-pedido';
 import { Avatar, Botao, Cartao, Link, Subtitulo, Tela, Texto, Titulo, cores } from '@/components/ui';
 import { IconePasseioAnimado } from '@/components/icone-passeio';
+import { IconePetSitterAnimado } from '@/components/icone-petsitter';
 import { IconeTransporteAnimado } from '@/components/icone-transporte';
 import { FotoPet, visualServico } from '@/components/visual';
 import { useAuth } from '@/context/AuthContext';
@@ -68,6 +69,8 @@ export default function InicioTutor() {
                 <IconePasseioAnimado cor={v.cor} />
               ) : s.tipo === 'transporte' ? (
                 <IconeTransporteAnimado cor={v.cor} />
+              ) : s.tipo === 'petsitter' ? (
+                <IconePetSitterAnimado cor={v.cor} />
               ) : (
                 <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>
                   <Ionicons name={v.icone} size={26} color={v.cor} />
