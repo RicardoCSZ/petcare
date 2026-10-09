@@ -36,6 +36,7 @@ import {
 import { useWatch } from '@/lib/hooks';
 import { confirm, notify } from '@/lib/notify';
 import { categoriaLabel, statusProblemaLabel, watchMeuProblema } from '@/lib/problemas';
+import { abrirNoMapa } from '@/lib/mapas';
 import { formatarPlaca, textoVeiculo } from '@/lib/verificacao';
 import { DISTANCIA_MAX_M, checkOutNoBatch, fazerCheckIn, textoDistancia, verificarPresenca, watchPresenca, type Presenca, type Verificacao } from '@/lib/presenca';
 import type { Pedido, PedidoPrivado, StatusPedido } from '@/lib/types';
@@ -459,7 +460,7 @@ Se você já está no endereço, continue. O tutor verá essa distância.`,
             <View style={{ flexDirection: 'row', gap: 16, marginTop: 6, flexWrap: 'wrap' }}>
               <Link onPress={() => router.push(`/petshop/${pedido.petShopId}`)}>Ver detalhes do Pet Shop</Link>
               {shop && (
-                <Link onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${shop.nome} ${shop.endereco}`)}`)}>
+                <Link onPress={() => abrirNoMapa(`${shop.nome} ${shop.endereco}`)}>
                   Ver localização
                 </Link>
               )}
@@ -475,17 +476,34 @@ Se você já está no endereço, continue. O tutor verá essa distância.`,
         </Cartao>
       ) : null}
 
+      {/* Onde: endereço completo depois do aceite; antes, só a região (bairro). */}
+      {ativo(pedido.status) && (
+        <Cartao>
+          <Pressable
+            onPress={() => abrirNoMapa(privado?.endereco || pedido.bairro)}
+            accessibilityRole="link"
+            accessibilityLabel={`Abrir ${privado?.endereco || pedido.bairro} no mapa`}
+            style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
+            <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: cores.primariaClara, alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name="location" size={18} color={cores.primaria} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: cores.textoSuave }}>{pedido.tipo === 'transporte' ? 'BUSCAR O PET EM' : 'ONDE'}</Text>
+              <Text style={{ color: cores.texto, fontSize: 15, lineHeight: 21 }}>{privado?.endereco || pedido.bairro}</Text>
+              <Text style={{ color: cores.primaria, fontSize: 13, fontWeight: '700', marginTop: 2 }}>
+                {privado?.endereco ? 'Abrir no mapa' : souPrestador ? 'Endereço completo após aceitar · ver região' : 'Ver região no mapa'}
+              </Text>
+            </View>
+            <Ionicons name="navigate-outline" size={20} color={cores.primaria} />
+          </Pressable>
+        </Cartao>
+      )}
+
       {privado && (
         <Cartao>
           <Subtitulo>Contato</Subtitulo>
           {souPrestador ? (
             <>
-              <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
-                <Ionicons name="home-outline" size={18} color={cores.textoSuave} />
-                <View style={{ flex: 1 }}>
-                  <Texto>{privado.endereco || 'Endereço não informado'}</Texto>
-                </View>
-              </View>
               {privado.telefone ? (
                 <Link onPress={() => Linking.openURL(`tel:${privado.telefone}`)}>
                   Ligar para {pedido.tutorNome.split(' ')[0]}: {privado.telefone}
