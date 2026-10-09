@@ -3,8 +3,9 @@ import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, View, type ViewStyle } from 'react-native';
 
 /**
- * Casa de frente com o cachorro na porta e um coração no telhado (cuidado em casa). Movimento leve:
- * o cachorro inclina a cabeça e o coração pulsa. Parado com "reduzir movimento" ligado.
+ * Casa de frente com o cachorro sentado na frente da porta e um coração no telhado (cuidado em casa).
+ * Movimento leve: o cachorro inclina a cabeça e abana o rabo, e o coração pulsa. Parado com
+ * "reduzir movimento" ligado.
  *
  * Coordenadas numa caixa de 40 × 34 unidades, escaladas para o tamanho pedido.
  */
@@ -12,9 +13,15 @@ import { AccessibilityInfo, Animated, Easing, View, type ViewStyle } from 'react
 const W = 40;
 const H = 34;
 
+// Cachorro caramelo: destaca do roxo da casa.
+const CARAMELO = '#C27C3E';
+const ESCURO = '#A2622B';
+const CLARO = '#F6E2CC';
+
 export function IconePetSitterAnimado({ tamanho = 52, cor }: { tamanho?: number; cor: string }) {
   const cabeca = useRef(new Animated.Value(0.5)).current;
   const pulso = useRef(new Animated.Value(0)).current;
+  const rabo = useRef(new Animated.Value(0)).current;
   const [parado, setParado] = useState(false);
 
   useEffect(() => {
@@ -27,6 +34,7 @@ export function IconePetSitterAnimado({ tamanho = 52, cor }: { tamanho?: number;
     if (parado) {
       cabeca.setValue(0.5);
       pulso.setValue(0);
+      rabo.setValue(0.5);
       return;
     }
     const vaiVolta = (v: Animated.Value, ms: number, pausa = 0) =>
@@ -37,10 +45,10 @@ export function IconePetSitterAnimado({ tamanho = 52, cor }: { tamanho?: number;
           Animated.delay(pausa),
         ]),
       );
-    const anims = [vaiVolta(cabeca, 700, 500), vaiVolta(pulso, 450, 350)];
+    const anims = [vaiVolta(cabeca, 700, 500), vaiVolta(pulso, 450, 350), vaiVolta(rabo, 170)];
     anims.forEach((a) => a.start());
     return () => anims.forEach((a) => a.stop());
-  }, [parado, cabeca, pulso]);
+  }, [parado, cabeca, pulso, rabo]);
 
   const u = (tamanho * 0.74) / W;
   const parte = (x: number, y: number, w: number, h: number, extra?: ViewStyle): ViewStyle => ({
@@ -78,19 +86,8 @@ export function IconePetSitterAnimado({ tamanho = 52, cor }: { tamanho?: number;
         />
         <View style={parte(6, 14, 28, 18, { borderBottomLeftRadius: 1.5 * u, borderBottomRightRadius: 1.5 * u })} />
 
-        {/* Porta aberta com o cachorro */}
-        <View style={parte(12.5, 16.5, 15, 15.5, { backgroundColor: '#F0EAFC', borderTopLeftRadius: 7.5 * u, borderTopRightRadius: 7.5 * u, overflow: 'hidden' })}>
-          <Animated.View
-            style={{
-              position: 'absolute',
-              left: 0.8 * u,
-              top: 2.2 * u,
-              transformOrigin: 'bottom',
-              transform: [{ rotate: cabeca.interpolate({ inputRange: [0, 1], outputRange: ['-9deg', '9deg'] }) }],
-            }}>
-            <MaterialCommunityIcons name="dog" size={13.4 * u} color={cor} />
-          </Animated.View>
-        </View>
+        {/* Porta */}
+        <View style={parte(13.5, 17, 13, 15, { backgroundColor: '#F0EAFC', borderTopLeftRadius: 6.5 * u, borderTopRightRadius: 6.5 * u })} />
 
         {/* Coração pulsando sobre o telhado */}
         <Animated.View
@@ -101,6 +98,30 @@ export function IconePetSitterAnimado({ tamanho = 52, cor }: { tamanho?: number;
             transform: [{ scale: pulso.interpolate({ inputRange: [0, 1], outputRange: [1, 1.25] }) }],
           }}>
           <Ionicons name="heart" size={7.6 * u} color="#fff" />
+        </Animated.View>
+
+        {/* Cachorro sentado, de frente: rabo, corpo, peito, patas da frente e cabeça */}
+        <Animated.View
+          style={[
+            parte(25.2, 26.5, 1.6, 5.5, { backgroundColor: CARAMELO, borderRadius: u }),
+            { transformOrigin: 'bottom', transform: [{ rotate: rabo.interpolate({ inputRange: [0, 1], outputRange: ['15deg', '60deg'] }) }] },
+          ]}
+        />
+        <View style={parte(14.6, 22.5, 10.8, 11, { backgroundColor: CARAMELO, borderTopLeftRadius: 4.5 * u, borderTopRightRadius: 4.5 * u, borderBottomLeftRadius: 3 * u, borderBottomRightRadius: 3 * u })} />
+        <View style={parte(18, 23.5, 4, 6.5, { backgroundColor: CLARO, borderRadius: 2 * u })} />
+        <View style={parte(16.6, 27, 2.2, 6.5, { backgroundColor: ESCURO, borderRadius: u })} />
+        <View style={parte(21.2, 27, 2.2, 6.5, { backgroundColor: ESCURO, borderRadius: u })} />
+        <View style={parte(16.1, 32.2, 3.2, 1.8, { backgroundColor: CLARO, borderRadius: u })} />
+        <View style={parte(20.7, 32.2, 3.2, 1.8, { backgroundColor: CLARO, borderRadius: u })} />
+        <Animated.View
+          style={{
+            position: 'absolute',
+            left: 13.9 * u,
+            top: 13 * u,
+            transformOrigin: 'bottom',
+            transform: [{ rotate: cabeca.interpolate({ inputRange: [0, 1], outputRange: ['-10deg', '10deg'] }) }],
+          }}>
+          <MaterialCommunityIcons name="dog" size={12.2 * u} color={CARAMELO} />
         </Animated.View>
       </View>
     </View>
