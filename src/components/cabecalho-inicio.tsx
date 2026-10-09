@@ -6,11 +6,24 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { cores } from './ui';
 
 /** Cabeçalho verde da tela de início (como no CareLink): saudação, subtítulo e sino com contador. */
-export function CabecalhoInicio({ nome, subtitulo, avisos, rotaAvisos }: { nome?: string; subtitulo: string; avisos: number; rotaAvisos: Href }) {
+export function CabecalhoInicio({
+  nome,
+  subtitulo,
+  avisos,
+  rotaAvisos,
+  espacoAbaixo = 22,
+}: {
+  nome?: string;
+  subtitulo: string;
+  avisos: number;
+  rotaAvisos: Href;
+  /** Mais espaço quando um cartão sobrepõe a parte de baixo do cabeçalho. */
+  espacoAbaixo?: number;
+}) {
   const primeiro = (nome ?? '').split(' ')[0];
   return (
     <SafeAreaView edges={['top']} style={{ backgroundColor: cores.primaria, borderBottomLeftRadius: 28, borderBottomRightRadius: 28 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingHorizontal: 20, paddingTop: 16, paddingBottom: 22 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingHorizontal: 20, paddingTop: 16, paddingBottom: espacoAbaixo }}>
         <View style={{ flex: 1, gap: 4 }}>
           <Text style={{ color: '#fff', fontSize: 22, fontWeight: '800' }}>Olá{primeiro ? `, ${primeiro}` : ''}! 👋</Text>
           <Text style={{ color: 'rgba(255,255,255,0.92)', fontSize: 14, lineHeight: 20 }}>{subtitulo}</Text>
