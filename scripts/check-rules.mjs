@@ -174,6 +174,20 @@ if (petShops.size) {
   });
   // Não deixa pedido de teste pendurado na conta demo.
   if (idTransporte) await ir('cancelado', undefined, { pedidoId: idTransporte });
+  // Vários serviços no mesmo transporte: valorPetShop = soma.
+  const [servico2, preco2] = Object.entries(shop.data().servicos)[1] ?? [];
+  if (servico2) {
+    const extra = { ...transporte, servicosExtras: [servico2] };
+    await mustFail('transporte com 2 serviços cobrando só um', () => criar({ ...extra, valorPetShop: preco }));
+    await mustFail('serviço extra repetindo o principal', () => criar({ ...transporte, servicosExtras: [servico], valorPetShop: preco * 2 }));
+    await mustFail('serviço extra que o pet shop não tem', () => criar({ ...transporte, servicosExtras: ['inexistente'], valorPetShop: preco }));
+    let idDoisServicos;
+    await mustPass('transporte com 2 serviços', async () => {
+      idDoisServicos = await criar({ ...extra, valorPetShop: preco + preco2 });
+    });
+    if (idDoisServicos) await ir('cancelado', undefined, { pedidoId: idDoisServicos });
+  }
+  await mustFail('passeio com serviço extra de pet shop', () => criar({ servicosExtras: [servico] }));
 } else {
   console.log('(sem pet shops: testes de transporte pulados — veja instruções do seed)');
 }

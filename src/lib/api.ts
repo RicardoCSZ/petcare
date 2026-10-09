@@ -23,7 +23,7 @@ import { fimDoServico } from './agenda';
 import { avisarAvaliacao, avisarNovoPedido, avisarStatus } from './avisos';
 import { abrirConversa } from './chat';
 import { localizarBairro, localizarEndereco, type LocalServico } from './geo';
-import { orcamento, statusDesfeitos, valorComPets, vencido } from './format';
+import { orcamento, precoServicos, statusDesfeitos, valorComPets, vencido } from './format';
 import type {
   AjusteFoto,
   Contato,
@@ -201,6 +201,8 @@ export interface NovoPedido {
   duracaoMin: number | null;
   petShop: PetShop | null;
   servicoPetShop: ServicoPetShop | null;
+  /** Serviços a mais no mesmo pet shop. */
+  servicosExtras?: ServicoPetShop[];
   /** Endereço do serviço (padrão: o do cadastro). Vai para pedidoPrivado. */
   endereco: string;
   observacoes: string;
@@ -223,7 +225,8 @@ export async function criarPedido(n: NovoPedido) {
   const outros = n.outrosPets ?? [];
   const valor = valorComPets(orc.valor, n.prestador.precos, outros.length);
   if (valor == null) throw new Error('Prestador não atende mais de um pet.');
-  const valorPetShop = n.petShop && n.servicoPetShop ? (n.petShop.servicos[n.servicoPetShop] ?? null) : null;
+  const extras = n.servicoPetShop ? (n.servicosExtras ?? []) : [];
+  const valorPetShop = n.petShop && n.servicoPetShop ? precoServicos(n.petShop.servicos, [n.servicoPetShop, ...extras]) : null;
 
   const bairro = [n.tutor.bairro, n.tutor.cidade].filter(Boolean).join(', ');
   // Coordenada do endereço para o check-in do prestador (não bloqueia o pedido se o mapa falhar).
@@ -249,6 +252,7 @@ export async function criarPedido(n: NovoPedido) {
     petShopId: n.petShop?.id ?? null,
     petShopNome: n.petShop?.nome ?? null,
     servicoPetShop: n.servicoPetShop,
+    ...(extras.length && { servicosExtras: extras }),
     valorPetShop,
     status: 'aguardando',
     tempos: { aguardando: serverTimestamp() },
@@ -282,6 +286,7 @@ export async function criarPedido(n: NovoPedido) {
     pet: resumoPet(n.pet),
     duracaoMin: n.duracaoMin,
     servicoPetShop: n.servicoPetShop,
+    servicosExtras: extras,
     tutorNome: n.tutor.nome,
     prestadorId: n.prestador.id,
     agendadoPara: Timestamp.fromDate(n.agendadoPara),

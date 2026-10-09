@@ -45,7 +45,7 @@ function Formulario({
   topo?: ReactNode;
   /** Campos específicos do serviço (ex.: duração do passeio). */
   extra?: ReactNode;
-  petShop?: { id: string; servico: ServicoPetShop; preco: number };
+  petShop?: { id: string; servicos: ServicoPetShop[]; preco: number };
   botao?: string;
   /** Oferece "Repetir toda semana" (passeio). */
   recorrente?: boolean;
@@ -82,7 +82,8 @@ function Formulario({
       endereco: endereco.trim(),
       observacoes: observacoes.trim(),
       petShopId: petShop?.id,
-      servicoPetShop: petShop?.servico,
+      servicoPetShop: petShop?.servicos[0],
+      servicosExtras: petShop && petShop.servicos.length > 1 ? petShop.servicos.slice(1) : undefined,
       prestadorPreferido: modelo ? { id: modelo.prestadorId, nome: modelo.prestadorNome } : undefined,
     });
     router.push('/solicitar/prestador');

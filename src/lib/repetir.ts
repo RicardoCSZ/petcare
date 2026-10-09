@@ -12,6 +12,7 @@ export interface ModeloPedido {
   duracaoMin: number | null;
   petShopId: string | null;
   servicoPetShop: ServicoPetShop | null;
+  servicosExtras?: ServicoPetShop[];
   observacoes: string;
   prestadorId: string;
   prestadorNome: string;
@@ -32,13 +33,14 @@ export function repetirPedido(p: Pedido): Href {
     duracaoMin: p.duracaoMin,
     petShopId: p.petShopId,
     servicoPetShop: p.servicoPetShop,
+    servicosExtras: p.servicosExtras,
     observacoes: p.observacoes ?? '',
     prestadorId: p.prestadorId,
     prestadorNome: p.prestadorNome,
     hora: `${pad(d.getHours())}:${pad(d.getMinutes())}`,
   };
   if (p.tipo === 'transporte' && p.petShopId && p.servicoPetShop) {
-    return { pathname: '/solicitar/petshop', params: { shop: p.petShopId, servico: p.servicoPetShop } };
+    return { pathname: '/solicitar/petshop', params: { shop: p.petShopId, servico: [p.servicoPetShop, ...(p.servicosExtras ?? [])].join(',') } };
   }
   return p.tipo === 'petsitter' ? '/solicitar/petsitter' : '/solicitar/passeio';
 }

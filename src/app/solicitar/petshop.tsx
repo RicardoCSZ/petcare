@@ -5,34 +5,34 @@ import { View } from 'react-native';
 import { FormSolicitacao } from '@/components/form-solicitacao';
 import { Carregando, Cartao, Linha, Nota, Tela, Texto, cores } from '@/components/ui';
 import { watchPetShops } from '@/lib/api';
-import { brl, servicoPetShopLabel } from '@/lib/format';
+import { brl, lerServicosParam, precoServicos, textoServicosPetShop } from '@/lib/format';
 import { useWatch } from '@/lib/hooks';
-import type { ServicoPetShop } from '@/lib/types';
 
 /**
  * Levar ao Pet Shop. Sem parâmetros: lista de pet shops (cada um abre a tela 16).
- * Com ?shop=…&servico=… (vindo da tela 16): formulário do transporte.
+ * Com ?shop=…&servico=banho,unhas (vindo da tela 16): formulário do transporte.
  */
 export default function SolicitarPetShop() {
-  const { shop, servico } = useLocalSearchParams<{ shop?: string; servico?: ServicoPetShop }>();
+  const { shop, servico } = useLocalSearchParams<{ shop?: string; servico?: string }>();
   const petShops = useWatch(watchPetShops, []);
   if (!petShops) return <Carregando />;
 
   const escolhido = petShops.find((s) => s.id === shop);
-  const preco = escolhido && servico ? escolhido.servicos[servico] : undefined;
+  const servicos = lerServicosParam(servico);
+  const preco = escolhido && servicos.length ? precoServicos(escolhido.servicos, servicos) : null;
 
-  if (escolhido && servico && preco != null) {
+  if (escolhido && servicos.length && preco != null) {
     return (
       <FormSolicitacao
         tipo="transporte"
-        petShop={{ id: escolhido.id, servico, preco }}
+        petShop={{ id: escolhido.id, servicos, preco }}
         topo={
           <Cartao onPress={() => router.back()}>
             <Linha>
               <View style={{ flex: 1 }}>
                 <Texto negrito>{escolhido.nome}</Texto>
                 <Texto suave tamanho={13}>
-                  {servicoPetShopLabel[servico].titulo} · {brl(preco)} (pago no local)
+                  {textoServicosPetShop(servicos)} · {brl(preco)} (pago no local)
                 </Texto>
               </View>
               <Texto cor={cores.primaria} negrito>

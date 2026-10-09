@@ -358,13 +358,24 @@ service cloud.firestore {
              && !d.keys().hasAny(['horas', 'meias']));
       }
 
-      // Valor do pet shop conferido contra a tabela de preços dele.
+      // Valor do pet shop conferido contra a tabela de preços dele: serviço principal + até 3 extras
+      // (servicosExtras, sem repetir), valorPetShop = soma. Espelho de precoServicos em format.ts.
+      function precoExtra(tabela, ex, i) {
+        return ex.size() > i ? tabela.get(ex[i], -100000000) : 0;
+      }
+      function servicosShopOk(shop, d, ex) {
+        return d.valorPetShop == shop.servicos.get(d.servicoPetShop, -100000000)
+                 + precoExtra(shop.servicos, ex, 0) + precoExtra(shop.servicos, ex, 1) + precoExtra(shop.servicos, ex, 2)
+          && d.petShopNome == shop.nome;
+      }
       function petShopOk(d) {
+        let ex = d.get('servicosExtras', []);
         return d.tipo == 'transporte'
-          ? (d.petShopId is string
-             && get(doc_('petShops', d.petShopId)).data.servicos.get(d.servicoPetShop, -1) == d.valorPetShop
-             && d.petShopNome == get(doc_('petShops', d.petShopId)).data.nome)
-          : (d.petShopId == null && d.servicoPetShop == null && d.valorPetShop == null && d.petShopNome == null);
+          ? (d.petShopId is string && d.valorPetShop is int && d.valorPetShop >= 0
+             && ex is list && ex.size() <= 3 && ex.toSet().size() == ex.size() && !(d.servicoPetShop in ex)
+             && servicosShopOk(get(doc_('petShops', d.petShopId)).data, d, ex))
+          : (d.petShopId == null && d.servicoPetShop == null && d.valorPetShop == null && d.petShopNome == null
+             && !('servicosExtras' in d));
       }
 
       // Outro pet do mesmo tutor que o prestador atende (espécie e porte).
@@ -391,7 +402,7 @@ service cloud.firestore {
         let pet = get(doc_('pets', d.petId)).data;
         return d.keys().hasOnly(['tipo', 'tutorId', 'tutorNome', 'prestadorId', 'prestadorNome', 'petId', 'pet', 'bairro',
                                  'agendadoPara', 'duracaoMin', 'chavePreco', 'valor', 'petShopId', 'petShopNome',
-                                 'servicoPetShop', 'valorPetShop', 'status', 'tempos', 'avaliado', 'observacoes',
+                                 'servicoPetShop', 'servicosExtras', 'valorPetShop', 'status', 'tempos', 'avaliado', 'observacoes',
                                  'horas', 'meias', 'serieId', 'outrosPetIds', 'outrosPets'])
           && outrosOk(d, prest)
           && d.get('serieId', '') is string && d.get('serieId', '').size() <= 40

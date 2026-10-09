@@ -28,8 +28,10 @@ import {
   podeCancelar,
   prazoResposta,
   proximoStatus,
+  servicosDoPedido,
   statusDesfeitos,
   statusLabel,
+  textoServicosPetShop,
 } from '@/lib/format';
 import { useWatch } from '@/lib/hooks';
 import { confirm, notify } from '@/lib/notify';
@@ -421,6 +423,12 @@ Se você já está no endereço, continue. O tutor verá essa distância.`,
               <Ionicons name="storefront" size={20} color={cores.azul} />
               <Texto negrito>{pedido.petShopNome}</Texto>
             </View>
+            {pedido.servicoPetShop && (
+              <Texto tamanho={14}>
+                {textoServicosPetShop(servicosDoPedido(pedido))}
+                {pedido.valorPetShop != null ? ` · ${brl(pedido.valorPetShop)} (pago no local)` : ''}
+              </Texto>
+            )}
             {shop && <Nota nota={shop.avaliacao} />}
             {shop && (
               <Texto suave tamanho={13}>

@@ -161,6 +161,8 @@ export interface Pedido {
   petShopId: string | null;
   petShopNome: string | null;
   servicoPetShop: ServicoPetShop | null;
+  /** Serviços a mais no mesmo pet shop (além de servicoPetShop); valorPetShop é a soma de todos. */
+  servicosExtras?: ServicoPetShop[];
   valorPetShop: number | null;
   status: StatusPedido;
   /** Pets além do principal (`pet`), no mesmo passeio ou visita. */

@@ -5,8 +5,9 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { Botao, Carregando, Nota, Subtitulo, Tela, Texto, cores, type NomeIcone } from '@/components/ui';
+import { notify } from '@/lib/notify';
 import { watchPetShops } from '@/lib/api';
-import { brl, servicoPetShopLabel } from '@/lib/format';
+import { MAX_SERVICOS_PETSHOP, brl, lerServicosParam, precoServicos, servicoPetShopLabel, servicosQueExcluem } from '@/lib/format';
 import { useWatch } from '@/lib/hooks';
 import type { ServicoPetShop } from '@/lib/types';
 
@@ -21,23 +22,38 @@ const iconeServico: Record<ServicoPetShop, NomeIcone> = {
 
 /** Tela 16 — Pet shop e serviços. */
 export default function DetalhePetShop() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, servico } = useLocalSearchParams<{ id: string; servico?: string }>();
   const petShops = useWatch(watchPetShops, []);
-  const [servico, setServico] = useState<ServicoPetShop>();
+  // Vários serviços no mesmo transporte; a ordem de escolha é mantida (o primeiro é o principal).
+  const [escolhidos, setEscolhidos] = useState<ServicoPetShop[]>(() => lerServicosParam(servico));
 
   if (!petShops) return <Carregando />;
   const shop = petShops.find((s) => s.id === id);
   if (!shop) return <Tela><Texto>Pet shop não encontrado.</Texto></Tela>;
 
   const servicos = Object.entries(shop.servicos) as [ServicoPetShop, number][];
+  const marcados = escolhidos.filter((s) => shop.servicos[s] != null);
+  const total = precoServicos(shop.servicos, marcados) ?? 0;
+
+  function alternar(tipo: ServicoPetShop) {
+    if (marcados.includes(tipo)) return setEscolhidos(marcados.filter((s) => s !== tipo));
+    if (marcados.length >= MAX_SERVICOS_PETSHOP) return notify('Limite de serviços', `Escolha até ${MAX_SERVICOS_PETSHOP} serviços por transporte.`);
+    // "Banho + Tosa" substitui banho e tosa avulsos (e vice-versa).
+    const excluir = servicosQueExcluem[tipo] ?? [];
+    setEscolhidos([...marcados.filter((s) => !excluir.includes(s)), tipo]);
+  }
 
   return (
     <Tela
       rodape={
         <Botao
-          titulo={servico ? 'Agendar serviço' : 'Escolha um serviço'}
-          desabilitado={!servico}
-          onPress={() => router.push({ pathname: '/solicitar/petshop', params: { shop: shop.id, servico: servico! } })}
+          titulo={
+            marcados.length
+              ? `Agendar ${marcados.length > 1 ? `${marcados.length} serviços` : 'serviço'} · ${brl(total)}`
+              : 'Escolha os serviços'
+          }
+          desabilitado={!marcados.length}
+          onPress={() => router.push({ pathname: '/solicitar/petshop', params: { shop: shop.id, servico: marcados.join(',') } })}
         />
       }>
       <LinearGradient colors={[cores.azulClaro, '#CFE0FA']} style={{ height: 150, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}>
@@ -59,14 +75,21 @@ export default function DetalhePetShop() {
         </View>
       </View>
 
-      <Subtitulo>Serviços</Subtitulo>
+      <View style={{ gap: 2 }}>
+        <Subtitulo>Serviços</Subtitulo>
+        <Texto suave tamanho={13}>
+          Marque um ou mais para o pet fazer na mesma ida.
+        </Texto>
+      </View>
       <View style={{ backgroundColor: '#fff', borderRadius: 16, borderWidth: 1, borderColor: cores.borda }}>
         {servicos.map(([tipo, preco], i) => {
-          const ativo = servico === tipo;
+          const ativo = marcados.includes(tipo);
           return (
             <Pressable
               key={tipo}
-              onPress={() => setServico(tipo)}
+              onPress={() => alternar(tipo)}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: ativo }}
               style={{
                 flexDirection: 'row',
                 alignItems: 'center',
@@ -80,7 +103,7 @@ export default function DetalhePetShop() {
               <Ionicons name={iconeServico[tipo]} size={22} color={cores.primaria} />
               <Text style={{ flex: 1, fontSize: 15, color: cores.texto, fontWeight: ativo ? '700' : '500' }}>{servicoPetShopLabel[tipo].titulo}</Text>
               <Text style={{ fontWeight: '700', color: cores.texto }}>{brl(preco)}</Text>
-              <Ionicons name={ativo ? 'radio-button-on' : 'radio-button-off'} size={20} color={ativo ? cores.primaria : cores.textoSuave} />
+              <Ionicons name={ativo ? 'checkbox' : 'square-outline'} size={22} color={ativo ? cores.primaria : cores.textoSuave} />
             </Pressable>
           );
         })}

@@ -6,7 +6,7 @@ import { localizarEndereco } from './geo';
 import { novoSerieId, resumoSerie } from './serie';
 import { criarPedido } from './api';
 import { db } from './firebase';
-import { brl, dividirValor, nomesPets, orcamento, servicoLabel, textoDuracao, valorComPets } from './format';
+import { brl, dividirValor, nomesPets, orcamento, precoServicos, servicoLabel, servicosDoPedido, textoDuracao, textoServicosPetShop, valorComPets } from './format';
 import { confirm, notify } from './notify';
 import { limparModelo } from './repetir';
 import type { Contato, Perfil, Pet, PetShop, ServicoPetShop, TipoServico } from './types';
@@ -29,6 +29,7 @@ export interface Rascunho {
   observacoes: string;
   petShopId?: string;
   servicoPetShop?: ServicoPetShop;
+  servicosExtras?: ServicoPetShop[];
   /** "Repetir pedido": prestador do pedido original, destacado na escolha. */
   prestadorPreferido?: { id: string; nome: string };
 }
@@ -83,7 +84,9 @@ export async function enviarRascunho(tutor: Perfil, contato: Contato | null, pre
     (serie ? `${resumoSerie(datas)}.\n${brl(valor)} por passeio, total ${brl(valor * datas.length)}. ` : '') +
       `${servicoLabel[r.tipo].titulo}${r.tipo === 'passeio' && r.duracaoMin ? ` de ${textoDuracao(r.duracaoMin)}` : ''} para ${nomesPets({ pet, outrosPets })} com ${prestador.nome}: ${brl(valor)}` +
       ` (prestador recebe ${brl(repasse)}, taxa do app ${brl(app)}).` +
-      (petShop && r.servicoPetShop ? `\nServiço no pet shop pago no local: ${brl(petShop.servicos[r.servicoPetShop] ?? 0)}.` : '') +
+      (petShop && r.servicoPetShop
+        ? `\nNo pet shop (pago no local): ${textoServicosPetShop(servicosDoPedido(r))}, ${brl(precoServicos(petShop.servicos, servicosDoPedido(r)) ?? 0)}.`
+        : '') +
       '\n\nSeu endereço e telefone só são liberados depois que o prestador aceitar.',
     serie ? `Enviar ${datas.length} pedidos` : 'Enviar pedido',
   );
@@ -99,6 +102,7 @@ export async function enviarRascunho(tutor: Perfil, contato: Contato | null, pre
     duracaoMin: r.duracaoMin,
     petShop,
     servicoPetShop: r.servicoPetShop ?? null,
+    servicosExtras: r.servicosExtras,
     endereco: r.endereco,
     observacoes: r.observacoes,
   };

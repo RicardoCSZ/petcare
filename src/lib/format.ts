@@ -107,6 +107,37 @@ export const servicoPetShopLabel: Record<ServicoPetShop, { emoji: string; titulo
   higiene: { emoji: '🦷', titulo: 'Higiene' },
 };
 
+/** Serviços de pet shop num mesmo transporte (o principal + até 3). */
+export const MAX_SERVICOS_PETSHOP = 4;
+/** "Banho + Tosa" já inclui banho e tosa: não dá para marcar junto. */
+export const servicosQueExcluem: Partial<Record<ServicoPetShop, ServicoPetShop[]>> = {
+  banho_tosa: ['banho', 'tosa'],
+  banho: ['banho_tosa'],
+  tosa: ['banho_tosa'],
+};
+
+export function servicosDoPedido(p: { servicoPetShop?: ServicoPetShop | null; servicosExtras?: ServicoPetShop[] }): ServicoPetShop[] {
+  return p.servicoPetShop ? [p.servicoPetShop, ...(p.servicosExtras ?? [])] : [];
+}
+
+export const textoServicosPetShop = (s: ServicoPetShop[]) => s.map((x) => servicoPetShopLabel[x].titulo).join(', ');
+
+/** Soma dos preços na tabela do pet shop (null se algum não existe mais). */
+export function precoServicos(tabela: Partial<Record<ServicoPetShop, number>>, s: ServicoPetShop[]) {
+  let total = 0;
+  for (const x of s) {
+    const v = tabela[x];
+    if (v == null) return null;
+    total += v;
+  }
+  return total;
+}
+
+/** Parâmetro de rota "banho,unhas" → lista válida, sem repetidos. */
+export function lerServicosParam(v: string | undefined): ServicoPetShop[] {
+  return [...new Set((v ?? '').split(','))].filter((x): x is ServicoPetShop => x in servicoPetShopLabel).slice(0, MAX_SERVICOS_PETSHOP);
+}
+
 export function statusLabel(status: StatusPedido, tipo: TipoServico) {
   const map: Record<StatusPedido, string> = {
     aguardando: 'Aguardando prestador',
