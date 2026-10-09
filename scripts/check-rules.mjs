@@ -305,6 +305,26 @@ await mustFail('tutor mexe em outra estatística do prestador', () =>
 );
 await mustPass('tutor cancela aceito (conta cancelamento)', () => ir('cancelado', undefined, { pedidoId: id3 }));
 await logout();
+
+// Cancelamento a menos de 30 min do horário: bloqueado depois do aceite.
+await login(demo('maria'));
+let idEmCima;
+await mustPass('tutor cria pedido para daqui a 20 min', async () => {
+  idEmCima = await criar({ agendadoPara: Timestamp.fromMillis(Date.now() + 20 * 60_000) });
+});
+await logout();
+await login(demo('joao'));
+await ir('aceito', undefined, { pedidoId: idEmCima });
+await logout();
+await login(demo('maria'));
+await mustFail('tutor cancela aceito a menos de 30 min', () => ir('cancelado', undefined, { pedidoId: idEmCima }));
+await logout();
+await login(demo('joao'));
+await ir('a_caminho', undefined, { pedidoId: idEmCima });
+await checkIn(idEmCima);
+await ir('em_andamento', undefined, { pedidoId: idEmCima });
+await ir('concluido', undefined, { pedidoId: idEmCima });
+await logout();
 await login(demo('joao'));
 await mustFail('prestador aceita pedido cancelado', () =>
   updateDoc(doc(db, 'pedidos', id2), { status: 'aceito', 'tempos.aceito': serverTimestamp() }),

@@ -160,6 +160,19 @@ export const statusDesfeitos: StatusPedido[] = ['cancelado', 'recusado', 'expira
 /** O prestador tem 48 h para responder — ou até o horário do serviço, o que vier antes. */
 export const HORAS_RESPOSTA = 48;
 
+/** Tutor não cancela pedido aceito a menos disso do horário (espelho de firestore.rules). */
+export const MIN_ANTES_CANCELAR = 30;
+/** …a não ser que o prestador não tenha começado até 1 h depois do horário (não compareceu). */
+export const MIN_NAO_COMPARECEU = 60;
+
+/** Aguardando: sempre. Aceito: até 30 min antes, ou 1 h depois do horário sem o serviço começar. */
+export function podeCancelar(p: Pick<Pedido, 'status' | 'agendadoPara'>, agora = Date.now()) {
+  if (p.status === 'aguardando') return true;
+  if (p.status !== 'aceito') return false;
+  const t = p.agendadoPara.toMillis();
+  return agora < t - MIN_ANTES_CANCELAR * 60_000 || agora >= t + MIN_NAO_COMPARECEU * 60_000;
+}
+
 /** Fim do prazo de resposta de um pedido aguardando (ms), ou null se ainda sem horário do servidor. */
 export function prazoResposta(p: Pick<Pedido, 'tempos' | 'agendadoPara'>) {
   const criado = p.tempos.aguardando?.toMillis?.();

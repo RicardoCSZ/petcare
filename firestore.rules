@@ -425,7 +425,13 @@ service cloud.firestore {
               && (request.time >= resource.data.tempos.aguardando + duration.value(48, 'h')
                   || request.time >= resource.data.agendadoPara))
           || (ehPrestador && proximo(resource.data.tipo, de) == para)
-          || (ehTutor && de in ['aguardando', 'aceito'] && para == 'cancelado');
+          // Aceito: até 30 min antes do horário, ou 1 h depois se o serviço não começou
+          // (espelho de podeCancelar em format.ts).
+          || (ehTutor && para == 'cancelado'
+              && (de == 'aguardando'
+                  || (de == 'aceito'
+                      && (request.time < resource.data.agendadoPara - duration.value(30, 'm')
+                          || request.time >= resource.data.agendadoPara + duration.value(60, 'm')))));
       }
 
       // Transições que contam nas estatísticas do prestador precisam vir com o incremento (mesmo batch).

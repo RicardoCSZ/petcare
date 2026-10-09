@@ -15,7 +15,22 @@ import { abrirConversa } from '@/lib/chat';
 import { repetirPedido } from '@/lib/repetir';
 import { avaliarPedido, getPedidoPrivado, mudarStatus, watchPedido, watchPedidosPrestador, watchPedidosTutor, watchPerfil, watchPetShops } from '@/lib/api';
 import { aceitarSerie, cancelarSerie, daSerie, recusarSerie } from '@/lib/serie';
-import { acaoPrestador, ativo, brl, dataHora, dividirValor, fluxoStatus, hora, prazoResposta, proximoStatus, statusDesfeitos, statusLabel } from '@/lib/format';
+import {
+  MIN_ANTES_CANCELAR,
+  MIN_NAO_COMPARECEU,
+  acaoPrestador,
+  ativo,
+  brl,
+  dataHora,
+  dividirValor,
+  fluxoStatus,
+  hora,
+  podeCancelar,
+  prazoResposta,
+  proximoStatus,
+  statusDesfeitos,
+  statusLabel,
+} from '@/lib/format';
 import { useWatch } from '@/lib/hooks';
 import { confirm, notify } from '@/lib/notify';
 import { categoriaLabel, statusProblemaLabel, watchMeuProblema } from '@/lib/problemas';
@@ -125,6 +140,7 @@ export default function DetalhePedido() {
   const [nota, setNota] = useState('5');
   const [comentario, setComentario] = useState('');
   const [ocupado, setOcupado] = useState(false);
+  const [agora] = useState(() => Date.now());
   const minutos = useMinutosDesde(pedido?.status === 'em_andamento' ? pedido.tempos.em_andamento : undefined);
 
   // Dados privados: o prestador só lê depois de aceitar; relê a cada mudança de status
@@ -231,7 +247,7 @@ Se você já está no endereço, continue. O tutor verá essa distância.`,
 
   const serie = pedido.serieId ? daSerie((souPrestador ? meusPedidos : pedidosTutor) ?? [], pedido.serieId) : [];
   const pendentesSerie = serie.filter((p) => p.status === 'aguardando');
-  const futurosSerie = serie.filter((p) => p.status === 'aguardando' || p.status === 'aceito');
+  const futurosSerie = serie.filter((p) => podeCancelar(p, agora));
 
   async function emLote(acao: (l: Pedido[]) => Promise<number>, lista: Pedido[], pergunta: string) {
     if (!(await confirm('Passeios recorrentes', pergunta))) return;
@@ -255,10 +271,12 @@ Se você já está no endereço, continue. O tutor verá essa distância.`,
     }
   }
 
-  const tutorPodeCancelar = !souPrestador && (pedido.status === 'aguardando' || pedido.status === 'aceito');
+  const tutorPodeCancelar = !souPrestador && podeCancelar(pedido, agora);
+  // Aceito, mas já dentro dos 30 min antes do horário: explica por que não dá mais para cancelar.
+  const cancelamentoEncerrado = !souPrestador && pedido.status === 'aceito' && !tutorPodeCancelar;
   const prestadorAge = souPrestador && (pedido.status === 'aguardando' || !!prox);
   const rodape =
-    tutorPodeCancelar || prestadorAge ? (
+    tutorPodeCancelar || prestadorAge || cancelamentoEncerrado ? (
       <>
         {souPrestador && pedido.status === 'aguardando' && (
           <>
@@ -283,7 +301,26 @@ Se você já está no endereço, continue. O tutor verá essa distância.`,
         ) : (
           <Botao titulo={acaoPrestador[prox] ?? statusLabel(prox, pedido.tipo)} carregando={ocupado} onPress={() => ir(prox)} />
         ))}
-        {tutorPodeCancelar && <Botao titulo="Cancelar pedido" variante="perigoContorno" onPress={() => ir('cancelado', 'Cancelar este pedido?')} />}
+        {tutorPodeCancelar && (
+          <Botao
+            titulo="Cancelar pedido"
+            variante="perigoContorno"
+            onPress={() =>
+              ir(
+                'cancelado',
+                pedido.status === 'aceito'
+                  ? `Cancelar este pedido? Faltando menos de ${MIN_ANTES_CANCELAR} min para o horário não dá mais para cancelar.`
+                  : 'Cancelar este pedido?',
+              )
+            }
+          />
+        )}
+        {cancelamentoEncerrado && (
+          <Texto suave centro tamanho={13}>
+            Não é mais possível cancelar: faltam menos de {MIN_ANTES_CANCELAR} min para o horário. Se o prestador não aparecer, use “Relatar um problema” ou
+            cancele {MIN_NAO_COMPARECEU / 60} h depois do horário.
+          </Texto>
+        )}
       </>
     ) : undefined;
 
