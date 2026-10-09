@@ -5,6 +5,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { CartaoPedido, tituloPedido } from '@/components/cartao-pedido';
 import { Avatar, Botao, Cartao, Link, Subtitulo, Tela, Texto, Titulo, cores } from '@/components/ui';
+import { IconePasseioAnimado } from '@/components/icone-passeio';
 import { FotoPet, visualServico } from '@/components/visual';
 import { useAuth } from '@/context/AuthContext';
 import { watchMeusPets, watchPedidosTutor, watchPerfil } from '@/lib/api';
@@ -62,9 +63,13 @@ export default function InicioTutor() {
               router.push(s.rota);
             }} style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}>
             <LinearGradient colors={v.gradiente} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 18, padding: 18, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-              <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>
-                <Ionicons name={v.icone} size={26} color={v.cor} />
-              </View>
+              {s.tipo === 'passeio' ? (
+                <IconePasseioAnimado cor={v.cor} />
+              ) : (
+                <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>
+                  <Ionicons name={v.icone} size={26} color={v.cor} />
+                </View>
+              )}
               <View style={{ flex: 1 }}>
                 <Text style={{ color: '#fff', fontSize: 17, fontWeight: '800' }}>{s.titulo}</Text>
                 <Text style={{ color: 'rgba(255,255,255,0.85)', marginTop: 2 }}>{s.desc}</Text>
