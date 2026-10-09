@@ -19,12 +19,12 @@ import { acaoPrestador, ativo, brl, dataHora, dividirValor, fluxoStatus, hora, p
 import { useWatch } from '@/lib/hooks';
 import { confirm, notify } from '@/lib/notify';
 import { categoriaLabel, statusProblemaLabel, watchMeuProblema } from '@/lib/problemas';
-import { checkOutNoBatch, fazerCheckIn, textoDistancia, verificarPresenca, watchPresenca, type Presenca, type Verificacao } from '@/lib/presenca';
+import { DISTANCIA_MAX_M, checkOutNoBatch, fazerCheckIn, textoDistancia, verificarPresenca, watchPresenca, type Presenca, type Verificacao } from '@/lib/presenca';
 import type { Pedido, PedidoPrivado, StatusPedido } from '@/lib/types';
 
 /** Minutos desde um status, atualizando a cada 30 s. */
 function useMinutosDesde(t?: { toMillis: () => number }) {
-  const [agora, setAgora] = useState(Date.now());
+  const [agora, setAgora] = useState(() => Date.now());
   useEffect(() => {
     if (!t) return;
     const i = setInterval(() => setAgora(Date.now()), 30_000);
@@ -179,17 +179,29 @@ export default function DetalhePedido() {
     }
   }
 
-  /** Lê a localização; avisa e devolve null se negada ou longe do endereço. */
+  /**
+   * Lê a localização; devolve null se negada ou muito longe. Um pouco longe (o mapa pode errar
+   * o número da casa) pede confirmação e registra a distância real, que o tutor vê.
+   */
   async function conferirLocal(acao: string) {
     const v: Verificacao = await verificarPresenca(privado, pedido!.bairro);
     if (v.ok) return v;
-    notify(
+    if (v.motivo === 'permissao') {
+      notify(acao, 'Permita o acesso à localização para registrar sua presença no endereço do tutor.');
+      return null;
+    }
+    if (v.distanciaM > DISTANCIA_MAX_M.aproximada) {
+      notify(acao, `Você está ${textoDistancia(v.distanciaM)}. Vá até o endereço do tutor e tente de novo.`);
+      return null;
+    }
+    const seguir = await confirm(
       acao,
-      v.motivo === 'permissao'
-        ? 'Permita o acesso à localização para registrar sua presença no endereço do tutor.'
-        : `Você está ${textoDistancia(v.distanciaM)}. Vá até o endereço do tutor e tente de novo.`,
+      `O GPS indica que você está ${textoDistancia(v.distanciaM)}. O mapa às vezes erra a posição da casa.
+
+Se você já está no endereço, continue. O tutor verá essa distância.`,
+      'Estou no endereço',
     );
-    return null;
+    return seguir ? { ok: true as const, distanciaM: v.distanciaM, precisaoM: v.precisaoM } : null;
   }
 
   async function checkIn() {

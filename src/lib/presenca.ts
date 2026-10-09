@@ -21,8 +21,12 @@ export interface Presenca {
   precisaoM: number | null;
 }
 
-/** Folga para o erro do GPS dentro de casa; com só o bairro localizado, bem mais. (espelho do limite em firestore.rules) */
-export const DISTANCIA_MAX_M = { precisa: 300, aproximada: 2000 };
+/**
+ * Folga para o erro do GPS e do mapa (número da casa costuma cair a algumas quadras);
+ * com só o bairro localizado, bem mais. Acima do limite o prestador ainda pode confirmar
+ * até `aproximada` (o tutor vê a distância). Espelho do teto em firestore.rules.
+ */
+export const DISTANCIA_MAX_M = { precisa: 500, aproximada: 2000 };
 
 export function watchPresenca(pedidoId: string, cb: (p: Partial<Record<TipoPresenca, Presenca>>) => void) {
   return onSnapshot(
@@ -34,7 +38,8 @@ export function watchPresenca(pedidoId: string, cb: (p: Partial<Record<TipoPrese
 
 export type Verificacao =
   | { ok: true; distanciaM: number | null; precisaoM: number | null }
-  | { ok: false; motivo: 'permissao' | 'longe'; distanciaM?: number };
+  | { ok: false; motivo: 'permissao' }
+  | { ok: false; motivo: 'longe'; distanciaM: number; precisaoM: number | null };
 
 /** Lê a posição do aparelho (pedindo permissão) e compara com o endereço do pedido. */
 export async function verificarPresenca(privado: PedidoPrivado | null, bairro: string): Promise<Verificacao> {
@@ -46,7 +51,7 @@ export async function verificarPresenca(privado: PedidoPrivado | null, bairro: s
   if (!local) return { ok: true, distanciaM: null, precisaoM: pos.precisao };
   const distanciaM = Math.round(distanciaKm(pos, local) * 1000);
   const limite = local.precisa ? DISTANCIA_MAX_M.precisa : DISTANCIA_MAX_M.aproximada;
-  if (distanciaM - Math.min(pos.precisao ?? 0, 200) > limite) return { ok: false, motivo: 'longe', distanciaM };
+  if (distanciaM - Math.min(pos.precisao ?? 0, 200) > limite) return { ok: false, motivo: 'longe', distanciaM, precisaoM: pos.precisao };
   return { ok: true, distanciaM, precisaoM: pos.precisao };
 }
 
