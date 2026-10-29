@@ -2,7 +2,7 @@ import { collection, doc, onSnapshot, serverTimestamp, setDoc, type Timestamp, t
 
 import { db } from './firebase';
 import { distanciaKm, formatarDistancia, localizarEndereco, posicaoAtual, type LocalServico } from './geo';
-import { enviarPush } from './push';
+import { notificar } from './notificacoes';
 import type { Pedido, PedidoPrivado } from './types';
 
 /**
@@ -65,11 +65,12 @@ const dados = (v: { distanciaM: number | null; precisaoM: number | null }) => ({
 
 export async function fazerCheckIn(p: Pedido, v: { distanciaM: number | null; precisaoM: number | null }) {
   await setDoc(doc(db, 'pedidos', p.id, 'presenca', 'checkin'), dados(v));
-  void enviarPush(p.tutorId, {
-    titulo: `${p.prestadorNome.split(' ')[0]} chegou 📍`,
-    corpo: `Check-in para buscar ${p.pet.nome} (${textoDistancia(v.distanciaM)}).`,
-    url: `/pedido/${p.id}`,
-  });
+  void notificar(
+    p.tutorId,
+    'checkin',
+    { titulo: `${p.prestadorNome.split(' ')[0]} chegou 📍`, corpo: `Check-in para buscar ${p.pet.nome} (${textoDistancia(v.distanciaM)}).`, url: `/pedido/${p.id}` },
+    { pedidoId: p.id },
+  );
 }
 
 /** Vai no mesmo batch da conclusão (as regras exigem o check-out para concluir). */

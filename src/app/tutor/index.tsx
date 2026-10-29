@@ -52,8 +52,6 @@ export default function InicioTutor() {
               ? `${paraAvaliar === 1 ? 'Um serviço espera' : `${paraAvaliar} serviços esperam`} sua avaliação.`
               : 'Do que seu pet precisa hoje?'
         }
-        avisos={ativos.length + paraAvaliar}
-        rotaAvisos="/tutor/servicos"
         espacoAbaixo={58}
       />
 

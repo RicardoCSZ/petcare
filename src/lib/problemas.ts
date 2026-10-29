@@ -1,7 +1,7 @@
 import { collection, doc, onSnapshot, query, serverTimestamp, setDoc, updateDoc, where, type Timestamp } from 'firebase/firestore';
 
 import { db } from './firebase';
-import { enviarPush } from './push';
+import { notificar } from './notificacoes';
 import type { Pedido } from './types';
 
 /**
@@ -119,7 +119,7 @@ export async function analisarProblema(p: Problema, status: 'em_analise' | 'reso
     analisadoEm: serverTimestamp(),
     ...(resposta.trim() && { resposta: resposta.trim() }),
   });
-  void enviarPush(p.autorId, {
+  void notificar(p.autorId, 'problema', {
     titulo: status === 'resolvido' ? 'Seu relato foi resolvido' : 'Seu relato está em análise',
     corpo: resposta.trim() || `${categoriaLabel[p.categoria]}: nossa equipe está analisando.`,
     url: `/pedido/${p.pedidoId}`,

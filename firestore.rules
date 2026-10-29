@@ -733,6 +733,47 @@ service cloud.firestore {
     // ---------- Relatos de problema ----------
     // Um por pessoa por pedido (id = pedidoId_autorId), só de quem participou do pedido.
     // Só o autor e admins leem; só admins mudam o status e respondem (espelho de src/lib/problemas.ts).
+    // ---------- Central de notificações ----------
+    // Mesmo texto do push (src/lib/notificacoes.ts). Quem gera o evento grava para a outra parte
+    // de um pedido ou conversa em comum (ou é admin); só o destinatário lê, marca como lida ou apaga.
+    match /notificacoes/{nid} {
+      function partesDoPedido(d) {
+        let p = get(doc_('pedidos', d.pedidoId)).data;
+        return [p.tutorId, p.prestadorId].hasAll([me(), d.paraUid]);
+      }
+      // conversas/{uidA_uidB}: o id já diz quem participa.
+      function partesDaConversa(d) {
+        return d.conversaId.split('_').hasAll([me(), d.paraUid]);
+      }
+      function notificacaoOk(d) {
+        return d.keys().hasOnly(['paraUid', 'deUid', 'tipo', 'titulo', 'corpo', 'url', 'lida', 'criadoEm', 'pedidoId', 'conversaId'])
+          && d.deUid == me() && d.paraUid is string && d.paraUid != me()
+          && d.tipo in ['novo_pedido', 'status', 'cancelado', 'mensagem', 'foto', 'checkin', 'diario', 'avaliacao', 'documento', 'problema']
+          && d.titulo is string && d.titulo.size() > 0 && d.titulo.size() <= 80
+          && d.corpo is string && d.corpo.size() <= 300
+          && d.url is string && d.url.matches('/.*') && d.url.size() <= 100
+          && d.lida == false && d.criadoEm == request.time
+          && ('pedidoId' in d
+              ? (!('conversaId' in d) && d.pedidoId is string && partesDoPedido(d))
+              : ('conversaId' in d
+                  ? (d.tipo == 'mensagem' && d.conversaId is string && partesDaConversa(d)
+                     && nid == 'msg_' + d.conversaId + '_' + d.paraUid)
+                  : isAdmin()));
+      }
+
+      allow get: if signedIn() && resource.data.paraUid == me();
+      allow list: if signedIn() && resource.data.paraUid == me();
+
+      allow create: if signedIn() && notificacaoOk(request.resource.data);
+      // Mensagem nova reescreve o aviso da conversa (mesmo remetente).
+      allow update: if signedIn() && resource.data.deUid == me() && resource.data.tipo == 'mensagem'
+        && notificacaoOk(request.resource.data);
+      allow update: if signedIn() && resource.data.paraUid == me()
+        && changed().hasOnly(['lida']) && request.resource.data.lida == true;
+
+      allow delete: if signedIn() && resource.data.paraUid == me();
+    }
+
     match /problemas/{pid} {
       allow get: if signedIn() && (pid.split('_')[1] == me() || isAdmin());
       allow list: if isAdmin() || (signedIn() && resource.data.autorId == me());

@@ -1,5 +1,5 @@
 import { mudarStatus } from './api';
-import { enviarPush } from './push';
+import { notificar } from './notificacoes';
 import type { Pedido, StatusPedido } from './types';
 
 /**
@@ -67,7 +67,8 @@ async function emLote(pedidos: Pedido[], para: StatusPedido, aviso: (n: number, 
   }
   if (ok && pedidos[0]) {
     const a = aviso(ok, pedidos[0]);
-    void enviarPush(a.para, { titulo: a.titulo, corpo: a.corpo, url: `/pedido/${pedidos[0].id}` });
+    const tipo = para === 'aceito' ? 'status' : 'cancelado';
+    void notificar(a.para, tipo, { titulo: a.titulo, corpo: a.corpo, url: `/pedido/${pedidos[0].id}` }, { pedidoId: pedidos[0].id });
   }
   return ok;
 }

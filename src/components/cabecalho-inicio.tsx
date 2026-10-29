@@ -1,26 +1,31 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router, type Href } from 'expo-router';
+import { router } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useAuth } from '@/context/AuthContext';
+import { useWatch } from '@/lib/hooks';
+import { watchNaoLidas } from '@/lib/notificacoes';
+
 import { cores } from './ui';
 
-/** Cabeçalho verde da tela de início (como no CareLink): saudação, subtítulo e sino com contador. */
+/**
+ * Cabeçalho verde da tela de início (como no CareLink): saudação, subtítulo e sino com o número
+ * de notificações não lidas, que abre a central de notificações.
+ */
 export function CabecalhoInicio({
   nome,
   subtitulo,
-  avisos,
-  rotaAvisos,
   espacoAbaixo = 22,
 }: {
   nome?: string;
   subtitulo: string;
-  avisos: number;
-  rotaAvisos: Href;
   /** Mais espaço quando um cartão sobrepõe a parte de baixo do cabeçalho. */
   espacoAbaixo?: number;
 }) {
   const primeiro = (nome ?? '').split(' ')[0];
+  const { user } = useAuth();
+  const avisos = useWatch(watchNaoLidas, user ? [user.uid] : null) ?? 0;
   return (
     <SafeAreaView edges={['top']} style={{ backgroundColor: cores.primaria, borderBottomLeftRadius: 28, borderBottomRightRadius: 28 }}>
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingHorizontal: 20, paddingTop: 16, paddingBottom: espacoAbaixo }}>
@@ -29,9 +34,9 @@ export function CabecalhoInicio({
           <Text style={{ color: 'rgba(255,255,255,0.92)', fontSize: 14, lineHeight: 20 }}>{subtitulo}</Text>
         </View>
         <Pressable
-          onPress={() => router.push(rotaAvisos)}
+          onPress={() => router.push('/notificacoes')}
           accessibilityRole="button"
-          accessibilityLabel={avisos ? `Avisos, ${avisos} pendentes` : 'Avisos'}
+          accessibilityLabel={avisos ? `Notificações, ${avisos} não lidas` : 'Notificações'}
           hitSlop={8}
           style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' }}>
           <Ionicons name="notifications-outline" size={21} color="#fff" />

@@ -2,7 +2,7 @@ import type { Ionicons } from '@expo/vector-icons';
 import { addDoc, collection, doc, onSnapshot, orderBy, query, serverTimestamp, setDoc, type Timestamp } from 'firebase/firestore';
 
 import { db } from './firebase';
-import { enviarPush } from './push';
+import { notificar } from './notificacoes';
 import type { Pedido, StatusPedido } from './types';
 
 /**
@@ -94,11 +94,16 @@ export async function marcarTarefa(p: Pedido, i: number, status: 'feito' | 'nao_
     criadoEm: serverTimestamp(),
   });
   if (status === 'nao_feito') {
-    void enviarPush(p.tutorId, {
-      titulo: `Não feito: ${tarefa}`,
-      corpo: `${primeiro(p.prestadorNome)}${motivo.trim() ? `: ${motivo.trim()}` : ' não conseguiu fazer este item.'}`.slice(0, 180),
-      url: `/diario/${p.id}`,
-    });
+    void notificar(
+      p.tutorId,
+      'diario',
+      {
+        titulo: `Não feito: ${tarefa}`,
+        corpo: `${primeiro(p.prestadorNome)}${motivo.trim() ? `: ${motivo.trim()}` : ' não conseguiu fazer este item.'}`.slice(0, 180),
+        url: `/diario/${p.id}`,
+      },
+      { pedidoId: p.id },
+    );
   }
 }
 
@@ -112,11 +117,12 @@ export async function registrar(p: Pedido, tipo: Exclude<TipoRegistro, 'tarefa'>
     criadoEm: serverTimestamp(),
   });
   if (tipo === 'ocorrencia') {
-    void enviarPush(p.tutorId, {
-      titulo: `Ocorrência com ${p.pet.nome}`,
-      corpo: `${primeiro(p.prestadorNome)}: ${nota.trim()}`.slice(0, 180),
-      url: `/diario/${p.id}`,
-    });
+    void notificar(
+      p.tutorId,
+      'diario',
+      { titulo: `Ocorrência com ${p.pet.nome}`, corpo: `${primeiro(p.prestadorNome)}: ${nota.trim()}`.slice(0, 180), url: `/diario/${p.id}` },
+      { pedidoId: p.id },
+    );
   }
 }
 

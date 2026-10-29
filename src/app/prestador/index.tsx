@@ -62,8 +62,6 @@ export default function InicioPrestador() {
               ? `Hoje: ${hoje.length} ${hoje.length === 1 ? 'serviço' : 'serviços'}. Bom trabalho!`
               : 'Veja suas solicitações e agenda do dia.'
         }
-        avisos={novos.length}
-        rotaAvisos="/prestador/agenda"
         espacoAbaixo={58}
       />
 

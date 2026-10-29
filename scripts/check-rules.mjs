@@ -9,6 +9,8 @@ import {
   deleteDoc,
   deleteField,
   increment,
+  limit,
+  orderBy,
   doc,
   getDoc,
   getDocs,
@@ -591,6 +593,53 @@ await logout();
 await login(demo('joao'));
 await ir('concluido', undefined, { pedidoId: idSitter });
 await mustFail('registro depois de concluído', () => addDoc(diario(idSitter), reg()));
+await logout();
+
+// ---------- Central de notificações ----------
+const notif = (de, para, extra = {}) => ({
+  paraUid: para, deUid: de, tipo: 'diario', titulo: 'Teste das regras', corpo: 'Aviso de teste', url: `/pedido/${idSitter}`,
+  lida: false, criadoEm: serverTimestamp(), pedidoId: idSitter, ...extra,
+});
+const cidMJ = [maria, joao].sort().join('_');
+const semRef = (n) => { const { pedidoId, ...resto } = n; return resto; };
+await login(demo('joao'));
+let idNotif;
+await mustPass('prestador notifica a tutora do pedido', async () => {
+  idNotif = (await addDoc(collection(db, 'notificacoes'), notif(joao, maria))).id;
+});
+await mustFail('notifica quem não é do pedido', () => addDoc(collection(db, 'notificacoes'), notif(joao, ana)));
+await mustFail('notificação em nome de outro', () => addDoc(collection(db, 'notificacoes'), notif(maria, joao)));
+await mustFail('notificação sem pedido nem conversa', () => addDoc(collection(db, 'notificacoes'), semRef(notif(joao, maria))));
+await mustFail('notificação com link externo', () => addDoc(collection(db, 'notificacoes'), notif(joao, maria, { url: 'https://golpe.example' })));
+await mustFail('notificação já lida', () => addDoc(collection(db, 'notificacoes'), notif(joao, maria, { lida: true })));
+const msgRef = doc(db, 'notificacoes', `msg_${cidMJ}_${maria}`);
+const avisoMsg = (texto) => semRef(notif(joao, maria, { tipo: 'mensagem', corpo: texto, url: `/chat/${cidMJ}`, conversaId: cidMJ }));
+await mustPass('aviso de mensagem da conversa', () => setDoc(msgRef, avisoMsg('Oi')));
+await mustPass('nova mensagem reescreve o aviso', () => setDoc(msgRef, avisoMsg('Chegando')));
+await mustFail('aviso de mensagem com id de outra conversa', () => setDoc(doc(db, 'notificacoes', `msg_outra_${maria}`), avisoMsg('Oi')));
+await mustFail('prestador lê notificação da tutora', () => getDoc(doc(db, 'notificacoes', idNotif)));
+await logout();
+await login(demo('ana'));
+await mustFail('terceiro lista notificações da tutora', () => getDocs(query(collection(db, 'notificacoes'), where('paraUid', '==', maria))));
+await logout();
+await login(demo('maria'));
+await mustPass('tutora lista as próprias notificações', () =>
+  getDocs(query(collection(db, 'notificacoes'), where('paraUid', '==', maria), orderBy('criadoEm', 'desc'), limit(60))),
+);
+await mustPass('tutora marca como lida', () => updateDoc(doc(db, 'notificacoes', idNotif), { lida: true }));
+await mustFail('tutora muda o texto da notificação', () => updateDoc(doc(db, 'notificacoes', idNotif), { titulo: 'Editado' }));
+await mustFail('tutora marca de volta como não lida', () => updateDoc(doc(db, 'notificacoes', idNotif), { lida: false }));
+await mustPass('tutora apaga notificação', () => deleteDoc(doc(db, 'notificacoes', idNotif)));
+await deleteDoc(doc(db, 'notificacoes', `msg_${cidMJ}_${maria}`));
+await logout();
+await login(demo('admin'));
+let idAdmin;
+await mustPass('admin notifica sem pedido (documento)', async () => {
+  idAdmin = (await addDoc(collection(db, 'notificacoes'), semRef(notif(admin, carlos, { tipo: 'documento', url: '/documentos' })))).id;
+});
+await logout();
+await login(demo('carlos'));
+if (idAdmin) await deleteDoc(doc(db, 'notificacoes', idAdmin));
 await logout();
 
 // ---------- Favoritos ----------

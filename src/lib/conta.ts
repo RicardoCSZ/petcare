@@ -47,16 +47,18 @@ export async function excluirConta(user: User) {
   const perfil = await getDoc(doc(db, 'users', uid));
   if (perfil.data()?.verificado) await updateDoc(perfil.ref, { verificado: false });
 
-  const [pets, privados, reviews] = await Promise.all([
+  const [pets, privados, reviews, notificacoes] = await Promise.all([
     getDocs(query(collection(db, 'pets'), where('donoId', '==', uid))),
     getDocs(query(collection(db, 'pedidoPrivado'), where('tutorId', '==', uid))),
     getDocs(query(collection(db, 'reviews'), where('tutorId', '==', uid))),
+    getDocs(query(collection(db, 'notificacoes'), where('paraUid', '==', uid))),
   ]);
 
   // Um por vez em paralelo (não em lote): várias regras leem o pedido, e um lote estouraria o limite de leituras.
   await Promise.all([
     ...pets.docs.map((d) => deleteDoc(d.ref)),
     ...privados.docs.map((d) => deleteDoc(d.ref)),
+    ...notificacoes.docs.map((d) => deleteDoc(d.ref)),
     ...reviews.docs.map((d) => updateDoc(d.ref, { tutorNome: NOME_REMOVIDO })),
     ...TIPOS_DOC.flatMap((t) => [deleteDoc(doc(db, 'verificacaoImagens', `${uid}_${t}`)), deleteDoc(doc(db, 'verificacaoDocs', `${uid}_${t}`))]),
     ...['contacts', 'pushTokens', 'favoritos', 'consents'].map((c) => deleteDoc(doc(db, c, uid))),
