@@ -4,8 +4,10 @@ import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 
 import { CamposEndereco } from '@/components/campos-endereco';
+import { EditorSemana } from '@/components/editor-semana';
 import { Botao, Campo, Carregando, Erro, Tela, Texto, cores, raio, type NomeIcone } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
+import { agendaPadrao } from '@/lib/agenda';
 import { salvarPerfil } from '@/lib/api';
 import { enderecoVazio, validarEndereco, type Endereco } from '@/lib/cep';
 import { brl, mascaraTelefone, servicoPetShopLabel } from '@/lib/format';
@@ -133,7 +135,7 @@ function FormLoja({ uid, loja, onFim }: { uid: string; loja: PetShop | null; onF
       ? { cep: loja.cep ?? '', rua: loja.rua ?? '', numero: loja.numero ?? '', complemento: loja.complemento ?? '', bairro: loja.bairro ?? '', cidade: loja.cidade ?? '', uf: loja.uf ?? '' }
       : enderecoVazio,
   );
-  const [horario, setHorario] = useState(loja?.horario ?? '');
+  const [semana, setSemana] = useState(loja?.semana ?? agendaPadrao.semana);
   const [descricao, setDescricao] = useState(loja?.descricao ?? '');
   const [precos, setPrecos] = useState<Partial<Record<ServicoPetShop, string>>>(() =>
     Object.fromEntries(SERVICOS_LOJA.filter((s) => loja?.servicos[s] != null).map((s) => [s, centavosParaTexto(loja!.servicos[s])])),
@@ -156,9 +158,10 @@ function FormLoja({ uid, loja, onFim }: { uid: string; loja: PetShop | null; onF
       servicos[s] = v;
     }
     if (!Object.keys(servicos).length) return setErro('Marque ao menos um serviço com preço.');
+    if (!Object.values(semana).some(Boolean)) return setErro('Ligue ao menos um dia de funcionamento.');
     setSalvando(true);
     try {
-      const status = await salvarLoja(uid, { nome, endereco: end, telefone, cnpj, descricao, horario, servicos }, loja);
+      const status = await salvarLoja(uid, { nome, endereco: end, telefone, cnpj, descricao, semana, servicos }, loja);
       // Primeira vez: a conta fica pronta (bairro e cidade aparecem como região).
       if (!loja) await salvarPerfil(uid, { onboarded: true, bairro: end.bairro, cidade: end.cidade, uf: end.uf }, { telefone: telefone.trim() });
       notify(status === 'pendente' ? 'Enviado para análise' : 'Loja atualizada', status === 'pendente' ? 'Avisamos você assim que a loja for aprovada.' : 'As mudanças já aparecem para os tutores.');
@@ -206,7 +209,13 @@ function FormLoja({ uid, loja, onFim }: { uid: string; loja: PetShop | null; onF
         placeholder="(11) 99999-9999"
       />
       <CamposEndereco valor={end} onChange={setEnd} completo />
-      <Campo rotulo="Horário de funcionamento" value={horario} onChangeText={setHorario} maxLength={120} placeholder="Ex.: Seg a sáb, 8h às 18h" />
+      <View style={{ gap: 4 }}>
+        <Text style={{ fontWeight: '800', color: cores.texto }}>Horário de funcionamento</Text>
+        <Texto suave tamanho={13}>
+          Ligue os dias em que a loja abre e toque no horário para mudar.
+        </Texto>
+      </View>
+      <EditorSemana semana={semana} onChange={setSemana} textoFechado="Fechado" />
       <Campo rotulo="Sobre a loja (opcional)" value={descricao} onChangeText={setDescricao} multiline maxLength={300} placeholder="Ex.: Banho com produtos hipoalergênicos, tosa na tesoura…" />
 
       <View style={{ gap: 4 }}>
@@ -250,7 +259,7 @@ function FormLoja({ uid, loja, onFim }: { uid: string; loja: PetShop | null; onF
 
       {reanalise ? (
         <Texto suave tamanho={12}>
-          Mudar nome, endereço ou CNPJ manda a loja para nova análise. Preços, horário e descrição mudam na hora.
+          Mudar nome, endereço ou CNPJ manda a loja para nova análise. Preços, horários e descrição mudam na hora.
         </Texto>
       ) : null}
       <Erro>{erro}</Erro>

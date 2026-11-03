@@ -673,6 +673,7 @@ await logout();
 const lojaBase = (dono, extra = {}) => ({
   donoId: dono, nome: 'Loja Teste das Regras', endereco: 'Rua Teste, 10 - Pinheiros, São Paulo/SP', cep: '05422-001',
   bairro: 'Pinheiros', cidade: 'São Paulo', uf: 'SP', telefone: '(11) 97777-6666', cnpj: '', descricao: '', horario: 'Seg a sáb',
+  semana: { 0: null, 1: { inicio: '08:00', fim: '18:00' }, 6: { inicio: '08:00', fim: '14:00' } },
   servicos: { banho: 5000, unhas: 2000 }, status: 'pendente', avaliacao: 0, criadoEm: serverTimestamp(), atualizadoEm: serverTimestamp(), ...extra,
 });
 const lojaUid = await login(demo('loja'));
@@ -682,6 +683,7 @@ await mustFail('loja já aprovada pelo dono', () => setDoc(lojaRef, lojaBase(loj
 await mustFail('loja com nota inventada', () => setDoc(lojaRef, lojaBase(lojaUid, { avaliacao: 5 })));
 await mustFail('loja com serviço inexistente', () => setDoc(lojaRef, lojaBase(lojaUid, { servicos: { massagem: 100 } })));
 await mustFail('loja com preço negativo', () => setDoc(lojaRef, lojaBase(lojaUid, { servicos: { banho: -1 } })));
+await mustFail('loja com dia da semana inexistente', () => setDoc(lojaRef, lojaBase(lojaUid, { semana: { 9: { inicio: '08:00', fim: '18:00' } } })));
 await mustFail('loja com CNPJ errado', () => setDoc(lojaRef, lojaBase(lojaUid, { cnpj: '123' })));
 await mustFail('loja em nome de outro', () => setDoc(doc(db, 'petShops', maria), lojaBase(maria)));
 await mustPass('dono cadastra a loja (pendente)', () => setDoc(lojaRef, lojaBase(lojaUid)));

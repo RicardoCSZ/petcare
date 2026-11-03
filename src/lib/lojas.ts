@@ -1,9 +1,10 @@
 import { deleteField, doc, onSnapshot, query, collection, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore';
 
+import { resumoAgenda } from './agenda';
 import { enderecoTexto, type Endereco } from './cep';
 import { db } from './firebase';
 import { notificar } from './notificacoes';
-import type { PetShop, ServicoPetShop } from './types';
+import type { Agenda, PetShop, ServicoPetShop } from './types';
 
 /**
  * Pet shop que se cadastra sozinho: petShops/{uid do dono}. Entra "pendente"; o admin aprova
@@ -46,7 +47,7 @@ export interface DadosLoja {
   telefone: string;
   cnpj: string;
   descricao: string;
-  horario: string;
+  semana: Agenda['semana'];
   servicos: Partial<Record<ServicoPetShop, number>>;
 }
 
@@ -65,7 +66,8 @@ export async function salvarLoja(uid: string, d: DadosLoja, atual: PetShop | nul
     telefone: d.telefone.trim(),
     cnpj: d.cnpj.replace(/\D/g, ''),
     descricao: d.descricao.trim(),
-    horario: d.horario.trim(),
+    semana: d.semana,
+    horario: resumoAgenda({ semana: d.semana, bloqueios: [] }),
     servicos: d.servicos,
     atualizadoEm: serverTimestamp(),
   };

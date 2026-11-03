@@ -156,8 +156,10 @@ export interface PetShop {
   /** Só dígitos (14). */
   cnpj?: string;
   descricao?: string;
-  /** Texto livre, ex.: "Seg a sáb, 8h às 18h". */
+  /** Resumo dos horários, ex.: "Seg a Sex, 08:00–18:00 · Sáb, 08:00–14:00" (gerado de `semana`). */
   horario?: string;
+  /** Dias e horários de funcionamento (mesmo formato da agenda do prestador). */
+  semana?: Agenda['semana'];
   criadoEm?: Timestamp;
 }
 
