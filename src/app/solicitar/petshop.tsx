@@ -1,17 +1,24 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { FormSolicitacao } from '@/components/form-solicitacao';
 import { FotoAjustada } from '@/components/foto-ajustavel';
-import { Carregando, Cartao, Linha, Tela, Texto, cores, raio } from '@/components/ui';
+import { Campo, Carregando, Cartao, Linha, Tela, Texto, cores, raio } from '@/components/ui';
+import { useAuth } from '@/context/AuthContext';
 import { abertoAgora } from '@/lib/agenda';
 import { watchPetShops } from '@/lib/api';
 import { brl, lerServicosParam, precoServicos, servicoPetShopLabel, textoServicosPetShop } from '@/lib/format';
+import { distanciaKm, formatarDistancia } from '@/lib/geo';
 import { useWatch } from '@/lib/hooks';
 import { SERVICOS_LOJA } from '@/lib/lojas';
-import type { PetShop } from '@/lib/types';
+import type { PetShop, ServicoPetShop } from '@/lib/types';
+
+type Ordem = 'perto' | 'nota' | 'preco';
+
+/** Sem acento e minúsculo, para a busca. */
+const normalizar = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 /**
  * Levar ao Pet Shop. Sem parâmetros: lista de pet shops (cada um abre a tela 16).
@@ -19,8 +26,13 @@ import type { PetShop } from '@/lib/types';
  */
 export default function SolicitarPetShop() {
   const { shop, servico } = useLocalSearchParams<{ shop?: string; servico?: string }>();
+  const { perfil } = useAuth();
   const petShops = useWatch(watchPetShops, []);
   const [agora] = useState(() => new Date());
+  const [busca, setBusca] = useState('');
+  const [ordemEscolhida, setOrdem] = useState<Ordem | null>(null);
+  const [soAbertos, setSoAbertos] = useState(false);
+  const [filtroServicos, setFiltroServicos] = useState<ServicoPetShop[]>([]);
   if (!petShops) return <Carregando />;
 
   const escolhido = petShops.find((s) => s.id === shop);
@@ -51,14 +63,120 @@ export default function SolicitarPetShop() {
     );
   }
 
+  // Distância do centro do bairro do tutor (perfil) até a loja; sem coordenada de um dos lados, sem distância.
+  const km = (l: PetShop) => (perfil?.geo && l.geo ? distanciaKm(perfil.geo, l.geo) : null);
+  const ordem: Ordem = ordemEscolhida ?? (perfil?.geo ? 'perto' : 'nota');
+  // Com serviços marcados, o preço é a soma deles; sem, o serviço mais barato da loja.
+  const precoDe = (l: PetShop) =>
+    filtroServicos.length ? precoServicos(l.servicos, filtroServicos) : Math.min(...Object.values(l.servicos).map(Number));
+  const termo = normalizar(busca.trim());
+  const filtrados = petShops
+    .filter((l) => !termo || normalizar(`${l.nome} ${l.bairro ?? ''} ${l.cidade ?? ''} ${l.endereco}`).includes(termo))
+    .filter((l) => !soAbertos || abertoAgora(l.semana, agora) === true)
+    .filter((l) => filtroServicos.every((x) => l.servicos[x] != null));
+  const ultimo = (v: number | null) => v ?? Number.POSITIVE_INFINITY;
+  const nota = (l: PetShop) => (l.avaliacoes ? l.avaliacao : 0);
+  const lista = [...filtrados].sort((a, b) =>
+    ordem === 'perto'
+      ? ultimo(km(a)) - ultimo(km(b))
+      : ordem === 'preco'
+        ? ultimo(precoDe(a)) - ultimo(precoDe(b))
+        : nota(b) - nota(a) || (b.avaliacoes ?? 0) - (a.avaliacoes ?? 0),
+  );
+  const temFiltro = !!termo || soAbertos || filtroServicos.length > 0;
+  const limpar = () => {
+    setBusca('');
+    setSoAbertos(false);
+    setFiltroServicos([]);
+  };
+  const alternarServico = (x: ServicoPetShop) => setFiltroServicos((f) => (f.includes(x) ? f.filter((y) => y !== x) : [...f, x]));
+
   return (
     <Tela>
       <Texto suave>Escolha o pet shop. Um motorista pet busca seu pet, leva, espera o serviço e traz de volta.</Texto>
+      {petShops.length > 0 && (
+        <>
+          <Campo icone="search" value={busca} onChangeText={setBusca} placeholder="Buscar por nome ou bairro" autoCorrect={false} returnKeyType="search" />
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 8 }} style={{ flexGrow: 0 }}>
+            <Pilula texto="Aberto agora" icone="time-outline" ativo={soAbertos} onPress={() => setSoAbertos((v) => !v)} />
+            {SERVICOS_LOJA.map((x) => (
+              <Pilula
+                key={x}
+                texto={`${servicoPetShopLabel[x].emoji} ${servicoPetShopLabel[x].titulo}`}
+                ativo={filtroServicos.includes(x)}
+                onPress={() => alternarServico(x)}
+              />
+            ))}
+          </ScrollView>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <Text style={{ fontSize: 13, color: cores.textoSuave }}>Ordenar:</Text>
+            {perfil?.geo ? <Pilula texto="Perto" pequena ativo={ordem === 'perto'} onPress={() => setOrdem('perto')} /> : null}
+            <Pilula texto="Nota" pequena ativo={ordem === 'nota'} onPress={() => setOrdem('nota')} />
+            <Pilula texto="Preço" pequena ativo={ordem === 'preco'} onPress={() => setOrdem('preco')} />
+          </View>
+          {temFiltro && lista.length > 0 && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Text style={{ fontSize: 13, color: cores.textoSuave }}>
+                {lista.length} de {petShops.length} pet shops
+              </Text>
+              <Pressable onPress={limpar} accessibilityRole="button" hitSlop={8}>
+                <Text style={{ fontSize: 13, color: cores.primaria, fontWeight: '700' }}>Limpar filtros</Text>
+              </Pressable>
+            </View>
+          )}
+        </>
+      )}
       {petShops.length === 0 && <Texto suave>Nenhum pet shop cadastrado ainda.</Texto>}
-      {petShops.map((s) => (
-        <CartaoPetShop key={s.id} loja={s} agora={agora} />
+      {petShops.length > 0 && lista.length === 0 && (
+        <View style={{ alignItems: 'center', gap: 8, paddingVertical: 28 }}>
+          <Ionicons name="search-outline" size={36} color={cores.textoSuave} />
+          <Texto suave centro>
+            Nenhum pet shop com esses filtros.
+          </Texto>
+          <Pressable onPress={limpar} accessibilityRole="button">
+            <Text style={{ color: cores.primaria, fontWeight: '700' }}>Limpar filtros</Text>
+          </Pressable>
+        </View>
+      )}
+      {lista.map((l) => (
+        <CartaoPetShop key={l.id} loja={l} agora={agora} km={km(l)} servicosFiltro={filtroServicos} />
       ))}
     </Tela>
+  );
+}
+
+function Pilula({
+  texto,
+  icone,
+  ativo,
+  pequena,
+  onPress,
+}: {
+  texto: string;
+  icone?: keyof typeof Ionicons.glyphMap;
+  ativo: boolean;
+  pequena?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected: ativo }}
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        paddingHorizontal: pequena ? 10 : 12,
+        paddingVertical: pequena ? 5 : 7,
+        borderRadius: 999,
+        borderWidth: 1,
+        borderColor: ativo ? cores.primaria : cores.borda,
+        backgroundColor: ativo ? cores.primariaClara : '#fff',
+      }}>
+      {ativo ? <Ionicons name="checkmark" size={14} color={cores.primaria} /> : icone ? <Ionicons name={icone} size={14} color={cores.textoSuave} /> : null}
+      <Text style={{ fontSize: pequena ? 12 : 13, fontWeight: '600', color: ativo ? cores.primaria : cores.texto }}>{texto}</Text>
+    </Pressable>
   );
 }
 
@@ -68,15 +186,20 @@ function local(s: PetShop) {
   return [s.bairro, cidade].filter(Boolean).join(' · ') || s.endereco;
 }
 
-function CartaoPetShop({ loja: s, agora }: { loja: PetShop; agora: Date }) {
-  const oferecidos = SERVICOS_LOJA.filter((x) => s.servicos[x] != null);
+function CartaoPetShop({ loja: s, agora, km, servicosFiltro }: { loja: PetShop; agora: Date; km: number | null; servicosFiltro: ServicoPetShop[] }) {
+  // Serviços filtrados primeiro (o tutor vê logo o que procurou).
+  const oferecidos = SERVICOS_LOJA.filter((x) => s.servicos[x] != null).sort(
+    (a, b) => Number(servicosFiltro.includes(b)) - Number(servicosFiltro.includes(a)),
+  );
   const menor = oferecidos.length ? Math.min(...oferecidos.map((x) => s.servicos[x]!)) : null;
+  const soma = servicosFiltro.length ? precoServicos(s.servicos, servicosFiltro) : null;
   const aberto = abertoAgora(s.semana, agora);
   const visiveis = oferecidos.slice(0, 3);
 
   return (
     <Pressable
-      onPress={() => router.push(`/petshop/${s.id}`)}
+      // Já abre com os serviços filtrados marcados.
+      onPress={() => router.push({ pathname: '/petshop/[id]', params: { id: s.id, ...(servicosFiltro.length && { servico: servicosFiltro.join(',') }) } })}
       accessibilityRole="button"
       accessibilityLabel={`${s.nome}, ver serviços`}
       style={({ pressed }) => ({
@@ -148,6 +271,7 @@ function CartaoPetShop({ loja: s, agora }: { loja: PetShop; agora: Date }) {
             <Text style={{ flex: 1, fontSize: 13, color: cores.textoSuave }} numberOfLines={1}>
               {local(s)}
             </Text>
+            {km != null ? <Text style={{ fontSize: 13, fontWeight: '700', color: cores.texto }}>{formatarDistancia(km * 1000)}</Text> : null}
           </View>
         </View>
 
@@ -170,7 +294,12 @@ function CartaoPetShop({ loja: s, agora }: { loja: PetShop; agora: Date }) {
 
         <View style={{ flexDirection: 'row', alignItems: 'center', borderTopWidth: 1, borderTopColor: cores.borda, paddingTop: 10, marginTop: 2 }}>
           <Text style={{ flex: 1, fontSize: 13, color: cores.textoSuave }}>
-            {menor != null ? (
+            {soma != null ? (
+              <>
+                {servicosFiltro.length > 1 ? `${servicosFiltro.length} serviços: ` : ''}
+                <Text style={{ fontWeight: '800', color: cores.texto, fontSize: 15 }}>{brl(soma)}</Text>
+              </>
+            ) : menor != null ? (
               <>
                 a partir de <Text style={{ fontWeight: '800', color: cores.texto, fontSize: 15 }}>{brl(menor)}</Text>
               </>

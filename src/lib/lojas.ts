@@ -3,6 +3,7 @@ import { deleteField, doc, onSnapshot, query, collection, runTransaction, server
 import { resumoAgenda } from './agenda';
 import { enderecoTexto, type Endereco } from './cep';
 import { db } from './firebase';
+import { localizarEndereco } from './geo';
 import { notificar } from './notificacoes';
 import type { Agenda, AjusteFoto, AvaliacaoLoja, Pedido, PetShop, ServicoPetShop } from './types';
 
@@ -54,9 +55,14 @@ export interface DadosLoja {
 
 /** Cria ou atualiza a loja do dono. Mudou nome/endereço/CNPJ (ou estava recusada): volta para análise. */
 export async function salvarLoja(uid: string, d: DadosLoja, atual: PetShop | null) {
+  const endereco = enderecoTexto(d.endereco);
+  // Endereço novo (ou loja sem coordenada): localiza de novo. Falhou? Segue sem distância.
+  const geo =
+    atual?.geo && atual.endereco === endereco ? atual.geo : await coordenada(endereco, d.endereco.bairro, d.endereco.cidade, d.endereco.uf);
   const dados = {
     nome: d.nome.trim(),
-    endereco: enderecoTexto(d.endereco),
+    endereco,
+    geo,
     cep: d.endereco.cep,
     rua: d.endereco.rua.trim(),
     numero: d.endereco.numero.trim(),
@@ -86,6 +92,18 @@ export async function salvarLoja(uid: string, d: DadosLoja, atual: PetShop | nul
     ...(reanalisar && { status: 'pendente', motivo: deleteField() }),
   });
   return reanalisar ? ('pendente' as const) : (atual.status ?? 'aprovado');
+}
+
+async function coordenada(endereco: string, bairro: string, cidade: string, uf: string) {
+  const p = await localizarEndereco(endereco, [bairro, cidade, uf].filter(Boolean).join(', '));
+  return p ? { lat: Math.round(p.lat * 1e5) / 1e5, lng: Math.round(p.lng * 1e5) / 1e5 } : null;
+}
+
+/** Loja salva antes da distância existir: o dono completa a coordenada ao abrir Minha loja. */
+export async function completarGeoLoja(loja: PetShop) {
+  if (loja.geo || !loja.donoId) return;
+  const geo = await coordenada(loja.endereco, loja.bairro ?? '', loja.cidade ?? '', loja.uf ?? '');
+  if (geo) await updateDoc(doc(db, 'petShops', loja.id), { geo, atualizadoEm: serverTimestamp() });
 }
 
 /** Enquadramento da foto da loja (não manda para nova análise). */

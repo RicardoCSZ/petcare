@@ -138,6 +138,8 @@ export interface PetShop {
   nome: string;
   endereco: string;
   avaliacao: number;
+  /** Coordenada do endereço (src/lib/geo.ts), para a distância na lista. */
+  geo?: { lat: number; lng: number } | null;
   /** Quantas avaliações de tutores (avaliacoesLoja) entraram na média. */
   avaliacoes?: number;
   ultimaReview?: string;

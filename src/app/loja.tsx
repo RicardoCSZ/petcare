@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Redirect, router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 
 import { CamposEndereco } from '@/components/campos-endereco';
@@ -14,7 +14,7 @@ import { salvarPerfil, watchPedidosLoja } from '@/lib/api';
 import { enderecoVazio, validarEndereco, type Endereco } from '@/lib/cep';
 import { brl, mascaraTelefone, servicoPetShopLabel, statusFinais } from '@/lib/format';
 import { useWatch } from '@/lib/hooks';
-import { PRECO_MAX, SERVICOS_LOJA, STATUS_LOJA, ajustarFotoLoja, cnpjValido, formatarCnpj, salvarLoja, watchMinhaLoja } from '@/lib/lojas';
+import { PRECO_MAX, SERVICOS_LOJA, STATUS_LOJA, ajustarFotoLoja, completarGeoLoja, cnpjValido, formatarCnpj, salvarLoja, watchMinhaLoja } from '@/lib/lojas';
 import { confirm, notify } from '@/lib/notify';
 import type { PetShop, ServicoPetShop } from '@/lib/types';
 
@@ -33,6 +33,12 @@ export default function MinhaLoja() {
   const loja = useWatch(watchMinhaLoja, user ? [user.uid] : null);
   const pedidos = useWatch(watchPedidosLoja, user ? [user.uid] : null);
   const [editando, setEditando] = useState(false);
+  // Loja antiga sem coordenada: completa uma vez (a distância aparece na lista do tutor).
+  const semGeo = !!loja && !loja.geo;
+  useEffect(() => {
+    if (semGeo && loja) void completarGeoLoja(loja).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [semGeo]);
 
   if (loading || (user && loja === undefined)) return <Carregando />;
   if (!user) return <Redirect href="/login" />;

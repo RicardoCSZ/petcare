@@ -353,7 +353,7 @@ service cloud.firestore {
       function lojaOk(d) {
         return d.keys().hasOnly(['donoId', 'nome', 'endereco', 'cep', 'rua', 'numero', 'complemento', 'bairro', 'cidade', 'uf',
                                  'telefone', 'cnpj', 'descricao', 'horario', 'semana', 'foto', 'fotoAjuste', 'servicos', 'status', 'motivo', 'avaliacao',
-                                 'avaliacoes', 'ultimaReview', 'criadoEm', 'atualizadoEm'])
+                                 'avaliacoes', 'ultimaReview', 'geo', 'criadoEm', 'atualizadoEm'])
           && d.nome is string && d.nome.size() >= 3 && d.nome.size() <= 80
           && d.endereco is string && d.endereco.size() >= 5 && d.endereco.size() <= 200
           && texto(d, 'cep', 9) && texto(d, 'rua', 120) && texto(d, 'numero', 20) && texto(d, 'complemento', 60)
@@ -365,6 +365,10 @@ service cloud.firestore {
                   && d.fotoAjuste.x is number && d.fotoAjuste.x >= 0 && d.fotoAjuste.x <= 1
                   && d.fotoAjuste.y is number && d.fotoAjuste.y >= 0 && d.fotoAjuste.y <= 1
                   && d.fotoAjuste.zoom is number && d.fotoAjuste.zoom >= 1 && d.fotoAjuste.zoom <= 3))
+          // Coordenada do endereço da loja (público, como o endereço): distância na lista do tutor.
+          && (!('geo' in d) || d.geo == null || (d.geo.keys().hasOnly(['lat', 'lng'])
+              && d.geo.lat is number && d.geo.lat >= -90 && d.geo.lat <= 90
+              && d.geo.lng is number && d.geo.lng >= -180 && d.geo.lng <= 180))
           && (!('semana' in d) || (d.semana is map && d.semana.keys().hasOnly(['0', '1', '2', '3', '4', '5', '6'])))
           && (d.get('cnpj', '') == '' || (d.cnpj is string && d.cnpj.matches('[0-9]{14}')))
           && d.servicos is map && d.servicos.size() >= 1

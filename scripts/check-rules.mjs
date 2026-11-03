@@ -710,6 +710,9 @@ await mustPass('dono muda preço sem nova análise', () => updateDoc(lojaRef, { 
 await mustPass('dono troca a foto sem nova análise', () => updateDoc(lojaRef, { foto: 'data:image/jpeg;base64,AAAA' }));
 await mustPass('dono ajusta o enquadramento da foto', () => updateDoc(lojaRef, { fotoAjuste: { x: 0.4, y: 0.6, zoom: 1.6 } }));
 await mustFail('enquadramento fora do limite', () => updateDoc(lojaRef, { fotoAjuste: { x: 2, y: 0.5, zoom: 9 } }));
+await mustPass('dono grava a coordenada da loja', () => updateDoc(lojaRef, { geo: { lat: -23.56, lng: -46.69 } }));
+await mustFail('coordenada da loja fora do mapa', () => updateDoc(lojaRef, { geo: { lat: 200, lng: 0 } }));
+await mustFail('coordenada da loja com campo extra', () => updateDoc(lojaRef, { geo: { lat: -23.5, lng: -46.6, rua: 'x' } }));
 await logout();
 
 // Painel da loja: o dono vê os transportes para a loja e marca início e fim do serviço.
