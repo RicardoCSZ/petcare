@@ -595,6 +595,26 @@ await ir('concluido', undefined, { pedidoId: idSitter });
 await mustFail('registro depois de concluído', () => addDoc(diario(idSitter), reg()));
 await logout();
 
+// ---------- Pagamentos (só o servidor escreve) ----------
+await login(demo('maria'));
+await mustPass('lê a chave geral de pagamentos', () => getDoc(doc(db, 'config', 'pagamentos')));
+await mustFail('tutora liga os pagamentos', () => setDoc(doc(db, 'config', 'pagamentos'), { ativo: false }));
+await mustFail('tutora marca o pedido como pago', () => updateDoc(doc(db, 'pedidos', idSitter), { pagamento: 'pago' }));
+await mustFail('tutora cria o próprio pagamento', () =>
+  setDoc(doc(db, 'pagamentos', idSitter), { pedidoId: idSitter, tutorId: maria, prestadorId: joao, valor: 1, status: 'pago' }),
+);
+await mustFail('tutora grava o próprio CPF de pagador', () => setDoc(doc(db, 'pagadores', maria), { cpf: '52998224725' }));
+await mustFail('tutora lê CPF de pagador de outro', () => getDoc(doc(db, 'pagadores', joao)));
+await logout();
+await login(demo('joao'));
+await mustFail('prestador se dá conta de recebimento', () => updateDoc(doc(db, 'users', joao), { recebimentoOk: true }));
+await mustFail('prestador grava o próprio recebedor', () => setDoc(doc(db, 'recebedores', joao), { recipientId: 'rp_falso' }));
+await mustFail('prestador marca o pedido como pago', () => updateDoc(doc(db, 'pedidos', idSitter), { pagamento: 'pago' }));
+await logout();
+await login(demo('ana'));
+await mustFail('terceiro lê recebedor de outro', () => getDoc(doc(db, 'recebedores', joao)));
+await logout();
+
 // ---------- Central de notificações ----------
 const notif = (de, para, extra = {}) => ({
   paraUid: para, deUid: de, tipo: 'diario', titulo: 'Teste das regras', corpo: 'Aviso de teste', url: `/pedido/${idSitter}`,

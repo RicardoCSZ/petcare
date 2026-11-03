@@ -36,7 +36,8 @@ export type TipoNotificacao =
   | 'diario'
   | 'avaliacao'
   | 'documento'
-  | 'problema';
+  | 'problema'
+  | 'pagamento';
 
 type NomeIcone = keyof typeof Ionicons.glyphMap;
 
@@ -51,6 +52,7 @@ export const VISUAL_NOTIFICACAO: Record<TipoNotificacao, { icone: NomeIcone; cor
   avaliacao: { icone: 'star', cor: '#E8A30C', fundo: '#FDF5E0' },
   documento: { icone: 'shield-checkmark', cor: '#1E7A55', fundo: '#E3F3EC' },
   problema: { icone: 'flag', cor: '#E5484D', fundo: '#FDECEC' },
+  pagamento: { icone: 'wallet', cor: '#1E7A55', fundo: '#E3F3EC' },
 };
 
 export interface Notificacao {

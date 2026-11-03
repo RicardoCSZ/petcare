@@ -199,3 +199,27 @@ As variáveis `EXPO_PUBLIC_*` do build ficam no `eas.json` (o `.env.local` não 
 - Distância real até o prestador (geocodificação do bairro, como no CareLink)
 - Pagamento com split e agregação de notas em Cloud Functions (plano Blaze)
 - Login com Apple (exige conta Apple Developer)
+
+## Pagamentos (Pagar.me, Pix com divisão automática)
+
+Tutor paga por Pix depois que o prestador aceita; o Pagar.me divide o valor (85% para o
+recebedor do prestador, 15% para o recebedor da plataforma, que paga a tarifa). O serviço só
+começa pago (regras). Pedido pago e cancelado é estornado sozinho. Servidor em `functions/`.
+
+Fica **desligado** até `config/pagamentos` ter `ativo: true`. Para ligar:
+
+1. Firebase: mudar o projeto `petapp-rcs` para o plano **Blaze** (Cloud Functions).
+2. Pagar.me: abrir a conta (CNPJ), pegar a chave secreta de teste (`sk_test_…`) e o id do
+   recebedor da plataforma (`rp_…`).
+3. Segredos (você digita; nunca vão para o Git):
+   ```bash
+   npx firebase-tools functions:secrets:set PAGARME_SECRET_KEY
+   npx firebase-tools functions:secrets:set PAGARME_WEBHOOK_TOKEN
+   ```
+4. Deploy: `npx firebase-tools deploy --only functions` (pede `PAGARME_RECEBEDOR_APP` = `rp_…`).
+5. No painel do Pagar.me, cadastrar o webhook
+   `https://southamerica-east1-petapp-rcs.cloudfunctions.net/webhookPagarme?token=<PAGARME_WEBHOOK_TOKEN>`
+   com os eventos `order.paid`, `order.payment_failed`, `order.canceled`, `charge.paid`,
+   `charge.refunded` e `charge.payment_failed`.
+6. Firestore (console): criar `config/pagamentos` com `ativo: true` (boolean).
+7. Testar no sandbox; depois trocar a chave por `sk_…` de produção e fazer deploy de novo.

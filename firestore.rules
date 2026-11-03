@@ -158,7 +158,7 @@ service cloud.firestore {
         && request.resource.data.avaliacao == 0
         && request.resource.data.avaliacoes == 0
         && !request.resource.data.keys().hasAny(['ultimaReview', 'aceitos', 'concluidos', 'cancelados', 'semResposta', 'statsPedido',
-                                                 'transporteOk', 'veiculo'])
+                                                 'transporteOk', 'veiculo', 'recebimentoOk'])
         && fotoOk(request.resource.data)
         && precosOk(request.resource.data) && servicosOk(request.resource.data) && agendaOk(request.resource.data)
         && atendimentoOk(request.resource.data) && geoOk(request.resource.data);
@@ -167,7 +167,7 @@ service cloud.firestore {
       // mantendo o selo (ex.: passou a oferecer transporte)? Os documentos precisam cobrir.
       allow update: if signedIn() && me() == uid && nomeOk(request.resource.data)
         && !changed().hasAny(['papel', 'avaliacao', 'avaliacoes', 'ultimaReview', 'criadoEm',
-                              'aceitos', 'concluidos', 'cancelados', 'semResposta', 'statsPedido', 'veiculo'])
+                              'aceitos', 'concluidos', 'cancelados', 'semResposta', 'statsPedido', 'veiculo', 'recebimentoOk'])
         && fotoOk(request.resource.data)
         && (!changed().hasAny(['verificado']) || request.resource.data.verificado == false)
         // Transporte: o dono só pausa (ex.: trocou de carro); liberar é do admin.
@@ -481,6 +481,13 @@ service cloud.firestore {
                           || request.time >= resource.data.agendadoPara + duration.value(60, 'm')))));
       }
 
+      // Pagamentos desligados (config/pagamentos ausente ou ativo = false) ou pedido já pago.
+      function pagoOuLivre() {
+        return resource.data.get('pagamento', '') == 'pago'
+          || !exists(doc_('config', 'pagamentos'))
+          || get(doc_('config', 'pagamentos')).data.get('ativo', false) != true;
+      }
+
       // Transições que contam nas estatísticas do prestador precisam vir com o incremento (mesmo batch).
       function statsOk() {
         let de = resource.data.status;
@@ -526,6 +533,8 @@ service cloud.firestore {
         && request.resource.data.tempos.diff(resource.data.tempos).affectedKeys().hasOnly([request.resource.data.status])
         && request.resource.data.tempos[request.resource.data.status] == request.time
         && transicaoOk() && statsOk()
+        // Com pagamentos ligados, o serviço só começa pago (o servidor marca pagamento = 'pago').
+        && (!(resource.data.status == 'aceito' && request.resource.data.status == 'a_caminho') || pagoOuLivre())
         // Check-in no endereço antes de sair de "a caminho"; check-out junto com a conclusão.
         && (resource.data.status != 'a_caminho' || exists(presenca('checkin')))
         && (request.resource.data.status != 'concluido' || existsAfter(presenca('checkout')))
@@ -733,6 +742,25 @@ service cloud.firestore {
     // ---------- Relatos de problema ----------
     // Um por pessoa por pedido (id = pedidoId_autorId), só de quem participou do pedido.
     // Só o autor e admins leem; só admins mudam o status e respondem (espelho de src/lib/problemas.ts).
+    // ---------- Pagamentos (Pagar.me) ----------
+    // Tudo escrito só pelo servidor (functions/src/index.ts, Admin SDK, fora destas regras).
+    // config/pagamentos.ativo liga a cobrança; o admin muda pelo console.
+    match /config/{id} {
+      allow read: if signedIn();
+    }
+    // Cobrança de um pedido: as duas partes acompanham.
+    match /pagamentos/{pedidoId} {
+      allow read: if signedIn() && (me() == resource.data.tutorId || me() == resource.data.prestadorId || isAdmin());
+    }
+    // Recebedor do prestador (id no Pagar.me, banco e final da conta).
+    match /recebedores/{uid} {
+      allow read: if signedIn() && (me() == uid || isAdmin());
+    }
+    // CPF do pagador, guardado para o próximo Pix.
+    match /pagadores/{uid} {
+      allow read: if signedIn() && me() == uid;
+    }
+
     // ---------- Central de notificações ----------
     // Mesmo texto do push (src/lib/notificacoes.ts). Quem gera o evento grava para a outra parte
     // de um pedido ou conversa em comum (ou é admin); só o destinatário lê, marca como lida ou apaga.
@@ -748,7 +776,7 @@ service cloud.firestore {
       function notificacaoOk(d) {
         return d.keys().hasOnly(['paraUid', 'deUid', 'tipo', 'titulo', 'corpo', 'url', 'lida', 'criadoEm', 'pedidoId', 'conversaId'])
           && d.deUid == me() && d.paraUid is string && d.paraUid != me()
-          && d.tipo in ['novo_pedido', 'status', 'cancelado', 'mensagem', 'foto', 'checkin', 'diario', 'avaliacao', 'documento', 'problema']
+          && d.tipo in ['novo_pedido', 'status', 'cancelado', 'mensagem', 'foto', 'checkin', 'diario', 'avaliacao', 'documento', 'problema', 'pagamento']
           && d.titulo is string && d.titulo.size() > 0 && d.titulo.size() <= 80
           && d.corpo is string && d.corpo.size() <= 300
           && d.url is string && d.url.matches('/.*') && d.url.size() <= 100

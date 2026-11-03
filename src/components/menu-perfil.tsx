@@ -94,6 +94,13 @@ export function MenuPerfil() {
             cor: perfil.verificado ? cores.primaria : recusados ? cores.perigo : cores.aviso,
           },
           {
+            icone: 'wallet-outline',
+            titulo: 'Receber pelo app',
+            sub: perfil.recebimentoOk ? 'Conta bancária cadastrada' : 'Cadastre a conta para receber',
+            rota: '/recebimento',
+            cor: perfil.recebimentoOk ? cores.primaria : cores.aviso,
+          },
+          {
             icone: 'speedometer-outline',
             titulo: 'Taxa de resposta',
             sub: taxa ? `Respondeu ${Math.round(((perfil.aceitos ?? 0) / taxa) * 100)}% dos pedidos · ${perfil.semResposta ?? 0} sem resposta` : 'Aparece depois dos primeiros pedidos',

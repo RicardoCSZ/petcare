@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getApp, getApps, initializeApp } from 'firebase/app';
 import { getAuth, initializeAuth, type Auth } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
+import { getFunctions } from 'firebase/functions';
 import { Platform } from 'react-native';
 
 import { iniciarAppCheck } from './appCheck';
@@ -42,3 +43,5 @@ function createAuth(): Auth {
 
 export const auth = createAuth();
 export const db = getFirestore(app);
+/** Cloud Functions na mesma região do Firestore (São Paulo): pagamentos. */
+export const functions = getFunctions(app, 'southamerica-east1');

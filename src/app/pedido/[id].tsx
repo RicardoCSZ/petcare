@@ -6,6 +6,7 @@ import { Linking, Pressable, Text, View } from 'react-native';
 import { tituloPedido } from '@/components/cartao-pedido';
 import { FichaPet } from '@/components/ficha-pet';
 import { CartaoDiario } from '@/components/cartao-diario';
+import { CartaoPagamento } from '@/components/cartao-pagamento';
 import { FotosServico } from '@/components/fotos-servico';
 import { MapaAoVivo } from '@/components/mapa-ao-vivo';
 import { Avatar, Botao, Campo, Carregando, Cartao, Chips, Link, Nota, Subtitulo, Tela, Texto, cores } from '@/components/ui';
@@ -38,6 +39,7 @@ import { useWatch } from '@/lib/hooks';
 import { confirm, notify } from '@/lib/notify';
 import { categoriaLabel, statusProblemaLabel, watchMeuProblema } from '@/lib/problemas';
 import { abrirNoMapa } from '@/lib/mapas';
+import { watchPagamentosAtivos } from '@/lib/pagamentos';
 import { formatarPlaca, textoVeiculo } from '@/lib/verificacao';
 import { DISTANCIA_MAX_M, checkOutNoBatch, fazerCheckIn, textoDistancia, verificarPresenca, watchPresenca, type Presenca, type Verificacao } from '@/lib/presenca';
 import type { Pedido, PedidoPrivado, StatusPedido } from '@/lib/types';
@@ -131,7 +133,7 @@ function RegistroPresenca({ rotulo, p }: { rotulo: string; p?: Presenca }) {
 /** Telas 8 e 9 — Acompanhamento do pedido (tutor e prestador). */
 export default function DetalhePedido() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { user } = useAuth();
+  const { user, perfil } = useAuth();
   const pedido = useWatch(watchPedido, [id]);
   const prestador = useWatch(watchPerfil, pedido ? [pedido.prestadorId] : null);
   const petShops = useWatch(watchPetShops, pedido?.petShopId ? [] : null);
@@ -146,6 +148,7 @@ export default function DetalhePedido() {
   const [comentario, setComentario] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const [agora] = useState(() => Date.now());
+  const pagamentosAtivos = useWatch(watchPagamentosAtivos, []);
   const minutos = useMinutosDesde(pedido?.status === 'em_andamento' ? pedido.tempos.em_andamento : undefined);
 
   // Dados privados: o prestador só lê depois de aceitar; relê a cada mudança de status
@@ -175,6 +178,10 @@ export default function DetalhePedido() {
 
   async function ir(para: StatusPedido, pergunta?: string) {
     if (pergunta && !(await confirm('Confirmar', pergunta))) return;
+    if (para === 'aceito' && pagamentosAtivos && !perfil?.recebimentoOk) {
+      notify('Conta para receber', 'Cadastre sua conta bancária para receber pelo app antes de aceitar pedidos.');
+      return router.push('/recebimento');
+    }
     if (para === 'aceito') {
       const ini = pedido!.agendadoPara.toMillis();
       const fim = fimDoServico(pedido!.agendadoPara.toDate(), pedido!.duracaoMin).getTime();
@@ -282,7 +289,9 @@ Se você já está no endereço, continue. O tutor verá essa distância.`,
   const tutorPodeCancelar = !souPrestador && podeCancelar(pedido, agora);
   // Aceito, mas já dentro dos 30 min antes do horário: explica por que não dá mais para cancelar.
   const cancelamentoEncerrado = !souPrestador && pedido.status === 'aceito' && !tutorPodeCancelar;
-  const prestadorAge = souPrestador && (pedido.status === 'aguardando' || !!prox);
+  // Com pagamentos ligados, o prestador só sai para o serviço com o pedido pago.
+  const esperandoPagamento = !!pagamentosAtivos && pedido.status === 'aceito' && pedido.pagamento !== 'pago';
+  const prestadorAge = souPrestador && (pedido.status === 'aguardando' || (!!prox && !esperandoPagamento));
   const rodape =
     tutorPodeCancelar || prestadorAge || cancelamentoEncerrado ? (
       <>
@@ -389,6 +398,8 @@ Se você já está no endereço, continue. O tutor verá essa distância.`,
           )}
         </View>
       </Cartao>
+
+      <CartaoPagamento pedido={pedido} souPrestador={souPrestador} />
 
       <MapaAoVivo pedido={pedido} souPrestador={souPrestador} />
 

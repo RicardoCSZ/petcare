@@ -3,7 +3,7 @@ import { doc, onSnapshot, serverTimestamp, setDoc, type Timestamp } from 'fireba
 import { db } from './firebase';
 
 /** Mude a data quando os termos mudarem: todo mundo aceita a nova versão na próxima abertura. */
-export const VERSAO_TERMOS = '2026-10-09';
+export const VERSAO_TERMOS = '2026-11-03';
 
 /** Troque pelo e-mail real de atendimento antes de publicar nas lojas. */
 export const EMAIL_SUPORTE = 'suporte@petcare.app';
@@ -40,7 +40,7 @@ export const TERMOS: { titulo: string; texto: string }[] = [
   {
     titulo: '3. Valores e pagamento',
     texto:
-      'Os valores mostrados no app são calculados a partir dos preços informados pelo prestador. Nesta versão o pagamento é combinado e feito diretamente entre tutor e prestador; o PetCare não intermedeia pagamentos.',
+      'Os valores mostrados no app são calculados a partir dos preços informados pelo prestador. O pagamento é feito pelo app, por Pix, depois que o prestador aceita o pedido, e é processado pelo Pagar.me (Stone), instituição de pagamento. O valor é dividido automaticamente: o prestador recebe 85% na conta bancária dele, cadastrada no app, e o PetCare fica com 15% como taxa de intermediação; as tarifas do Pix são pagas pelo PetCare. O serviço só começa depois que o pagamento é confirmado. Serviços no pet shop (banho, tosa e outros) continuam pagos diretamente no pet shop. Enquanto o pagamento pelo app não estiver disponível na sua região, ele é combinado diretamente entre tutor e prestador.',
   },
   {
     titulo: '4. Compromissos do prestador',
@@ -60,12 +60,12 @@ export const TERMOS: { titulo: string; texto: string }[] = [
   {
     titulo: '7. Cancelamentos',
     texto:
-      'O tutor pode cancelar um pedido que ainda aguarda resposta a qualquer momento. Depois do aceite, pode cancelar até 30 minutos antes do horário; se o serviço não tiver começado até 1 hora depois do horário, pode cancelar de novo. O prestador pode recusar pedidos. Pedidos não respondidos em 48 horas (ou até o horário do serviço, o que vier antes) expiram e o horário é liberado. Cancelamentos depois do aceite e pedidos sem resposta aparecem nas estatísticas do perfil do prestador.',
+      'O tutor pode cancelar um pedido que ainda aguarda resposta a qualquer momento. Depois do aceite, pode cancelar até 30 minutos antes do horário; se o serviço não tiver começado até 1 hora depois do horário, pode cancelar de novo. Pedido pago e cancelado nessas condições tem o valor devolvido integralmente pelo mesmo Pix; um Pix ainda não pago é cancelado. O prestador pode recusar pedidos. Pedidos não respondidos em 48 horas (ou até o horário do serviço, o que vier antes) expiram e o horário é liberado. Cancelamentos depois do aceite e pedidos sem resposta aparecem nas estatísticas do perfil do prestador.',
   },
   {
     titulo: '8. Privacidade e proteção de dados (LGPD)',
     texto:
-      'Tratamos os dados necessários para o app funcionar: nome, foto, e-mail, telefone, endereço e CEP; os dados dos seus pets; as fotos enviadas durante os serviços e as mensagens do chat. Dos prestadores, também o CPF e as fotos dos documentos de verificação (identidade, selfie, comprovante de residência, antecedentes, CNH e documento do carro), que só a equipe de verificação vê. Para o transporte, o modelo, a cor e o ano do carro aparecem no perfil público do motorista; a placa só é mostrada ao tutor depois que o motorista aceita o pedido. Seu telefone e endereço só são liberados ao prestador depois que ele aceita o pedido, e apenas enquanto o serviço está em andamento. A localização do prestador é lida no check-in e no check-out (só a distância até o endereço do tutor é guardada) e, durante passeios e transportes, compartilhada ao vivo com o tutor daquele pedido, com o trajeto salvo no pedido. O perfil guarda só o centro do bairro, usado para mostrar a distância aproximada até o prestador. Os dados ficam armazenados no Google Firebase, e as notificações são entregues pelo serviço da Expo. Você pode pedir acesso, correção ou exclusão dos seus dados (LGPD, art. 18).',
+      'Tratamos os dados necessários para o app funcionar: nome, foto, e-mail, telefone, endereço e CEP; os dados dos seus pets; as fotos enviadas durante os serviços e as mensagens do chat. Para pagamentos, o CPF de quem paga e, dos prestadores, a conta bancária são enviados ao Pagar.me, que processa o Pix e os repasses. Dos prestadores, também o CPF e as fotos dos documentos de verificação (identidade, selfie, comprovante de residência, antecedentes, CNH e documento do carro), que só a equipe de verificação vê. Para o transporte, o modelo, a cor e o ano do carro aparecem no perfil público do motorista; a placa só é mostrada ao tutor depois que o motorista aceita o pedido. Seu telefone e endereço só são liberados ao prestador depois que ele aceita o pedido, e apenas enquanto o serviço está em andamento. A localização do prestador é lida no check-in e no check-out (só a distância até o endereço do tutor é guardada) e, durante passeios e transportes, compartilhada ao vivo com o tutor daquele pedido, com o trajeto salvo no pedido. O perfil guarda só o centro do bairro, usado para mostrar a distância aproximada até o prestador. Os dados ficam armazenados no Google Firebase, e as notificações são entregues pelo serviço da Expo. Você pode pedir acesso, correção ou exclusão dos seus dados (LGPD, art. 18).',
   },
   {
     titulo: '9. Exclusão da conta',
