@@ -50,6 +50,15 @@ export function resumoAgenda(a?: Agenda | null) {
     .join(' · ');
 }
 
+/** Aberto neste instante pela semana informada? Null = sem horários cadastrados. */
+export function abertoAgora(semana: Agenda['semana'] | undefined, agora: Date) {
+  if (!semana) return null;
+  const f = semana[String(agora.getDay()) as keyof Agenda['semana']];
+  if (!f) return false;
+  const m = agora.getHours() * 60 + agora.getMinutes();
+  return m >= minutos(f.inicio) && m < minutos(f.fim);
+}
+
 export type Indisponivel = 'sem-agenda' | 'nao-atende-dia' | 'fora-horario' | 'folga' | 'ocupado';
 
 export const motivoIndisponivel: Record<Indisponivel, string> = {
