@@ -62,7 +62,6 @@ function Navegacao() {
             contentStyle: { backgroundColor: cores.fundo },
           }}>
           <Stack.Screen name="index" options={{ headerShown: false }} />
-          <Stack.Screen name="boas-vindas" options={{ headerShown: false }} />
           <Stack.Screen name="login" options={{ headerShown: false }} />
           <Stack.Screen name="cadastro" options={{ title: 'Criar conta' }} />
           <Stack.Screen name="papel" options={{ headerShown: false }} />

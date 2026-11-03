@@ -51,7 +51,7 @@ export default function Cadastro() {
         .
       </Text>
       <Botao titulo="Criar conta" onPress={criar} carregando={carregando} />
-      <BotoesSociais />
+      <BotoesSociais texto="ou cadastre-se com" />
     </Tela>
   );
 }

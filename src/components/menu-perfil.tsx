@@ -184,7 +184,7 @@ export function MenuPerfil() {
   async function sair() {
     if (await confirm('Sair', 'Deseja sair da sua conta?', 'Sair')) {
       await logout();
-      router.replace('/boas-vindas');
+      router.replace('/login');
     }
   }
 

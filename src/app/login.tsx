@@ -1,16 +1,17 @@
 import { Redirect, router } from 'expo-router';
 import { getRedirectResult, sendPasswordResetEmail, signInWithEmailAndPassword } from 'firebase/auth';
 import { useEffect, useState } from 'react';
-import { Platform, Text, View } from 'react-native';
+import { Platform, Pressable, Text, View } from 'react-native';
 
 import { BotoesSociais } from '@/components/botoes-sociais';
-import { Botao, Campo, Erro, Link, Logo, Tela, Titulo, cores } from '@/components/ui';
+import { LogoMarca } from '@/components/logo-marca';
+import { Botao, Campo, Erro, Tela, cores } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
 import { authErrorMessage } from '@/lib/authErrors';
 import { auth } from '@/lib/firebase';
 import { notify } from '@/lib/notify';
 
-/** Tela 2 — Login. */
+/** Tela 2 — Login (no estilo do CareLink: marca, saudação, e-mail e senha, Google e Apple). */
 export default function Login() {
   const { user } = useAuth();
   const [email, setEmail] = useState('');
@@ -51,22 +52,39 @@ export default function Login() {
 
   return (
     <Tela edges={['top', 'bottom']} fundo="#fff">
-      <View style={{ alignItems: 'center', marginTop: 32, marginBottom: 8, gap: 16 }}>
-        <Logo tamanho={52} />
-        <Titulo centro>Faça seu login</Titulo>
+      <View style={{ alignItems: 'center', marginTop: 40 }}>
+        <LogoMarca tamanho={84} />
+        <Text style={{ fontSize: 34, fontWeight: '800', color: cores.primaria, marginTop: 18, letterSpacing: -0.5 }}>PetCare</Text>
+        <Text style={{ fontSize: 16, color: cores.texto, marginTop: 6 }}>Bem-vindo de volta!</Text>
       </View>
-      <Campo icone="person-outline" placeholder="E-mail" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" />
-      <Campo icone="lock-closed-outline" placeholder="Senha" value={senha} onChangeText={setSenha} secureTextEntry autoComplete="password" onSubmitEditing={entrar} />
-      <Erro>{erro}</Erro>
-      <Botao titulo="Entrar" onPress={entrar} carregando={carregando} />
-      <Link onPress={esqueci}>Esqueci minha senha</Link>
+
+      <View style={{ gap: 14, marginTop: 28 }}>
+        <Campo icone="mail-outline" placeholder="E-mail" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" />
+        <Campo
+          icone="lock-closed-outline"
+          placeholder="Senha"
+          value={senha}
+          onChangeText={setSenha}
+          secureTextEntry
+          autoComplete="password"
+          returnKeyType="go"
+          onSubmitEditing={entrar}
+        />
+        <Pressable onPress={esqueci} style={{ alignSelf: 'flex-end' }} hitSlop={8} accessibilityRole="button">
+          <Text style={{ color: cores.primaria, fontWeight: '700', fontSize: 14 }}>Esqueceu sua senha?</Text>
+        </Pressable>
+        <Erro>{erro}</Erro>
+        <Botao titulo="Entrar" onPress={entrar} carregando={carregando} />
+      </View>
+
       <BotoesSociais />
-      <Text style={{ textAlign: 'center', color: cores.textoSuave, marginTop: 8 }}>
-        Não tem uma conta?{' '}
-        <Text onPress={() => router.push('/cadastro')} style={{ color: cores.primaria, fontWeight: '700' }}>
-          Cadastre-se
-        </Text>
-      </Text>
+
+      <View style={{ flexDirection: 'row', justifyContent: 'center', marginTop: 20 }}>
+        <Text style={{ color: cores.texto }}>Não tem uma conta? </Text>
+        <Pressable onPress={() => router.push('/cadastro')} hitSlop={8} accessibilityRole="link">
+          <Text style={{ color: cores.primaria, fontWeight: '700' }}>Cadastre-se</Text>
+        </Pressable>
+      </View>
     </Tela>
   );
 }

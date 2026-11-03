@@ -37,7 +37,7 @@ const ITENS: Record<Papel, Item[]> = {
 };
 
 /** Telas sem menu: entrada, login e cadastro inicial. */
-const SEM_MENU = ['/', '/boas-vindas', '/login', '/cadastro', '/papel'];
+const SEM_MENU = ['/', '/login', '/cadastro', '/papel'];
 
 export function useMostrarMenu() {
   const { user, perfil, loading } = useAuth();

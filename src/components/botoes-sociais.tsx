@@ -1,15 +1,19 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useState } from 'react';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
 import { authErrorMessage } from '@/lib/authErrors';
 import { entrarComGoogle } from '@/lib/googleAuth';
 import { notify } from '@/lib/notify';
 
-import { Botao, Divisor, Erro } from './ui';
+import { Erro, cores } from './ui';
 
-/** "ou" + Continuar com Google / Apple. Usuário Google novo cai na escolha de perfil (via "/"). */
-export function BotoesSociais() {
+/**
+ * Divisor "ou entre com" + Google e Apple lado a lado (como no CareLink).
+ * Usuário Google novo cai na escolha de perfil (via "/").
+ */
+export function BotoesSociais({ texto = 'ou entre com' }: { texto?: string }) {
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState('');
 
@@ -25,23 +29,42 @@ export function BotoesSociais() {
     }
   }
 
+  const botao = {
+    flex: 1,
+    height: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderColor: cores.borda,
+    borderRadius: 12,
+    backgroundColor: '#fff',
+  } as const;
+
   return (
-    <>
-      <Divisor texto="ou" />
-      <Botao
-        titulo="Continuar com Google"
-        variante="claro"
-        carregando={ocupado}
-        icone={<Ionicons name="logo-google" size={18} color="#DB4437" />}
-        onPress={google}
-      />
-      <Botao
-        titulo="Continuar com Apple"
-        variante="claro"
-        icone={<Ionicons name="logo-apple" size={20} color="#000" />}
-        onPress={() => notify('Em breve', 'Login com Apple chega junto com a versão para iPhone.')}
-      />
+    <View style={{ gap: 12 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginVertical: 12 }}>
+        <View style={{ flex: 1, height: 1, backgroundColor: cores.borda }} />
+        <Text style={{ color: cores.textoSuave, fontSize: 13 }}>{texto}</Text>
+        <View style={{ flex: 1, height: 1, backgroundColor: cores.borda }} />
+      </View>
+      <View style={{ flexDirection: 'row', gap: 12 }}>
+        <Pressable style={botao} onPress={google} disabled={ocupado} accessibilityRole="button" accessibilityLabel="Entrar com Google">
+          {ocupado ? <ActivityIndicator size="small" color="#EA4335" /> : <Ionicons name="logo-google" size={18} color="#EA4335" />}
+          <Text style={{ fontSize: 15, color: cores.texto, fontWeight: '600' }}>Google</Text>
+        </Pressable>
+        {/* Apple precisa de conta Apple Developer: por enquanto só avisa. */}
+        <Pressable
+          style={botao}
+          onPress={() => notify('Em breve', 'Login com Apple chega junto com a versão para iPhone. Por enquanto, entre com Google ou e-mail.')}
+          accessibilityRole="button"
+          accessibilityLabel="Entrar com Apple">
+          <Ionicons name="logo-apple" size={19} color="#000" />
+          <Text style={{ fontSize: 15, color: cores.texto, fontWeight: '600' }}>Apple</Text>
+        </Pressable>
+      </View>
       <Erro>{erro}</Erro>
-    </>
+    </View>
   );
 }
