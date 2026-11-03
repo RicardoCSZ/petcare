@@ -6,6 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { CabecalhoTela } from '@/components/cabecalho-tela';
 import { ProvedorMenu } from '@/components/contexto-menu';
 import { GerenciadorPush } from '@/components/gerenciador-push';
+import { DialogosWeb } from '@/components/dialogos-web';
 import { MenuInferior, useMostrarMenu } from '@/components/menu-inferior';
 import { PortaTermos } from '@/components/termos';
 import { cores } from '@/components/ui';
@@ -100,6 +101,7 @@ function Navegacao() {
         </Stack>
       </View>
       {mostrarMenu && <MenuInferior />}
+      <DialogosWeb />
     </ProvedorMenu>
   );
 }
