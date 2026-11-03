@@ -5,14 +5,14 @@ import { Text, View } from 'react-native';
 
 import { useAuth } from '@/context/AuthContext';
 import { watchPrestadores } from '@/lib/api';
-import { brl, orcamento, servicoAceitaVariosPets } from '@/lib/format';
+import { brl, diariasDe, orcamento, servicoAceitaVariosPets, textoDiarias } from '@/lib/format';
 import { useWatch } from '@/lib/hooks';
 import { definirRascunho } from '@/lib/rascunho';
 import { SEMANAS_PADRAO, datasDaSerie } from '@/lib/serie';
 
 import { SeletorRecorrencia, type Recorrencia } from './seletor-recorrencia';
 import { lerModelo, proximoNoHorario } from '@/lib/repetir';
-import type { ServicoPetShop, TipoServico } from '@/lib/types';
+import type { Entrega, ServicoPetShop, TipoServico } from '@/lib/types';
 
 import { CampoEndereco, SeletorDataHora, SeletorPet } from './seletores';
 import { Botao, Campo, Carregando, Erro, Tela, Texto, cores } from './ui';
@@ -37,6 +37,7 @@ function Formulario({
   extra,
   petShop,
   rotina,
+  entrega,
   botao = 'Continuar',
   recorrente = false,
 }: {
@@ -49,6 +50,8 @@ function Formulario({
   petShop?: { id: string; servicos: ServicoPetShop[]; preco: number };
   /** Pet sitter: rotina da visita (checklist do diário). */
   rotina?: string[];
+  /** Hospedagem: quem leva o pet. "tutor" dispensa o endereço do tutor. */
+  entrega?: Entrega;
   botao?: string;
   /** Oferece "Repetir toda semana" (passeio). */
   recorrente?: boolean;
@@ -73,7 +76,7 @@ function Formulario({
     setErro('');
     if (!petId) return setErro('Escolha o pet.');
     if (!quando) return setErro('Escolha data e horário.');
-    if (!endereco.trim()) return setErro('Informe o endereço.');
+    if (entrega !== 'tutor' && !endereco.trim()) return setErro('Informe o endereço.');
     const datas = recorrente && repetir.ativa ? datasDaSerie(quando, [...repetir.dias, quando.getDay()], repetir.semanas) : undefined;
     definirRascunho({
       tipo,
@@ -88,6 +91,7 @@ function Formulario({
       servicoPetShop: petShop?.servicos[0],
       servicosExtras: petShop && petShop.servicos.length > 1 ? petShop.servicos.slice(1) : undefined,
       rotina: rotina?.length ? rotina : undefined,
+      entrega,
       prestadorPreferido: modelo ? { id: modelo.prestadorId, nome: modelo.prestadorNome } : undefined,
     });
     router.push('/solicitar/prestador');
@@ -106,6 +110,7 @@ function Formulario({
                 {aPartir != null ? (precos.length > 1 ? 'A partir de · estimativa' : 'Estimativa do serviço') : 'Sem prestadores ainda'}
                 {aPartir != null && nSerie > 1 ? ` · por passeio (${nSerie} = ${brl(aPartir * nSerie)})` : ''}
                 {petShop ? ' (inclui pet shop)' : ''}
+                {aPartir != null && tipo === 'petsitter' ? ` · ${textoDiarias(diariasDe(duracaoMin))}` : ''}
               </Text>
             </View>
           </View>
@@ -133,9 +138,9 @@ function Formulario({
         </Texto>
       )}
       {extra}
-      <SeletorDataHora valor={quando} onChange={setQuando} duracaoMin={duracaoMin ?? 60} />
+      <SeletorDataHora valor={quando} onChange={setQuando} duracaoMin={duracaoMin ?? 60} hospedagem={tipo === 'petsitter'} />
       {recorrente && <SeletorRecorrencia valor={repetir} onChange={setRepetir} inicio={quando} />}
-      <CampoEndereco valor={endereco} onChange={setEndereco} />
+      {entrega !== 'tutor' && <CampoEndereco valor={endereco} onChange={setEndereco} />}
       <Campo
         rotulo="Observações (opcional)"
         value={observacoes}

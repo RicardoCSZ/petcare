@@ -29,22 +29,25 @@ const prestadores = [
   {
     email: demo('joao'),
     nome: 'João Silva',
+    // Hospedagem com o tutor levando o pet: o aceite libera este endereço ao tutor.
+    endereco: 'Rua dos Pinheiros, 500 - Pinheiros, São Paulo/SP',
     dados: {
       bairro: 'Pinheiros', cidade: 'São Paulo', anosExperiencia: 3,
       bio: 'Passeio com cães de todos os portes. Experiência com cães reativos.',
       servicos: ['passeio', 'transporte', 'petsitter'],
-      precos: { passeio30: 2000, passeio60: 3000, transporte: 4000, petsitter: 6000 },
+      precos: { passeio30: 2000, passeio60: 3000, transporte: 4000, petsitter: 9000 },
       agenda: agenda({ 0: null, 1: faixa('07:00', '20:00'), 2: faixa('07:00', '20:00'), 3: faixa('07:00', '20:00'), 4: faixa('07:00', '20:00'), 5: faixa('07:00', '20:00'), 6: faixa('08:00', '14:00') }),
     },
   },
   {
     email: demo('ana'),
     nome: 'Ana Costa',
+    endereco: 'Rua Harmonia, 200 - Vila Madalena, São Paulo/SP',
     dados: {
       bairro: 'Vila Madalena', cidade: 'São Paulo', anosExperiencia: 2,
       bio: 'Pet sitter de gatos e cães pequenos. Administro medicamentos.',
       servicos: ['passeio', 'petsitter'],
-      precos: { passeio30: 2500, passeio60: 3500, petsitter: 5500 },
+      precos: { passeio30: 2500, passeio60: 3500, petsitter: 8000 },
       agenda: agenda({ 0: faixa('09:00', '17:00'), 1: faixa('08:00', '18:00'), 2: faixa('08:00', '18:00'), 3: null, 4: faixa('08:00', '18:00'), 5: faixa('08:00', '18:00'), 6: faixa('09:00', '17:00') }),
     },
   },
@@ -88,7 +91,7 @@ async function enviarDoc({ uid, db }, tipo) {
 
 const ids = {};
 for (const p of prestadores) {
-  ids[p.email] = (await conta(p.email, 'prestador', p.nome, p.dados, { telefone: '(11) 90000-0000' })).uid;
+  ids[p.email] = (await conta(p.email, 'prestador', p.nome, p.dados, { telefone: '(11) 90000-0000', ...(p.endereco && { endereco: p.endereco }) })).uid;
   console.log('prestador', p.email);
 }
 

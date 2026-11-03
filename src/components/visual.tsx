@@ -9,7 +9,7 @@ import { Selo, cores, type NomeIcone } from './ui';
 export const visualServico: Record<TipoServico, { icone: NomeIcone; gradiente: [string, string]; cor: string; claro: string; rotulo: string }> = {
   passeio: { icone: 'walk', gradiente: ['#2E9A6E', '#1E7A5C'], cor: cores.primaria, claro: cores.primariaClara, rotulo: 'Passeador' },
   transporte: { icone: 'car', gradiente: ['#4C8DF0', '#2F6FDB'], cor: cores.azul, claro: cores.azulClaro, rotulo: 'Transporte Pet' },
-  petsitter: { icone: 'home', gradiente: ['#9B6CF0', '#7C4DDB'], cor: cores.roxo, claro: cores.roxoClaro, rotulo: 'Pet Sitter' },
+  petsitter: { icone: 'home', gradiente: ['#9B6CF0', '#7C4DDB'], cor: cores.roxo, claro: cores.roxoClaro, rotulo: 'Hospedagem' },
 };
 
 export function SelosServicos({ servicos }: { servicos: TipoServico[] }) {

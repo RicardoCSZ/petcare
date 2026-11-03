@@ -282,7 +282,7 @@ export default function PerfilPet() {
 
           {/* Ações */}
           <Botao
-            titulo={pet.especie === 'cachorro' ? 'Pedir um passeio' : 'Pedir pet sitter'}
+            titulo={pet.especie === 'cachorro' ? 'Pedir um passeio' : 'Pedir hospedagem'}
             icone={<Ionicons name={pet.especie === 'cachorro' ? 'walk' : 'home'} size={18} color="#fff" />}
             onPress={() => {
               limparModelo();

@@ -23,11 +23,12 @@ import { fimDoServico } from './agenda';
 import { avisarAvaliacao, avisarNovoPedido, avisarStatus } from './avisos';
 import { abrirConversa } from './chat';
 import { localizarBairro, localizarEndereco, type LocalServico } from './geo';
-import { orcamento, precoServicos, statusDesfeitos, valorComPets, vencido } from './format';
+import { diariasDe, orcamento, precoServicos, statusDesfeitos, valorComPets, vencido } from './format';
 import { meuVeiculo } from './verificacao';
 import type {
   AjusteFoto,
   Contato,
+  Entrega,
   Pedido,
   PedidoPrivado,
   Perfil,
@@ -215,6 +216,8 @@ export interface NovoPedido {
   servicosExtras?: ServicoPetShop[];
   /** Pet sitter: itens da visita. */
   rotina?: string[];
+  /** Hospedagem: quem leva o pet. */
+  entrega?: Entrega;
   /** Pedido recusado/expirado que este substitui. */
   substituiDe?: string;
   /** Endereço do serviço (padrão: o do cadastro). Vai para pedidoPrivado. */
@@ -237,7 +240,8 @@ export async function criarPedido(n: NovoPedido) {
   const orc = orcamento(n.prestador.precos, n.tipo, n.duracaoMin);
   if (!orc) throw new Error('Prestador sem preço para este serviço.');
   const outros = n.outrosPets ?? [];
-  const valor = valorComPets(orc.valor, n.prestador.precos, outros.length);
+  const diarias = n.tipo === 'petsitter' ? diariasDe(n.duracaoMin) : null;
+  const valor = valorComPets(orc.valor, n.prestador.precos, outros.length, diarias ?? 1);
   if (valor == null) throw new Error('Prestador não atende mais de um pet.');
   const extras = n.servicoPetShop ? (n.servicosExtras ?? []) : [];
   const valorPetShop = n.petShop && n.servicoPetShop ? precoServicos(n.petShop.servicos, [n.servicoPetShop, ...extras]) : null;
@@ -258,7 +262,8 @@ export async function criarPedido(n: NovoPedido) {
     pet: resumoPet(n.pet),
     bairro,
     agendadoPara: Timestamp.fromDate(n.agendadoPara),
-    duracaoMin: n.duracaoMin,
+    duracaoMin: diarias ? diarias * 1440 : n.duracaoMin,
+    ...(diarias && { diarias, entrega: n.entrega ?? 'cuidador' }),
     chavePreco: n.tipo === 'passeio' ? 'passeio' : n.tipo,
     valor,
     ...(outros.length && { outrosPetIds: outros.map((x) => x.id), outrosPets: outros.map(resumoPet) }),
@@ -281,7 +286,7 @@ export async function criarPedido(n: NovoPedido) {
   batch.set(doc(db, 'ocupacoes', ref.id), {
     prestadorId: n.prestador.id,
     inicio: Timestamp.fromDate(n.agendadoPara),
-    fim: Timestamp.fromDate(fimDoServico(n.agendadoPara, n.duracaoMin)),
+    fim: Timestamp.fromDate(fimDoServico(n.agendadoPara, diarias ? diarias * 1440 : n.duracaoMin)),
   });
   // Conversa tutor ↔ prestador nasce com o pedido (ou é religada a ele, se já existia).
   await abrirConversa(
@@ -391,9 +396,20 @@ export async function mudarStatus(pedido: Pedido, status: StatusPedido, junto?: 
     if (!v) throw new Error('sem-crlv');
     veiculo = { modelo: v.modelo, cor: v.cor, placa: v.placa };
   }
+  // Hospedagem em que o tutor leva o pet: o aceite libera ao tutor o endereço do cuidador (o do cadastro).
+  let enderecoCuidador: string | undefined;
+  if (pedido.tipo === 'petsitter' && pedido.entrega === 'tutor' && pedido.status === 'aguardando' && status === 'aceito') {
+    enderecoCuidador = (await getDoc(doc(db, 'contacts', pedido.prestadorId))).data()?.endereco;
+    if (!enderecoCuidador || enderecoCuidador.trim().length < 5) throw new Error('sem-endereco');
+  }
   const batch = writeBatch(db);
   junto?.(batch); // ex.: check-out na conclusão
-  batch.update(doc(db, 'pedidos', pedido.id), { status, [`tempos.${status}`]: serverTimestamp(), ...(veiculo && { veiculo }) });
+  batch.update(doc(db, 'pedidos', pedido.id), {
+    status,
+    [`tempos.${status}`]: serverTimestamp(),
+    ...(veiculo && { veiculo }),
+    ...(enderecoCuidador && { enderecoCuidador }),
+  });
   // Não vai mais acontecer: libera o horário na agenda do prestador.
   if (statusDesfeitos.includes(status)) batch.delete(doc(db, 'ocupacoes', pedido.id));
   const contador = contadorDa(pedido.status, status);

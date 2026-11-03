@@ -11,7 +11,7 @@ type Pergunta = { p: string; r: string };
 
 const TUTOR: Pergunta[] = [
   {
-    p: 'Como peço um passeio, transporte ou pet sitter?',
+    p: 'Como peço um passeio, transporte ou hospedagem?',
     r: 'Na tela inicial, escolha o serviço, o pet, a data e o horário. Depois escolha o prestador na lista: você vê o preço, a nota e a distância antes de enviar. O prestador tem até 48 horas (ou até o horário do serviço) para responder.',
   },
   {
@@ -20,7 +20,7 @@ const TUTOR: Pergunta[] = [
   },
   {
     p: 'Dá para levar mais de um pet no mesmo passeio?',
-    r: 'Sim, até 3 pets em passeios e visitas de pet sitter, com prestadores que cobram "pet adicional". Escolha os pets no início do pedido.',
+    r: 'Sim, até 3 pets em passeios e hospedagens, com prestadores que cobram "pet adicional". Escolha os pets no início do pedido.',
   },
   {
     p: 'Como acompanho o serviço?',

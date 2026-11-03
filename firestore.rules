@@ -437,11 +437,14 @@ service cloud.firestore {
         return /databases/$(database)/documents/pedidos/$(id)/presenca/$(tipo);
       }
 
-      function proximo(tipo, de) {
+      // Hospedagem com o tutor levando o pet: sem "a caminho" (o cuidador recebe o pet em casa).
+      function proximo(d, de) {
+        let tipo = d.tipo;
         let simples = { 'aceito': 'a_caminho', 'a_caminho': 'em_andamento', 'em_andamento': 'concluido' };
+        let tutorLeva = { 'aceito': 'em_andamento', 'em_andamento': 'concluido' };
         return {
           'passeio': simples,
-          'petsitter': simples,
+          'petsitter': d.get('entrega', 'cuidador') == 'tutor' ? tutorLeva : simples,
           'transporte': {
             'aceito': 'a_caminho',
             'a_caminho': 'no_petshop',
@@ -454,10 +457,19 @@ service cloud.firestore {
       }
 
       // Passeio: 30 min a 4 h, de meia em meia hora; valor = horas × preço de 1 h + meia hora × preço de 30 min
-      // (espelho de orcamento() em src/lib/format.ts). Demais serviços: preço fixo da chave.
+      // (espelho de orcamento() em src/lib/format.ts). Hospedagem (petsitter, na casa do cuidador): 1 a 30
+      // diárias de 24 h, valor = diárias × (diária + pets a mais); o tutor escolhe quem leva o pet.
+      // Transporte: preço fixo da chave.
       function valorOk(d, precos) {
         let extra = d.get('outrosPetIds', []).size() * precos.get('petExtra', 0);
-        return d.tipo == 'passeio'
+        return d.tipo == 'petsitter'
+          ? (d.chavePreco == 'petsitter' && !d.keys().hasAny(['horas', 'meias'])
+             && d.diarias is int && d.diarias >= 1 && d.diarias <= 30
+             && d.duracaoMin == d.diarias * 1440
+             && d.entrega in ['tutor', 'cuidador']
+             && precos.get('petsitter', 0) > 0
+             && d.valor == d.diarias * (precos.get('petsitter', 0) + extra))
+          : !d.keys().hasAny(['diarias', 'entrega']) && (d.tipo == 'passeio'
           ? (d.chavePreco == 'passeio'
              && d.duracaoMin is int && d.duracaoMin >= 30 && d.duracaoMin <= 240
              && d.horas is int && d.horas >= 0 && d.meias in [0, 1]
@@ -466,7 +478,7 @@ service cloud.firestore {
              && (d.meias == 0 || precos.get('passeio30', 0) > 0)
              && d.valor == d.horas * precos.get('passeio60', 0) + d.meias * precos.get('passeio30', 0) + extra)
           : (d.chavePreco == d.tipo && d.valor == precos.get(d.chavePreco, -1) + extra
-             && !d.keys().hasAny(['horas', 'meias']));
+             && !d.keys().hasAny(['horas', 'meias'])));
       }
 
       // Valor do pet shop conferido contra a tabela de preços dele: serviço principal + até 3 extras
@@ -516,7 +528,7 @@ service cloud.firestore {
         let pet = get(doc_('pets', d.petId)).data;
         return d.keys().hasOnly(['tipo', 'tutorId', 'tutorNome', 'prestadorId', 'prestadorNome', 'petId', 'pet', 'bairro',
                                  'agendadoPara', 'duracaoMin', 'chavePreco', 'valor', 'petShopId', 'petShopNome',
-                                 'servicoPetShop', 'servicosExtras', 'valorPetShop', 'petShopDonoId', 'rotina', 'substituiDe', 'status', 'tempos', 'avaliado', 'observacoes',
+                                 'servicoPetShop', 'servicosExtras', 'valorPetShop', 'petShopDonoId', 'diarias', 'entrega', 'rotina', 'substituiDe', 'status', 'tempos', 'avaliado', 'observacoes',
                                  'horas', 'meias', 'serieId', 'outrosPetIds', 'outrosPets'])
           && outrosOk(d, prest)
           && rotinaOk(d)
@@ -553,8 +565,8 @@ service cloud.firestore {
           || (de == 'aguardando' && para == 'expirado'
               && (request.time >= resource.data.tempos.aguardando + duration.value(48, 'h')
                   || request.time >= resource.data.agendadoPara))
-          || (ehPrestador && proximo(resource.data.tipo, de) == para)
-          || (ehLoja(resource.data) && de in ['no_petshop', 'servico_iniciado'] && proximo(resource.data.tipo, de) == para)
+          || (ehPrestador && proximo(resource.data, de) == para)
+          || (ehLoja(resource.data) && de in ['no_petshop', 'servico_iniciado'] && proximo(resource.data, de) == para)
           // Aceito: até 30 min antes do horário, ou 1 h depois se o serviço não começou
           // (espelho de podeCancelar em format.ts).
           || (ehTutor && para == 'cancelado'
@@ -610,14 +622,25 @@ service cloud.firestore {
              && veiculoDoCrlv(get(doc_('verificacaoDocs', resource.data.prestadorId + '_crlv')).data));
       }
 
+      // Hospedagem com o tutor levando o pet: o aceite grava o endereço do cuidador (o do cadastro dele),
+      // que só as partes leem. Fora disso, não muda.
+      function enderecoCuidadorOk() {
+        let aceite = resource.data.tipo == 'petsitter' && resource.data.get('entrega', '') == 'tutor'
+          && resource.data.status == 'aguardando' && request.resource.data.status == 'aceito';
+        return !aceite
+          ? !changed().hasAny(['enderecoCuidador'])
+          : (request.resource.data.enderecoCuidador is string && request.resource.data.enderecoCuidador.size() >= 5
+             && request.resource.data.enderecoCuidador == get(doc_('contacts', resource.data.prestadorId)).data.get('endereco', ''));
+      }
+
       allow update: if (isParte(resource.data) || ehLoja(resource.data))
-        && changed().hasOnly(['status', 'tempos', 'veiculo'])
-        && veiculoAceiteOk()
+        && changed().hasOnly(['status', 'tempos', 'veiculo', 'enderecoCuidador'])
+        && veiculoAceiteOk() && enderecoCuidadorOk()
         && request.resource.data.tempos.diff(resource.data.tempos).affectedKeys().hasOnly([request.resource.data.status])
         && request.resource.data.tempos[request.resource.data.status] == request.time
         && transicaoOk() && statsOk()
         // Com pagamentos ligados, o serviço só começa pago (o servidor marca pagamento = 'pago').
-        && (!(resource.data.status == 'aceito' && request.resource.data.status == 'a_caminho') || pagoOuLivre())
+        && (!(resource.data.status == 'aceito' && request.resource.data.status in ['a_caminho', 'em_andamento']) || pagoOuLivre())
         // Check-in no endereço antes de sair de "a caminho"; check-out junto com a conclusão.
         && (resource.data.status != 'a_caminho' || exists(presenca('checkin')))
         && (request.resource.data.status != 'concluido' || existsAfter(presenca('checkout')))
@@ -631,11 +654,19 @@ service cloud.firestore {
         function pedido() {
           return get(doc_('pedidos', id)).data;
         }
+        // tarefa_{i}: visita única (pedidos antigos). tarefa_{dia}_{i}: hospedagem, a rotina a cada dia
+        // (dia 0 = quando o pet chegou, tempos.em_andamento); dia futuro ainda não se marca (12 h de folga).
         function tarefaDoPedido(d) {
-          let i = int(rid.split('_')[1]);
+          let partes = rid.split('_');
+          let i = int(partes[partes.size() - 1]);
+          let diarias = pedido().get('diarias', 0);
           return d.tipo == 'tarefa' && d.status in ['feito', 'nao_feito']
             && i < pedido().get('rotina', []).size() && d.tarefa == pedido().rotina[i]
-            && (d.status == 'feito' || d.nota.size() > 0);
+            && (d.status == 'feito' || d.nota.size() > 0)
+            && (partes.size() == 2
+                ? diarias == 0
+                : (int(partes[1]) < diarias
+                   && request.time >= pedido().tempos.em_andamento + duration.value(int(partes[1]) * 24 - 12, 'h')));
         }
 
         allow read: if signedIn() && (me() == pedido().tutorId || me() == pedido().prestadorId);
@@ -646,7 +677,7 @@ service cloud.firestore {
           && request.resource.data.prestadorId == me() && request.resource.data.tutorId == pedido().tutorId
           && request.resource.data.criadoEm == request.time
           && request.resource.data.nota is string && request.resource.data.nota.size() <= 500
-          && (rid.matches('tarefa_[0-9]')
+          && (rid.matches('tarefa_([0-9]|[0-9]+_[0-9])')
               ? tarefaDoPedido(request.resource.data)
               : (request.resource.data.tipo in ['alimentacao', 'agua', 'necessidades', 'brincadeira', 'remedio', 'humor', 'ocorrencia', 'observacao']
                  && !request.resource.data.keys().hasAny(['tarefa', 'status'])

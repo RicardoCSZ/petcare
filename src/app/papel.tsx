@@ -51,7 +51,7 @@ export default function EscolherPapel() {
       <Cartao onPress={() => escolher('prestador')}>
         <Text style={{ fontSize: 48 }}>🦮</Text>
         <Subtitulo>Quero prestar serviços</Subtitulo>
-        <Texto suave>Sou passeador, motorista pet ou pet sitter.</Texto>
+        <Texto suave>Sou passeador, motorista pet ou cuidador (hospedagem).</Texto>
       </Cartao>
       <Cartao onPress={() => escolher('petshop')}>
         <Text style={{ fontSize: 48 }}>🏪</Text>

@@ -1,6 +1,6 @@
 import type { Timestamp } from 'firebase/firestore';
 
-import type { ChavePreco, Pedido, Precos, ServicoPetShop, StatusPedido, TipoServico } from './types';
+import type { ChavePreco, Entrega, Pedido, Precos, ServicoPetShop, StatusPedido, TipoServico } from './types';
 
 export const TAXA_APP = 0.15;
 
@@ -27,25 +27,39 @@ export function hora(t: Timestamp | undefined) {
 export const servicoLabel: Record<TipoServico, { emoji: string; titulo: string }> = {
   passeio: { emoji: '🐕', titulo: 'Passeio' },
   transporte: { emoji: '🚗', titulo: 'Transporte Pet Shop' },
-  petsitter: { emoji: '🏠', titulo: 'Pet Sitter' },
+  petsitter: { emoji: '🏡', titulo: 'Hospedagem' },
 };
 
 export const chavePrecoLabel: Record<ChavePreco, string> = {
   passeio30: 'Passeio 30 min (e cada meia hora extra)',
   passeio60: 'Passeio 1 hora (cobrado por hora)',
   transporte: 'Transporte (ida e volta)',
-  petsitter: 'Visita de pet sitter',
+  petsitter: 'Diária de hospedagem (pet na sua casa)',
 };
 
 /** Até 3 pets no mesmo passeio ou visita de pet sitter (espelho de outrosOk em firestore.rules). */
 export const MAX_PETS = 3;
 export const servicoAceitaVariosPets = (t: TipoServico) => t === 'passeio' || t === 'petsitter';
 
-/** Valor com os pets a mais; null se o prestador não cobra (= não aceita) pet adicional. */
-export function valorComPets(base: number, precos: Precos | undefined, extras: number) {
+/**
+ * Valor com os pets a mais; null se o prestador não cobra (= não aceita) pet adicional.
+ * `vezes`: hospedagem cobra o pet a mais por diária.
+ */
+export function valorComPets(base: number, precos: Precos | undefined, extras: number, vezes = 1) {
   if (!extras) return base;
-  return precos?.petExtra ? base + precos.petExtra * extras : null;
+  return precos?.petExtra ? base + precos.petExtra * extras * vezes : null;
 }
+
+/** Hospedagem: de 1 a 30 diárias de 24 h (espelho de valorOk em firestore.rules). */
+export const MAX_DIARIAS = 30;
+export const diariasDe = (duracaoMin: number | null | undefined) => Math.min(MAX_DIARIAS, Math.max(1, Math.round((duracaoMin ?? 1440) / 1440)));
+export const textoDiarias = (n: number) => `${n} diária${n > 1 ? 's' : ''}`;
+
+/** Quem leva o pet até a casa do cuidador (hospedagem). */
+export const entregaLabel: Record<Entrega, string> = {
+  tutor: 'Eu levo e busco',
+  cuidador: 'Cuidador busca e devolve',
+};
 
 /** "Thor", "Thor e Mel", "Thor, Mel e Bob". */
 export function nomesPets(p: { pet: { nome: string }; outrosPets?: { nome: string }[] }) {
@@ -85,6 +99,10 @@ export interface Orcamento {
  * Passeio: horas × preço de 1 h + (meia hora extra ? preço de 30 min : 0). As regras refazem a conta.
  */
 export function orcamento(precos: Precos | undefined, tipo: TipoServico, duracaoMin?: number | null): Orcamento | null {
+  if (tipo === 'petsitter') {
+    const v = precos?.petsitter;
+    return v != null ? { valor: v * diariasDe(duracaoMin) } : null;
+  }
   if (tipo !== 'passeio') {
     const v = precos?.[tipo];
     return v != null ? { valor: v } : null;
@@ -144,8 +162,8 @@ export function statusLabel(status: StatusPedido, tipo: TipoServico) {
     aceito: 'Aceito',
     recusado: 'Recusado',
     expirado: 'Sem resposta',
-    a_caminho: 'Prestador a caminho',
-    em_andamento: tipo === 'petsitter' ? 'Cuidado em andamento' : 'Passeio em andamento',
+    a_caminho: tipo === 'petsitter' ? 'Indo buscar o pet' : 'Prestador a caminho',
+    em_andamento: tipo === 'petsitter' ? 'Hospedado com o cuidador' : 'Passeio em andamento',
     no_petshop: 'Chegou ao Pet Shop',
     servico_iniciado: 'Serviço iniciado',
     pronto_retorno: 'Pronto para retornar',
@@ -177,9 +195,14 @@ export const fluxoStatus: Record<TipoServico, StatusPedido[]> = {
   transporte: ['aguardando', 'aceito', 'a_caminho', 'no_petshop', 'servico_iniciado', 'pronto_retorno', 'retornando', 'concluido'],
 };
 
-export function proximoStatus(tipo: TipoServico, atual: StatusPedido): StatusPedido | null {
+/** Etapas deste pedido: na hospedagem em que o tutor leva o pet, não há "indo buscar". */
+export function fluxoDoPedido(p: Pick<Pedido, 'tipo' | 'entrega'>): StatusPedido[] {
+  return p.tipo === 'petsitter' && p.entrega === 'tutor' ? fluxoStatus.petsitter.filter((s) => s !== 'a_caminho') : fluxoStatus[p.tipo];
+}
+
+export function proximoStatus(p: Pick<Pedido, 'tipo' | 'entrega'>, atual: StatusPedido): StatusPedido | null {
   if (atual === 'aguardando') return null; // aceitar/recusar é decisão, não avanço
-  const fluxo = fluxoStatus[tipo];
+  const fluxo = fluxoDoPedido(p);
   const i = fluxo.indexOf(atual);
   return i >= 0 && i < fluxo.length - 1 ? fluxo[i + 1] : null;
 }

@@ -547,9 +547,59 @@ await ir('concluido', undefined, { pedidoId: idFoto });
 await mustFail('foto depois de concluído', () => addDoc(collection(db, 'pedidos', idFoto, 'fotos'), foto(joao)));
 await logout();
 
+// ---------- Hospedagem (na casa do cuidador, por diária) ----------
+{
+  const diaria = prestJoao.precos.petsitter;
+  const hosp = (extra = {}) => ({
+    tipo: 'petsitter', chavePreco: 'petsitter', diarias: 2, duracaoMin: 2880, entrega: 'tutor', valor: 2 * diaria, ...extra,
+  });
+  await login(demo('maria'));
+  await mustFail('hospedagem sem diárias (visita antiga)', () => {
+    const { diarias, entrega, ...antigo } = hosp({ duracaoMin: null, valor: diaria });
+    return criar(antigo);
+  });
+  await mustFail('2 diárias cobrando 1', () => criar(hosp({ valor: diaria })));
+  await mustFail('diárias e duração diferentes', () => criar(hosp({ duracaoMin: 1440 })));
+  await mustFail('hospedagem de 31 diárias', () => criar(hosp({ diarias: 31, duracaoMin: 31 * 1440, valor: 31 * diaria })));
+  await mustFail('entrega inventada', () => criar(hosp({ entrega: 'uber' })));
+  await mustFail('passeio com diárias', () => criar({ diarias: 1 }));
+  let idHosp;
+  await mustPass('hospedagem de 2 diárias, tutor leva', async () => {
+    idHosp = await criar(hosp());
+  });
+  await logout();
+  if (idHosp) {
+    await login(demo('joao'));
+    const endJoao = (await getDoc(doc(db, 'contacts', joao))).data()?.endereco ?? '';
+    await mustFail('aceite sem o endereço do cuidador', () => ir('aceito', undefined, { pedidoId: idHosp }));
+    await mustFail('aceite com endereço inventado', () => ir('aceito', undefined, { pedidoId: idHosp, campos: { enderecoCuidador: 'Rua Falsa, 123' } }));
+    await mustPass('aceite libera o endereço do cuidador', () => ir('aceito', undefined, { pedidoId: idHosp, campos: { enderecoCuidador: endJoao } }));
+    await mustFail('tutor leva: cuidador não sai "a caminho"', () => ir('a_caminho', undefined, { pedidoId: idHosp }));
+    await mustPass('cuidador recebe o pet (hospedado)', () => ir('em_andamento', undefined, { pedidoId: idHosp }));
+    await mustFail('cuidador muda o endereço depois', () => updateDoc(doc(db, 'pedidos', idHosp), { enderecoCuidador: 'Outra Rua, 1' }));
+    await mustFail('rotina do 2º dia já no 1º dia', () =>
+      setDoc(doc(db, 'pedidos', idHosp, 'diario', 'tarefa_1_0'), {
+        prestadorId: joao, tutorId: maria, tipo: 'tarefa', tarefa: 'x', status: 'feito', nota: '', criadoEm: serverTimestamp(),
+      }),
+    );
+    await logout();
+    await login(demo('maria'));
+    await mustPass('tutora lê o endereço do cuidador no pedido', async () => {
+      const p = (await getDoc(doc(db, 'pedidos', idHosp))).data();
+      if (p.enderecoCuidador !== endJoao) throw new Error('endereço diferente');
+    });
+    await logout();
+    await login(demo('joao'));
+    await mustPass('tutor buscou: cuidador conclui com check-out', () => ir('concluido', undefined, { pedidoId: idHosp }));
+    await logout();
+  }
+}
+
 // ---------- Diário de cuidados (pet sitter) ----------
 const ROTINA = ['Colocar comida', 'Trocar a água', 'Brincar'];
-const sitter = (extra = {}) => ({ tipo: 'petsitter', chavePreco: 'petsitter', duracaoMin: null, valor: prestJoao.precos.petsitter, ...extra });
+const sitter = (extra = {}) => ({
+  tipo: 'petsitter', chavePreco: 'petsitter', diarias: 1, duracaoMin: 1440, entrega: 'cuidador', valor: prestJoao.precos.petsitter, ...extra,
+});
 const diario = (pid) => collection(db, 'pedidos', pid, 'diario');
 const reg = (extra = {}) => ({ prestadorId: joao, tutorId: maria, tipo: 'alimentacao', nota: 'Comeu tudo', criadoEm: serverTimestamp(), ...extra });
 const tarefa = (i, extra = {}) => reg({ tipo: 'tarefa', tarefa: ROTINA[i], status: 'feito', nota: '', ...extra });
@@ -569,12 +619,14 @@ await mustFail('diário antes da visita começar', () => setDoc(doc(diario(idSit
 await ir('a_caminho', undefined, { pedidoId: idSitter });
 await checkIn(idSitter);
 await ir('em_andamento', undefined, { pedidoId: idSitter });
-await mustPass('cuidador marca item da rotina', () => setDoc(doc(diario(idSitter), 'tarefa_0'), tarefa(0)));
-await mustFail('cuidador remarca item da rotina', () => setDoc(doc(diario(idSitter), 'tarefa_0'), tarefa(0, { status: 'nao_feito', nota: 'Mudei de ideia' })));
-await mustFail('item não feito sem motivo', () => setDoc(doc(diario(idSitter), 'tarefa_1'), tarefa(1, { status: 'nao_feito' })));
-await mustPass('item não feito com motivo', () => setDoc(doc(diario(idSitter), 'tarefa_1'), tarefa(1, { status: 'nao_feito', nota: 'Sem água filtrada' })));
-await mustFail('item com texto diferente da rotina', () => setDoc(doc(diario(idSitter), 'tarefa_2'), tarefa(2, { tarefa: 'Dar banho' })));
-await mustFail('item fora da rotina', () => setDoc(doc(diario(idSitter), 'tarefa_5'), tarefa(0)));
+await mustFail('hospedagem marcando item sem o dia', () => setDoc(doc(diario(idSitter), 'tarefa_0'), tarefa(0)));
+await mustPass('cuidador marca item da rotina do dia', () => setDoc(doc(diario(idSitter), 'tarefa_0_0'), tarefa(0)));
+await mustFail('cuidador remarca item da rotina', () => setDoc(doc(diario(idSitter), 'tarefa_0_0'), tarefa(0, { status: 'nao_feito', nota: 'Mudei de ideia' })));
+await mustFail('item não feito sem motivo', () => setDoc(doc(diario(idSitter), 'tarefa_0_1'), tarefa(1, { status: 'nao_feito' })));
+await mustPass('item não feito com motivo', () => setDoc(doc(diario(idSitter), 'tarefa_0_1'), tarefa(1, { status: 'nao_feito', nota: 'Sem água filtrada' })));
+await mustFail('item com texto diferente da rotina', () => setDoc(doc(diario(idSitter), 'tarefa_0_2'), tarefa(2, { tarefa: 'Dar banho' })));
+await mustFail('item fora da rotina', () => setDoc(doc(diario(idSitter), 'tarefa_0_5'), tarefa(0)));
+await mustFail('item de um dia além das diárias', () => setDoc(doc(diario(idSitter), 'tarefa_1_0'), tarefa(0)));
 await mustPass('registro livre', () => addDoc(diario(idSitter), reg()));
 await mustFail('ocorrência sem descrição', () => addDoc(diario(idSitter), reg({ tipo: 'ocorrencia', nota: '' })));
 await mustFail('registro livre com tipo inventado', () => addDoc(diario(idSitter), reg({ tipo: 'banho' })));

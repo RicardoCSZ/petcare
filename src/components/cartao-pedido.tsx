@@ -7,12 +7,13 @@ import {
   brl,
   dataHora,
   dividirValor,
-  fluxoStatus,
+  fluxoDoPedido,
   nomesPets,
   prazoResposta,
   servicosDoPedido,
   statusLabel,
   textoServicosPetShop,
+  textoDiarias,
   textoDuracao,
 } from '@/lib/format';
 import type { Pedido, StatusPedido } from '@/lib/types';
@@ -26,7 +27,7 @@ export function tituloPedido(p: Pedido) {
     return p.servicoPetShop ? `${textoServicosPetShop(servicosDoPedido(p))} · ${p.pet.nome}` : `Transporte com ${p.pet.nome}`;
   }
   if (p.tipo === 'passeio') return `Passeio${p.duracaoMin ? ` de ${textoDuracao(p.duracaoMin)}` : ''} com ${pets}`;
-  return `Pet sitter com ${pets}`;
+  return `Hospedagem${p.diarias ? ` de ${textoDiarias(p.diarias)}` : ''} com ${pets}`;
 }
 
 /** Cartão de um pedido nas listas: pet com o ícone do serviço, quando, com quem, progresso e valor. */
@@ -35,7 +36,7 @@ export function CartaoPedido({ pedido, visao }: { pedido: Pedido; visao: 'tutor'
   const novoParaMim = pedido.status === 'aguardando' && visao === 'prestador';
   const emAndamento = ativo(pedido.status) && pedido.status !== 'aguardando';
   // Etapas depois do aceite (aguardando não conta como etapa).
-  const etapas: StatusPedido[] = fluxoStatus[pedido.tipo].filter((s) => s !== 'aguardando');
+  const etapas: StatusPedido[] = fluxoDoPedido(pedido).filter((s) => s !== 'aguardando');
   const etapa = etapas.indexOf(pedido.status);
   const prazo = pedido.status === 'aguardando' ? prazoResposta(pedido) : null;
   const avaliar = visao === 'tutor' && pedido.status === 'concluido' && !pedido.avaliado;

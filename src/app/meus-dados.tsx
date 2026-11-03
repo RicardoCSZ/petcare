@@ -59,13 +59,16 @@ function Formulario() {
   if (!user || !perfil) return <Redirect href="/" />;
 
   const chaves = servicos.flatMap((s) => chavesDoServico[s]);
+  // Hospedagem é na casa do cuidador: endereço completo (liberado ao tutor só no aceite).
+  const hospeda = prestador && servicos.includes('petsitter');
+  const enderecoCompleto = !prestador || hospeda;
 
   async function salvar() {
     setErro('');
     if (!nome.trim()) return setErro('Informe seu nome.');
     if (soDigitos(telefone).length < 10) return setErro('Informe um telefone com DDD.');
-    // Tutor: endereço completo (onde o pet é buscado). Prestador: só a região (perfil público).
-    const erroEndereco = validarEndereco(end, !prestador);
+    // Tutor: endereço completo (onde o pet é buscado). Prestador: só a região (perfil público), ou completo se hospeda.
+    const erroEndereco = validarEndereco(end, enderecoCompleto);
     if (erroEndereco) return setErro(erroEndereco);
 
     const precosCentavos: Precos = {};
@@ -115,7 +118,7 @@ function Formulario() {
             ...(!perfil?.agenda && { agenda: agendaPadrao }),
           }),
         },
-        prestador
+        prestador && !hospeda
           ? { telefone: telefone.trim(), cep: mascaraCep(end.cep) }
           : {
               telefone: telefone.trim(),
@@ -148,9 +151,11 @@ function Formulario() {
       <Campo rotulo="Nome" value={nome} onChangeText={setNome} />
       <Campo rotulo="Telefone (privado)" icone="call-outline" placeholder="(11) 90000-0000" value={telefone} onChangeText={(t) => setTelefone(mascaraTelefone(t))} keyboardType="phone-pad" />
       <Subtitulo>{prestador ? 'Onde você atende' : 'Seu endereço'}</Subtitulo>
-      <CamposEndereco valor={end} onChange={setEnd} completo={!prestador} />
+      <CamposEndereco valor={end} onChange={setEnd} completo={enderecoCompleto} />
       <Texto suave tamanho={13}>
-        {prestador
+        {hospeda
+          ? 'Tutores veem só o seu bairro e cidade. Na hospedagem em que o tutor leva o pet, o endereço completo é liberado a ele só depois que você aceitar.'
+          : prestador
           ? 'Tutores veem só o seu bairro e cidade.'
           : 'Rua, número e telefone só são mostrados ao prestador depois que ele aceitar um pedido seu. Os outros veem só o bairro.'}
       </Texto>
@@ -180,7 +185,7 @@ function Formulario() {
           {(servicos.includes('passeio') || servicos.includes('petsitter')) && (
             <>
               <Campo
-                rotulo="Pet adicional no mesmo passeio/visita (opcional)"
+                rotulo="Pet adicional no mesmo passeio/hospedagem (por diária, opcional)"
                 value={petExtra}
                 onChangeText={setPetExtra}
                 keyboardType="decimal-pad"

@@ -1,5 +1,5 @@
 import { auth } from './firebase';
-import { dataHora, nomesPets, servicosDoPedido, statusLabel, textoDuracao, textoServicosPetShop } from './format';
+import { dataHora, nomesPets, textoDiarias, servicosDoPedido, statusLabel, textoDuracao, textoServicosPetShop } from './format';
 import { notificar } from './notificacoes';
 import type { Pedido, StatusPedido } from './types';
 
@@ -7,10 +7,10 @@ import type { Pedido, StatusPedido } from './types';
 
 const primeiro = (nome: string) => nome.split(' ')[0];
 
-function descricao(p: Pick<Pedido, 'tipo' | 'pet' | 'outrosPets' | 'duracaoMin' | 'servicoPetShop' | 'servicosExtras'>) {
+function descricao(p: Pick<Pedido, 'tipo' | 'pet' | 'outrosPets' | 'duracaoMin' | 'servicoPetShop' | 'servicosExtras' | 'diarias'>) {
   if (p.tipo === 'passeio') return `Passeio${p.duracaoMin ? ` de ${textoDuracao(p.duracaoMin)}` : ''} com ${nomesPets(p)}`;
   if (p.tipo === 'transporte') return `${p.servicoPetShop ? textoServicosPetShop(servicosDoPedido(p)) : 'Transporte'} de ${p.pet.nome}`;
-  return `Pet sitter para ${nomesPets(p)}`;
+  return `Hospedagem${p.diarias ? ` de ${textoDiarias(p.diarias)}` : ''} para ${nomesPets(p)}`;
 }
 
 /** Tutor fez um pedido → prestador. */
@@ -39,7 +39,8 @@ const textoParaTutor: Partial<Record<StatusPedido, (p: Pedido) => string>> = {
   recusado: (p) => `${primeiro(p.prestadorNome)} não pode atender. Toque para ver outros prestadores livres no mesmo horário.`,
   expirado: (p) => `${primeiro(p.prestadorNome)} não respondeu a tempo: ${descricao(p).toLowerCase()}. Toque para ver outros prestadores livres.`,
   a_caminho: (p) => `${primeiro(p.prestadorNome)} está a caminho para buscar ${p.pet.nome}.`,
-  em_andamento: (p) => (p.tipo === 'petsitter' ? `${primeiro(p.prestadorNome)} começou a cuidar de ${p.pet.nome}.` : `${p.pet.nome} saiu para passear! 🐕`),
+  em_andamento: (p) =>
+    p.tipo === 'petsitter' ? `${p.pet.nome} chegou na casa de ${primeiro(p.prestadorNome)}. Hospedagem começou 🏡` : `${p.pet.nome} saiu para passear! 🐕`,
   no_petshop: (p) => `${p.pet.nome} chegou ao ${p.petShopNome ?? 'pet shop'}.`,
   servico_iniciado: (p) => `O serviço de ${p.pet.nome} começou no pet shop.`,
   pronto_retorno: (p) => `${p.pet.nome} está pronto para voltar.`,

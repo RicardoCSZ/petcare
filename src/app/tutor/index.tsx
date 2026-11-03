@@ -22,7 +22,7 @@ import type { Pedido, Pet, TipoServico } from '@/lib/types';
 const servicos: Record<TipoServico, { titulo: string; desc: string; rota: Href; icone: (cor: string) => ReactNode }> = {
   passeio: { titulo: 'Passear com meu pet', desc: 'Passeadores avaliados, perto de você', rota: '/solicitar/passeio', icone: (c) => <IconePasseioAnimado cor={c} tamanho={60} /> },
   transporte: { titulo: 'Levar ao Pet Shop', desc: 'Ida e volta seguras', rota: '/solicitar/petshop', icone: (c) => <IconeTransporteAnimado cor={c} /> },
-  petsitter: { titulo: 'Cuidar em casa', desc: 'Pet sitter de confiança', rota: '/solicitar/petsitter', icone: (c) => <IconePetSitterAnimado cor={c} /> },
+  petsitter: { titulo: 'Hospedagem', desc: 'Na casa de um cuidador', rota: '/solicitar/petsitter', icone: (c) => <IconePetSitterAnimado cor={c} /> },
 };
 
 function abrirServico(tipo: TipoServico) {

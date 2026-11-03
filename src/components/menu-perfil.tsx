@@ -47,9 +47,9 @@ export function MenuPerfil() {
   const inicioMes = new Date();
   inicioMes.setDate(1);
   inicioMes.setHours(0, 0, 0, 0);
-  // Horas de serviço concluído neste mês (pet sitter e transporte contam 1 h, como na agenda).
+  // Horas de serviço concluído neste mês (transporte conta 1 h; hospedagem fica fora: são dias, não horas de trabalho).
   const minutosMes = concluidos
-    .filter((p) => p.agendadoPara.toMillis() >= inicioMes.getTime())
+    .filter((p) => p.agendadoPara.toMillis() >= inicioMes.getTime() && !p.diarias)
     .reduce((soma, p) => soma + (p.duracaoMin ?? 60), 0);
 
   const numeros = prestador

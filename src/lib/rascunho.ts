@@ -6,10 +6,10 @@ import { localizarEndereco } from './geo';
 import { novoSerieId, resumoSerie } from './serie';
 import { criarPedido } from './api';
 import { db } from './firebase';
-import { brl, dividirValor, nomesPets, orcamento, precoServicos, servicoLabel, servicosDoPedido, textoDuracao, textoServicosPetShop, valorComPets } from './format';
+import { brl, diariasDe, dividirValor, entregaLabel, nomesPets, orcamento, textoDiarias, precoServicos, servicoLabel, servicosDoPedido, textoDuracao, textoServicosPetShop, valorComPets } from './format';
 import { confirm, notify } from './notify';
 import { limparModelo } from './repetir';
-import type { Contato, Perfil, Pet, PetShop, ServicoPetShop, TipoServico } from './types';
+import type { Contato, Entrega, Perfil, Pet, PetShop, ServicoPetShop, TipoServico } from './types';
 
 /**
  * Pedido em montagem, compartilhado entre "Solicitar …" e "Escolher prestador".
@@ -32,6 +32,8 @@ export interface Rascunho {
   servicosExtras?: ServicoPetShop[];
   /** Pet sitter: rotina da visita. */
   rotina?: string[];
+  /** Hospedagem: quem leva o pet (o endereço só é pedido quando o cuidador busca). */
+  entrega?: Entrega;
   /** Pedido recusado/expirado que este substitui (outro prestador, mesmos dados). */
   substituiDe?: string;
   /** "Repetir pedido": prestador do pedido original, destacado na escolha. */
@@ -53,7 +55,8 @@ export const limparRascunho = () => {
 /** Preço que este prestador cobra pelo rascunho atual (null = não atende essa variação). */
 export function precoDo(prestador: Perfil, r: Rascunho) {
   const base = orcamento(prestador.precos, r.tipo, r.duracaoMin)?.valor;
-  return base == null ? null : valorComPets(base, prestador.precos, r.outrosPetIds?.length ?? 0);
+  const vezes = r.tipo === 'petsitter' ? diariasDe(r.duracaoMin) : 1;
+  return base == null ? null : valorComPets(base, prestador.precos, r.outrosPetIds?.length ?? 0, vezes);
 }
 
 /**
@@ -86,12 +89,16 @@ export async function enviarRascunho(tutor: Perfil, contato: Contato | null, pre
   const ok = await confirm(
     serie ? 'Confirmar passeios' : 'Confirmar pedido',
     (serie ? `${resumoSerie(datas)}.\n${brl(valor)} por passeio, total ${brl(valor * datas.length)}. ` : '') +
-      `${servicoLabel[r.tipo].titulo}${r.tipo === 'passeio' && r.duracaoMin ? ` de ${textoDuracao(r.duracaoMin)}` : ''} para ${nomesPets({ pet, outrosPets })} com ${prestador.nome}: ${brl(valor)}` +
+      `${servicoLabel[r.tipo].titulo}${r.tipo === 'passeio' && r.duracaoMin ? ` de ${textoDuracao(r.duracaoMin)}` : ''}${
+        r.tipo === 'petsitter' ? ` de ${textoDiarias(diariasDe(r.duracaoMin))} (${entregaLabel[r.entrega ?? 'cuidador'].toLowerCase()})` : ''
+      } para ${nomesPets({ pet, outrosPets })} com ${prestador.nome}: ${brl(valor)}` +
       ` (prestador recebe ${brl(repasse)}, taxa do app ${brl(app)}).` +
       (petShop && r.servicoPetShop
         ? `\nNo pet shop (pago no local): ${textoServicosPetShop(servicosDoPedido(r))}, ${brl(precoServicos(petShop.servicos, servicosDoPedido(r)) ?? 0)}.`
         : '') +
-      '\n\nSeu endereço e telefone só são liberados depois que o prestador aceitar.',
+      (r.tipo === 'petsitter' && r.entrega === 'tutor'
+        ? '\n\nO endereço do cuidador é liberado para você depois que ele aceitar.'
+        : '\n\nSeu endereço e telefone só são liberados depois que o prestador aceitar.'),
     serie ? `Enviar ${datas.length} pedidos` : 'Enviar pedido',
   );
   if (!ok) return null;
@@ -108,6 +115,7 @@ export async function enviarRascunho(tutor: Perfil, contato: Contato | null, pre
     servicoPetShop: r.servicoPetShop ?? null,
     servicosExtras: r.servicosExtras,
     rotina: r.rotina,
+    entrega: r.entrega,
     substituiDe: r.substituiDe,
     endereco: r.endereco,
     observacoes: r.observacoes,

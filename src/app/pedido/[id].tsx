@@ -27,7 +27,7 @@ import {
   brl,
   dataHora,
   dividirValor,
-  fluxoStatus,
+  fluxoDoPedido,
   hora,
   podeCancelar,
   prazoResposta,
@@ -35,6 +35,7 @@ import {
   servicosDoPedido,
   statusDesfeitos,
   statusLabel,
+  textoDiarias,
   textoServicosPetShop,
 } from '@/lib/format';
 import { useWatch } from '@/lib/hooks';
@@ -63,7 +64,7 @@ function mensagem(p: Pedido) {
     aguardando: 'Aguardando o prestador aceitar',
     aceito: 'Pedido aceito!',
     a_caminho: `Indo buscar ${pet}`,
-    em_andamento: p.tipo === 'petsitter' ? `Cuidando de ${pet}` : `${pet} está passeando!`,
+    em_andamento: p.tipo === 'petsitter' ? `${pet} está hospedado` : `${pet} está passeando!`,
     no_petshop: `${pet} chegou ao Pet Shop`,
     servico_iniciado: 'Serviço em andamento',
     pronto_retorno: `${pet} está pronto para voltar`,
@@ -78,7 +79,7 @@ function mensagem(p: Pedido) {
 
 /** Linha do tempo numerada (tela 9). */
 function LinhaDoTempo({ p }: { p: Pedido }) {
-  const fluxo: StatusPedido[] = fluxoStatus[p.tipo].filter((s) => s !== 'aguardando');
+  const fluxo: StatusPedido[] = fluxoDoPedido(p).filter((s) => s !== 'aguardando');
   const atual = fluxo.indexOf(p.status);
   return (
     <View>
@@ -175,7 +176,7 @@ export default function DetalhePedido() {
   if (!pedido) return <Tela><Texto>Pedido não encontrado.</Texto></Tela>;
 
   const souPrestador = user?.uid === pedido.prestadorId;
-  const prox = proximoStatus(pedido.tipo, pedido.status);
+  const prox = proximoStatus(pedido, pedido.status);
   const shop = petShops?.find((s) => s.id === pedido.petShopId);
 
   async function ir(para: StatusPedido, pergunta?: string) {
@@ -203,7 +204,10 @@ export default function DetalhePedido() {
     try {
       await mudarStatus(pedido!, para);
     } catch (e) {
-      if (e instanceof Error && e.message === 'sem-crlv') {
+      if (e instanceof Error && e.message === 'sem-endereco') {
+        notify('Seu endereço', 'Nesta hospedagem o tutor leva o pet até você. Cadastre seu endereço em Meus dados para aceitar.');
+        router.push('/meus-dados');
+      } else if (e instanceof Error && e.message === 'sem-crlv') {
         notify('CNH e CRLV', 'Para aceitar transportes, envie a CNH e o documento do carro (CRLV) e aguarde a aprovação.');
         router.push('/documentos');
       } else notify('Erro', 'Não foi possível atualizar o pedido.');
@@ -250,10 +254,13 @@ Se você já está no endereço, continue. O tutor verá essa distância.`,
   }
 
   async function concluirComCheckOut() {
-    if (!(await confirm('Concluir', `Devolveu ${pedido!.pet.nome} em casa? Vamos registrar o check-out.`, 'Concluir'))) return;
+    // Hospedagem em que o tutor busca: a entrega é na casa do cuidador, sem conferir o GPS com o endereço do tutor.
+    const tutorBusca = pedido!.tipo === 'petsitter' && pedido!.entrega === 'tutor';
+    const pergunta = tutorBusca ? `${pedido!.tutorNome.split(' ')[0]} já buscou ${pedido!.pet.nome}?` : `Devolveu ${pedido!.pet.nome} em casa? Vamos registrar o check-out.`;
+    if (!(await confirm('Concluir', pergunta, 'Concluir'))) return;
     setOcupado(true);
     try {
-      const v = await conferirLocal('Check-out');
+      const v = tutorBusca ? { distanciaM: null, precisaoM: null } : await conferirLocal('Check-out');
       if (v) await mudarStatus(pedido!, 'concluido', (b) => checkOutNoBatch(b, pedido!, v));
     } catch {
       notify('Erro', 'Não foi possível concluir.');
@@ -312,13 +319,23 @@ Se você já está no endereço, continue. O tutor verá essa distância.`,
           />
         ) : prox === 'concluido' ? (
           <Botao
-            titulo={`Devolvi ${pedido.pet.nome}: check-out e concluir`}
+            titulo={pedido.tipo === 'petsitter' && pedido.entrega === 'tutor' ? `${pedido.pet.nome} foi buscado: concluir` : `Devolvi ${pedido.pet.nome}: check-out e concluir`}
             icone={<Ionicons name="location" size={18} color="#fff" />}
             carregando={ocupado}
             onPress={concluirComCheckOut}
           />
         ) : (
-          <Botao titulo={acaoPrestador[prox] ?? statusLabel(prox, pedido.tipo)} carregando={ocupado} onPress={() => ir(prox)} />
+          <Botao
+            titulo={
+              pedido.tipo === 'petsitter' && prox === 'em_andamento'
+                ? pedido.entrega === 'tutor'
+                  ? `Recebi ${pedido.pet.nome}: começar hospedagem`
+                  : `Peguei ${pedido.pet.nome}: começar hospedagem`
+                : (acaoPrestador[prox] ?? statusLabel(prox, pedido.tipo))
+            }
+            carregando={ocupado}
+            onPress={() => ir(prox)}
+          />
         ))}
         {tutorPodeCancelar && (
           <Botao
@@ -414,7 +431,10 @@ Se você já está no endereço, continue. O tutor verá essa distância.`,
       <Cartao>
         <Subtitulo>{tituloPedido(pedido)}</Subtitulo>
         <Texto suave tamanho={13}>
-          {dataHora(pedido.agendadoPara)} · {souPrestador ? `você recebe ${brl(dividirValor(pedido.valor).prestador)}` : `total ${brl(pedido.valor)}`}
+          {pedido.tipo === 'petsitter' && pedido.diarias
+            ? `Entrada ${dataHora(pedido.agendadoPara)} · saída ${dataHora(fimDoServico(pedido.agendadoPara.toDate(), pedido.duracaoMin))} (${textoDiarias(pedido.diarias)})`
+            : dataHora(pedido.agendadoPara)}{' '}
+          · {souPrestador ? `você recebe ${brl(dividirValor(pedido.valor).prestador)}` : `total ${brl(pedido.valor)}`}
         </Texto>
         <View style={{ height: 8 }} />
         {pedido.status === 'aguardando' && prazoResposta(pedido) !== null && (
@@ -494,8 +514,35 @@ Se você já está no endereço, continue. O tutor verá essa distância.`,
         </Cartao>
       ) : null}
 
+      {/* Hospedagem com o tutor levando: o endereço do cuidador, liberado no aceite. */}
+      {pedido.tipo === 'petsitter' && pedido.entrega === 'tutor' && ativo(pedido.status) && (
+        <Cartao>
+          <Pressable
+            disabled={!pedido.enderecoCuidador}
+            onPress={() => pedido.enderecoCuidador && abrirNoMapa(pedido.enderecoCuidador)}
+            accessibilityRole="link"
+            style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
+            <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: cores.roxoClaro, alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name="home" size={18} color={cores.roxo} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: cores.textoSuave }}>
+                {souPrestador ? 'O TUTOR TRAZ O PET ATÉ VOCÊ' : 'LEVE O PET ATÉ A CASA DO CUIDADOR'}
+              </Text>
+              <Text style={{ color: cores.texto, fontSize: 15, lineHeight: 21 }}>
+                {pedido.enderecoCuidador ?? 'Endereço liberado quando o cuidador aceitar'}
+              </Text>
+              {pedido.enderecoCuidador ? (
+                <Text style={{ color: cores.primaria, fontSize: 13, fontWeight: '700', marginTop: 2 }}>Abrir no mapa</Text>
+              ) : null}
+            </View>
+            {pedido.enderecoCuidador ? <Ionicons name="navigate-outline" size={20} color={cores.primaria} /> : null}
+          </Pressable>
+        </Cartao>
+      )}
+
       {/* Onde: endereço completo depois do aceite; antes, só a região (bairro). */}
-      {ativo(pedido.status) && (
+      {ativo(pedido.status) && !(pedido.tipo === 'petsitter' && pedido.entrega === 'tutor') && (
         <Cartao>
           <Pressable
             onPress={() => abrirNoMapa(privado?.endereco || pedido.bairro)}
@@ -506,7 +553,7 @@ Se você já está no endereço, continue. O tutor verá essa distância.`,
               <Ionicons name="location" size={18} color={cores.primaria} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 12, fontWeight: '700', color: cores.textoSuave }}>{pedido.tipo === 'transporte' ? 'BUSCAR O PET EM' : 'ONDE'}</Text>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: cores.textoSuave }}>{pedido.tipo === 'transporte' ? 'BUSCAR O PET EM' : pedido.tipo === 'petsitter' ? 'BUSCAR E DEVOLVER O PET EM' : 'ONDE'}</Text>
               <Text style={{ color: cores.texto, fontSize: 15, lineHeight: 21 }}>{privado?.endereco || pedido.bairro}</Text>
               <Text style={{ color: cores.primaria, fontSize: 13, fontWeight: '700', marginTop: 2 }}>
                 {privado?.endereco ? 'Abrir no mapa' : souPrestador ? 'Endereço completo após aceitar · ver região' : 'Ver região no mapa'}

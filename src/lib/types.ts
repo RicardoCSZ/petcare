@@ -3,6 +3,9 @@ import type { Timestamp } from 'firebase/firestore';
 export type Papel = 'tutor' | 'prestador' | 'petshop';
 export type TipoServico = 'passeio' | 'transporte' | 'petsitter';
 /** Chave do preço no perfil do prestador; as regras conferem o valor do pedido por ela. */
+/** Hospedagem: quem leva o pet até a casa do cuidador (e busca de volta). */
+export type Entrega = 'tutor' | 'cuidador';
+
 export type ChavePreco = 'passeio30' | 'passeio60' | 'transporte' | 'petsitter';
 /** Valores em centavos. */
 export type Precos = Partial<Record<ChavePreco, number>> & {
@@ -218,6 +221,12 @@ export interface Pedido {
   substituiDe?: string;
   /** Pet sitter: rotina da visita escolhida pelo tutor (vira o checklist do diário). */
   rotina?: string[];
+  /** Hospedagem (petsitter, na casa do cuidador): nº de diárias de 24 h (duracaoMin = diarias × 1440). */
+  diarias?: number;
+  /** Hospedagem: quem leva e busca o pet. Ausente em pedidos antigos (= cuidador). */
+  entrega?: Entrega;
+  /** Hospedagem com o tutor levando: endereço do cuidador, gravado no aceite (só as partes leem). */
+  enderecoCuidador?: string;
   /** Com pagamentos ligados: situação da cobrança (só o servidor escreve). */
   pagamento?: 'pendente' | 'pago' | 'falhou' | 'cancelado' | 'estornando' | 'estornado';
   /** Transporte aceito: carro do motorista (do CRLV aprovado), para o tutor conferir na busca. */

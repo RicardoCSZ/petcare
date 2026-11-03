@@ -19,7 +19,7 @@ const FILTROS: { valor: Filtro; rotulo: string }[] = [
   { valor: 'todos', rotulo: 'Todos' },
   { valor: 'passeio', rotulo: 'Passeio' },
   { valor: 'transporte', rotulo: 'Pet Shop' },
-  { valor: 'petsitter', rotulo: 'Pet sitter' },
+  { valor: 'petsitter', rotulo: 'Hospedagem' },
 ];
 
 const mesmoDia = (a: Date, b: Date) => a.toDateString() === b.toDateString();
@@ -181,7 +181,7 @@ function Vazio({ aba, filtrado }: { aba: Aba; filtrado: boolean }) {
         {filtrado ? 'Nada com esse filtro' : aba === 'andamento' ? 'Nenhum serviço em andamento' : 'Seu histórico está vazio'}
       </Text>
       <Text style={{ color: cores.textoSuave, textAlign: 'center', lineHeight: 20 }}>
-        {aba === 'andamento' ? 'Peça um passeio, transporte ou pet sitter e acompanhe tudo por aqui.' : 'Os serviços concluídos e cancelados aparecem aqui.'}
+        {aba === 'andamento' ? 'Peça um passeio, transporte ou hospedagem e acompanhe tudo por aqui.' : 'Os serviços concluídos e cancelados aparecem aqui.'}
       </Text>
       {aba === 'andamento' && !filtrado && <Botao titulo="Pedir um serviço" onPress={() => router.push('/tutor')} />}
     </View>

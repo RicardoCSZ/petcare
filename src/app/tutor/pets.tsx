@@ -167,7 +167,7 @@ function CartaoPetGrande({ pet, pedidos }: { pet: Pet; pedidos: Pedido[] }) {
           <Acao icone="document-text-outline" texto="Ver ficha" onPress={() => router.push(`/pet/${pet.id}`)} />
           <Acao
             icone={pet.especie === 'cachorro' ? 'walk' : 'home'}
-            texto={pet.especie === 'cachorro' ? 'Pedir passeio' : 'Pedir pet sitter'}
+            texto={pet.especie === 'cachorro' ? 'Pedir passeio' : 'Pedir hospedagem'}
             destaque
             onPress={() => {
               limparModelo();

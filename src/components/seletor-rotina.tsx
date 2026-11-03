@@ -32,13 +32,13 @@ export function SeletorRotina({ valor, onChange }: { valor: string[]; onChange: 
     <Cartao style={{ gap: 10 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Ionicons name="list-outline" size={18} color={cores.roxo} />
-        <Text style={{ flex: 1, fontWeight: '800', color: cores.texto }}>Rotina da visita</Text>
+        <Text style={{ flex: 1, fontWeight: '800', color: cores.texto }}>Rotina de cada dia</Text>
         <Text style={{ fontSize: 12, color: cores.textoSuave }}>
           {valor.length}/{MAX_ROTINA}
         </Text>
       </View>
       <Texto suave tamanho={13}>
-        O cuidador marca cada item como feito durante a visita, e você acompanha pelo diário.
+        O cuidador marca cada item como feito, todos os dias da hospedagem, e você acompanha pelo diário (como um prontuário).
       </Texto>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {opcoes.map((item) => {

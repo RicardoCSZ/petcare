@@ -42,7 +42,7 @@ export default function EscolherPrestador() {
   const motivo = (p: Perfil) => {
     const dele = ocupacoes.filter((o) => o.prestadorId === p.id);
     for (const d of datas) {
-      const m = verificarDisponibilidade(p.agenda, dele, d, fimDoServico(d, r.duracaoMin));
+      const m = verificarDisponibilidade(p.agenda, dele, d, fimDoServico(d, r.duracaoMin), r.tipo === 'petsitter');
       if (m) return m;
     }
     return null;

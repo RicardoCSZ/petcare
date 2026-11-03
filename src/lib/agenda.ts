@@ -72,20 +72,25 @@ export const motivoIndisponivel: Record<Indisponivel, string> = {
 /**
  * Verifica se o prestador atende de `inicio` a `fim`. Null = disponível.
  * O serviço precisa caber inteiro dentro da faixa do dia e não pode sobrepor outra ocupação.
+ * `variosDias` (hospedagem): basta a entrada e a saída caírem no horário de atendimento dos seus dias.
  */
 export function verificarDisponibilidade(
   agenda: Agenda | undefined | null,
   ocupacoes: Ocupacao[],
   inicio: Date,
   fim: Date,
+  variosDias = false,
 ): Indisponivel | null {
   if (!agenda) return 'sem-agenda';
-  if (agenda.bloqueios.includes(dataISO(inicio))) return 'folga';
-  const faixa = agenda.semana[String(inicio.getDay()) as keyof Agenda['semana']];
-  if (!faixa) return 'nao-atende-dia';
-  const ini = inicio.getHours() * 60 + inicio.getMinutes();
-  const dur = (fim.getTime() - inicio.getTime()) / 60_000;
-  if (ini < minutos(faixa.inicio) || ini + dur > minutos(faixa.fim)) return 'fora-horario';
+  const pontas = variosDias ? [inicio, fim] : [inicio];
+  for (const d of pontas) {
+    if (agenda.bloqueios.includes(dataISO(d))) return 'folga';
+    const faixa = agenda.semana[String(d.getDay()) as keyof Agenda['semana']];
+    if (!faixa) return 'nao-atende-dia';
+    const m = d.getHours() * 60 + d.getMinutes();
+    const dur = variosDias ? 0 : (fim.getTime() - inicio.getTime()) / 60_000;
+    if (m < minutos(faixa.inicio) || m + dur > minutos(faixa.fim)) return 'fora-horario';
+  }
   const a = inicio.getTime();
   const b = fim.getTime();
   if (ocupacoes.some((o) => o.inicio.toMillis() < b && o.fim.toMillis() > a)) return 'ocupado';

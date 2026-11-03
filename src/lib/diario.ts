@@ -69,7 +69,26 @@ export interface RegistroDiario {
   criadoEm?: Timestamp;
 }
 
-export const idTarefa = (i: number) => `tarefa_${i}`;
+/** Visita única: tarefa_{i}. Hospedagem: tarefa_{dia}_{i}, a rotina se repete a cada dia (espelho de firestore.rules). */
+export const idTarefa = (i: number, dia?: number | null) => (dia == null ? `tarefa_${i}` : `tarefa_${dia}_${i}`);
+
+/** Hospedagem: rotina marcada por dia. */
+export const rotinaPorDia = (p: Pick<Pedido, 'diarias'>) => !!p.diarias;
+
+/** Início da contagem dos dias: quando o pet chegou (antes disso, o horário agendado). */
+const inicioHospedagem = (p: Pick<Pedido, 'agendadoPara' | 'tempos'>) => (p.tempos.em_andamento ?? p.agendadoPara).toMillis();
+
+/** Dia da hospedagem (0 = chegada do pet) em `agora`, entre o primeiro e o último. */
+export function diaDaHospedagem(p: Pick<Pedido, 'diarias' | 'agendadoPara' | 'tempos'>, agora: number) {
+  const d = Math.floor((agora - inicioHospedagem(p)) / 86_400_000);
+  return Math.min(Math.max(d, 0), Math.max((p.diarias ?? 1) - 1, 0));
+}
+
+/** "Dia 2 · 04/11" */
+export function rotuloDia(p: Pick<Pedido, 'agendadoPara' | 'tempos'>, dia: number) {
+  const d = new Date(inicioHospedagem(p) + dia * 86_400_000);
+  return `Dia ${dia + 1} · ${d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}`;
+}
 
 export function watchDiario(pedidoId: string, cb: (r: RegistroDiario[]) => void) {
   return onSnapshot(
@@ -82,9 +101,9 @@ export function watchDiario(pedidoId: string, cb: (r: RegistroDiario[]) => void)
 const primeiro = (nome: string) => nome.split(' ')[0];
 
 /** Marca um item da rotina. Não feito avisa o tutor na hora. */
-export async function marcarTarefa(p: Pedido, i: number, status: 'feito' | 'nao_feito', motivo = '') {
+export async function marcarTarefa(p: Pedido, i: number, status: 'feito' | 'nao_feito', motivo = '', dia: number | null = null) {
   const tarefa = p.rotina![i];
-  await setDoc(doc(db, 'pedidos', p.id, 'diario', idTarefa(i)), {
+  await setDoc(doc(db, 'pedidos', p.id, 'diario', idTarefa(i, dia)), {
     prestadorId: p.prestadorId,
     tutorId: p.tutorId,
     tipo: 'tarefa',
@@ -98,7 +117,7 @@ export async function marcarTarefa(p: Pedido, i: number, status: 'feito' | 'nao_
       p.tutorId,
       'diario',
       {
-        titulo: `Não feito: ${tarefa}`,
+        titulo: `Não feito${dia != null ? ` (dia ${dia + 1})` : ''}: ${tarefa}`,
         corpo: `${primeiro(p.prestadorNome)}${motivo.trim() ? `: ${motivo.trim()}` : ' não conseguiu fazer este item.'}`.slice(0, 180),
         url: `/diario/${p.id}`,
       },
@@ -127,8 +146,8 @@ export async function registrar(p: Pedido, tipo: Exclude<TipoRegistro, 'tarefa'>
 }
 
 /** Situação de cada item da rotina: feito, não feito ou pendente. */
-export function situacaoRotina(p: Pick<Pedido, 'rotina'>, registros: RegistroDiario[]) {
+export function situacaoRotina(p: Pick<Pedido, 'rotina'>, registros: RegistroDiario[], dia: number | null = null) {
   const porId = new Map(registros.map((r) => [r.id, r]));
-  const itens = (p.rotina ?? []).map((tarefa, i) => ({ i, tarefa, registro: porId.get(idTarefa(i)) }));
+  const itens = (p.rotina ?? []).map((tarefa, i) => ({ i, tarefa, registro: porId.get(idTarefa(i, dia)) }));
   return { itens, feitos: itens.filter((x) => x.registro?.status === 'feito').length, total: itens.length };
 }

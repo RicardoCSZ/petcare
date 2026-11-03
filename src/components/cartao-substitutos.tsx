@@ -51,6 +51,7 @@ export function CartaoSubstitutos({ pedido }: { pedido: Pedido }) {
     servicoPetShop: pedido.servicoPetShop ?? undefined,
     servicosExtras: pedido.servicosExtras,
     rotina: pedido.rotina,
+    entrega: pedido.entrega,
     substituiDe: pedido.id,
   };
   const doPedido = pets.filter((p) => p.id === pedido.petId || pedido.outrosPetIds?.includes(p.id));
@@ -65,6 +66,7 @@ export function CartaoSubstitutos({ pedido }: { pedido: Pedido }) {
           ocupacoes.filter((o) => o.prestadorId === p.id),
           quando,
           fimDoServico(quando, pedido.duracaoMin),
+          pedido.tipo === 'petsitter',
         ),
     )
     .sort(
@@ -73,7 +75,7 @@ export function CartaoSubstitutos({ pedido }: { pedido: Pedido }) {
     );
 
   async function pedir(p: Perfil) {
-    if (!r.endereco) {
+    if (!r.endereco && r.entrega !== 'tutor') {
       notify('Endereço', 'Cadastre seu endereço em Meus dados para pedir.');
       return router.push('/meus-dados');
     }

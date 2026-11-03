@@ -34,10 +34,13 @@ export function SeletorDataHora({
   valor,
   onChange,
   duracaoMin = 60,
+  hospedagem = false,
 }: {
   valor: Date | null;
   onChange: (d: Date | null) => void;
   duracaoMin?: number;
+  /** Vários dias: mostra entrada e saída em vez de "das … às …". */
+  hospedagem?: boolean;
 }) {
   const [dia, setDia] = useState<Date>(() => {
     const d = new Date(valor ?? primeiroHorario());
@@ -65,9 +68,9 @@ export function SeletorDataHora({
 
   return (
     <View style={{ gap: 10 }}>
-      <Rotulo>Quando?</Rotulo>
+      <Rotulo>{hospedagem ? 'Dia da entrada' : 'Quando?'}</Rotulo>
       <Calendario valor={dia} onChange={setDia} />
-      <Rotulo>Horário de início</Rotulo>
+      <Rotulo>{hospedagem ? 'Horário da entrada' : 'Horário de início'}</Rotulo>
       <SeletorHora valor={hora} onChange={setHora} />
       {cedoDemais ? (
         <Text style={{ color: cores.perigo, textAlign: 'center', fontSize: 13 }}>
@@ -76,10 +79,19 @@ export function SeletorDataHora({
       ) : (
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
           <Ionicons name="time-outline" size={16} color={cores.primaria} />
-          <Text style={{ color: cores.texto }}>
-            {diaTexto}, das <Text style={{ fontWeight: '700' }}>{fmt(inicio)}</Text> às{' '}
-            <Text style={{ fontWeight: '700' }}>{fmt(fim)}</Text>
-          </Text>
+          {hospedagem ? (
+            <Text style={{ color: cores.texto, textAlign: 'center' }}>
+              Entrada {diaTexto} às <Text style={{ fontWeight: '700' }}>{fmt(inicio)}</Text> · saída{' '}
+              <Text style={{ fontWeight: '700' }}>
+                {d2(fim)}/{pad(fim.getMonth() + 1)} às {fmt(fim)}
+              </Text>
+            </Text>
+          ) : (
+            <Text style={{ color: cores.texto }}>
+              {diaTexto}, das <Text style={{ fontWeight: '700' }}>{fmt(inicio)}</Text> às{' '}
+              <Text style={{ fontWeight: '700' }}>{fmt(fim)}</Text>
+            </Text>
+          )}
         </View>
       )}
     </View>

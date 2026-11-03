@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
 import { Botao, Carregando, Tela, Texto, cores, raio } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
@@ -10,9 +10,12 @@ import {
   MAX_NOTA,
   STATUS_DIARIO,
   TIPOS_LIVRES,
+  diaDaHospedagem,
   marcarTarefa,
   pedeTexto,
   registrar,
+  rotinaPorDia,
+  rotuloDia,
   situacaoRotina,
   tipoRegistro,
   watchDiario,
@@ -46,6 +49,9 @@ export default function Diario() {
   const [salvando, setSalvando] = useState(false);
   const [marcando, setMarcando] = useState<number | null>(null);
   const [pulando, setPulando] = useState<{ i: number; motivo: string } | null>(null);
+  const [agora] = useState(() => Date.now());
+  /** Hospedagem: dia escolhido nas abas (null = hoje). */
+  const [diaEscolhido, setDiaEscolhido] = useState<number | null>(null);
 
   if (pedido === undefined || !registros || !user) return <Carregando />;
   if (!pedido) {
@@ -58,7 +64,11 @@ export default function Diario() {
 
   const souPrestador = user.uid === pedido.prestadorId;
   const podeRegistrar = souPrestador && STATUS_DIARIO.includes(pedido.status);
-  const { itens, feitos, total } = situacaoRotina(pedido, registros);
+  const porDia = rotinaPorDia(pedido);
+  // Até hoje (ou o último dia, depois de concluída): dias futuros ainda não se marcam.
+  const hoje = porDia ? (pedido.status === 'concluido' ? (pedido.diarias ?? 1) - 1 : diaDaHospedagem(pedido, agora)) : 0;
+  const dia = porDia ? Math.min(diaEscolhido ?? hoje, hoje) : null;
+  const { itens, feitos, total } = situacaoRotina(pedido, registros, dia);
   const livres = registros.filter((r) => r.tipo !== 'tarefa');
   const primeiroNome = (souPrestador ? pedido.tutorNome : pedido.prestadorNome).split(' ')[0];
 
@@ -66,7 +76,7 @@ export default function Diario() {
     if (status === 'nao_feito' && !motivo.trim()) return notify('Informe o motivo', `${primeiroNome} verá o motivo.`);
     setMarcando(i);
     try {
-      await marcarTarefa(pedido!, i, status, motivo);
+      await marcarTarefa(pedido!, i, status, motivo, dia);
       setPulando(null);
     } catch {
       notify('Erro', 'Não foi possível registrar.');
@@ -95,16 +105,50 @@ export default function Diario() {
     <Tela>
       <Texto suave>
         {souPrestador
-          ? `Marque a rotina e registre o que fizer na visita. ${primeiroNome} acompanha em tempo real.`
-          : `O que ${primeiroNome} fez na visita com ${pedido.pet.nome}, em tempo real.`}
+          ? `Marque a rotina ${porDia ? 'de cada dia' : ''} e registre o que fizer. ${primeiroNome} acompanha em tempo real.`
+          : `O que ${primeiroNome} fez com ${pedido.pet.nome}, em tempo real.`}
       </Texto>
+
+      {/* Hospedagem: um checklist por dia, como o prontuário */}
+      {porDia && total > 0 && hoje > 0 && (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ flexGrow: 0 }}>
+          {Array.from({ length: hoje + 1 }, (_, d) => {
+            const ativo = d === dia;
+            const r = situacaoRotina(pedido, registros, d);
+            const completo = r.feitos === r.total;
+            return (
+              <Pressable
+                key={d}
+                onPress={() => setDiaEscolhido(d)}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: ativo }}
+                style={{
+                  paddingHorizontal: 12,
+                  paddingVertical: 8,
+                  borderRadius: 12,
+                  borderWidth: 1.5,
+                  borderColor: ativo ? cores.roxo : cores.borda,
+                  backgroundColor: ativo ? cores.roxoClaro : '#fff',
+                  alignItems: 'center',
+                }}>
+                <Text style={{ fontWeight: '700', fontSize: 13, color: ativo ? cores.roxo : cores.texto }}>{rotuloDia(pedido, d)}</Text>
+                <Text style={{ fontSize: 11, color: completo ? cores.sucesso : cores.textoSuave }}>
+                  {completo ? '✓ completo' : `${r.feitos}/${r.total}`}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      )}
 
       {/* Checklist da rotina */}
       {total > 0 && (
         <View style={{ backgroundColor: '#fff', borderRadius: raio.g, padding: 14, gap: 12, borderWidth: 1, borderColor: cores.borda }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Ionicons name="list-outline" size={18} color={cores.roxo} />
-            <Text style={{ flex: 1, fontWeight: '800', color: cores.texto }}>Rotina da visita</Text>
+            <Text style={{ flex: 1, fontWeight: '800', color: cores.texto }}>
+              {porDia && dia != null ? `Rotina · ${dia === hoje && pedido.status !== 'concluido' ? 'hoje' : rotuloDia(pedido, dia).toLowerCase()}` : 'Rotina da visita'}
+            </Text>
             <Text style={{ fontWeight: '800', color: feitos === total ? cores.sucesso : cores.textoSuave }}>
               {feitos}/{total}
             </Text>
