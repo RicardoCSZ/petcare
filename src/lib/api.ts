@@ -208,6 +208,8 @@ export interface NovoPedido {
   servicosExtras?: ServicoPetShop[];
   /** Pet sitter: itens da visita. */
   rotina?: string[];
+  /** Pedido recusado/expirado que este substitui. */
+  substituiDe?: string;
   /** Endereço do serviço (padrão: o do cadastro). Vai para pedidoPrivado. */
   endereco: string;
   observacoes: string;
@@ -259,6 +261,7 @@ export async function criarPedido(n: NovoPedido) {
     servicoPetShop: n.servicoPetShop,
     ...(extras.length && { servicosExtras: extras }),
     ...(n.tipo === 'petsitter' && n.rotina?.length && { rotina: n.rotina }),
+    ...(n.substituiDe && { substituiDe: n.substituiDe }),
     valorPetShop,
     status: 'aguardando',
     tempos: { aguardando: serverTimestamp() },

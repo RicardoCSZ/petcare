@@ -47,12 +47,21 @@ export async function excluirConta(user: User) {
   const perfil = await getDoc(doc(db, 'users', uid));
   if (perfil.data()?.verificado) await updateDoc(perfil.ref, { verificado: false });
 
-  const [pets, privados, reviews, notificacoes] = await Promise.all([
+  const [pets, privados, reviews, notificacoes, chamados] = await Promise.all([
     getDocs(query(collection(db, 'pets'), where('donoId', '==', uid))),
     getDocs(query(collection(db, 'pedidoPrivado'), where('tutorId', '==', uid))),
     getDocs(query(collection(db, 'reviews'), where('tutorId', '==', uid))),
     getDocs(query(collection(db, 'notificacoes'), where('paraUid', '==', uid))),
+    getDocs(query(collection(db, 'suporte'), where('uid', '==', uid))),
   ]);
+  // Chamados do suporte: mensagens primeiro (as regras leem o chamado para autorizar).
+  await Promise.all(
+    chamados.docs.map(async (c) => {
+      const msgs = await getDocs(collection(db, 'suporte', c.id, 'mensagens'));
+      await Promise.all(msgs.docs.map((m) => deleteDoc(m.ref)));
+      await deleteDoc(c.ref);
+    }),
+  );
 
   // Um por vez em paralelo (não em lote): várias regras leem o pedido, e um lote estouraria o limite de leituras.
   await Promise.all([

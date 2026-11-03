@@ -181,6 +181,8 @@ export interface Pedido {
   /** Serviços a mais no mesmo pet shop (além de servicoPetShop); valorPetShop é a soma de todos. */
   servicosExtras?: ServicoPetShop[];
   valorPetShop: number | null;
+  /** Pedido recusado/expirado que este substitui (outro prestador). */
+  substituiDe?: string;
   /** Pet sitter: rotina da visita escolhida pelo tutor (vira o checklist do diário). */
   rotina?: string[];
   /** Com pagamentos ligados: situação da cobrança (só o servidor escreve). */

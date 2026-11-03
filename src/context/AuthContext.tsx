@@ -5,6 +5,7 @@ import { watchContato, watchIsAdmin, watchPerfil } from '@/lib/api';
 import { auth } from '@/lib/firebase';
 import { sairDoGoogle } from '@/lib/googleAuth';
 import { identificarUsuario } from '@/lib/monitoramento';
+import { limparLembretes } from '@/lib/lembretes';
 import { desregistrarPush } from '@/lib/push';
 import type { Contato, Perfil } from '@/lib/types';
 
@@ -73,6 +74,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         loading: !authReady || !ready,
         logout: async () => {
           if (user) await desregistrarPush(user.uid);
+          await limparLembretes();
           await signOut(auth);
           await sairDoGoogle();
         },

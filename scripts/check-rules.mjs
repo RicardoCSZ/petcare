@@ -615,6 +615,60 @@ await login(demo('ana'));
 await mustFail('terceiro lê recebedor de outro', () => getDoc(doc(db, 'recebedores', joao)));
 await logout();
 
+// ---------- Suporte ----------
+const chamadoBase = (uid, extra = {}) => ({
+  uid, nome: 'Maria Souza', papel: 'tutor', categoria: 'pedido', assunto: 'Teste das regras', status: 'aberto',
+  ultimaMensagem: 'Olá', ultimoDe: 'usuario', criadoEm: serverTimestamp(), atualizadoEm: serverTimestamp(), ...extra,
+});
+const abrir = (uid, extra) => {
+  const ref = doc(collection(db, 'suporte'));
+  const b = writeBatch(db);
+  b.set(ref, chamadoBase(uid, extra));
+  b.set(doc(collection(ref, 'mensagens')), { de: 'usuario', autorId: uid, texto: 'Olá, preciso de ajuda', criadoEm: serverTimestamp() });
+  return b.commit().then(() => ref.id);
+};
+await login(demo('maria'));
+let idChamado;
+await mustFail('chamado já respondido', () => abrir(maria, { status: 'respondido' }));
+await mustFail('chamado em nome de outro', () => abrir(joao));
+await mustPass('tutora abre chamado', async () => {
+  idChamado = await abrir(maria);
+});
+await mustPass('tutora responde no chamado', async () => {
+  await addDoc(collection(db, 'suporte', idChamado, 'mensagens'), { de: 'usuario', autorId: maria, texto: 'Mais detalhes', criadoEm: serverTimestamp() });
+  await updateDoc(doc(db, 'suporte', idChamado), { status: 'aberto', ultimaMensagem: 'Mais detalhes', ultimoDe: 'usuario', atualizadoEm: serverTimestamp() });
+});
+await mustFail('tutora se responde como equipe', () =>
+  addDoc(collection(db, 'suporte', idChamado, 'mensagens'), { de: 'equipe', autorId: maria, texto: 'Resolvido!', criadoEm: serverTimestamp() }),
+);
+await mustFail('tutora marca como respondido', () =>
+  updateDoc(doc(db, 'suporte', idChamado), { status: 'respondido', ultimoDe: 'equipe', ultimaMensagem: 'x', atualizadoEm: serverTimestamp() }),
+);
+await logout();
+await login(demo('ana'));
+await mustFail('terceiro lê chamado', () => getDoc(doc(db, 'suporte', idChamado)));
+await mustFail('terceiro lê mensagens do chamado', () => getDocs(collection(db, 'suporte', idChamado, 'mensagens')));
+await logout();
+await login(demo('admin'));
+await mustPass('admin vê a fila', () => getDocs(query(collection(db, 'suporte'), where('status', '==', 'aberto'))));
+await mustPass('equipe responde', async () => {
+  await addDoc(collection(db, 'suporte', idChamado, 'mensagens'), { de: 'equipe', autorId: admin, texto: 'Estamos vendo', criadoEm: serverTimestamp() });
+  await updateDoc(doc(db, 'suporte', idChamado), { status: 'respondido', ultimaMensagem: 'Estamos vendo', ultimoDe: 'equipe', atualizadoEm: serverTimestamp() });
+});
+await mustFail('equipe escreve como usuário', () =>
+  addDoc(collection(db, 'suporte', idChamado, 'mensagens'), { de: 'usuario', autorId: admin, texto: 'x', criadoEm: serverTimestamp() }),
+);
+await logout();
+await login(demo('maria'));
+await mustPass('tutora encerra o chamado', () => updateDoc(doc(db, 'suporte', idChamado), { status: 'encerrado', atualizadoEm: serverTimestamp() }));
+await mustPass('tutora apaga o chamado (exclusão de conta)', async () => {
+  const msgs = await getDocs(collection(db, 'suporte', idChamado, 'mensagens'));
+  await Promise.all(msgs.docs.map((d) => deleteDoc(d.ref)));
+  await deleteDoc(doc(db, 'suporte', idChamado));
+});
+await mustFail('pedido com substituiDe gigante', () => criar({ substituiDe: 'x'.repeat(41) }));
+await logout();
+
 // ---------- Central de notificações ----------
 const notif = (de, para, extra = {}) => ({
   paraUid: para, deUid: de, tipo: 'diario', titulo: 'Teste das regras', corpo: 'Aviso de teste', url: `/pedido/${idSitter}`,

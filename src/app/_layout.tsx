@@ -90,6 +90,9 @@ function Navegacao() {
           <Stack.Screen name="diario/[id]" options={{ title: 'Diário de cuidados' }} />
           <Stack.Screen name="notificacoes" options={{ title: 'Notificações' }} />
           <Stack.Screen name="recebimento" options={{ title: 'Receber pelo app' }} />
+          <Stack.Screen name="suporte/index" options={{ title: 'Fale com a gente' }} />
+          <Stack.Screen name="suporte/[id]" options={{ title: 'Chamado' }} />
+          <Stack.Screen name="admin-suporte" options={{ title: 'Fila do suporte' }} />
           <Stack.Screen name="admin-problemas" options={{ title: 'Problemas relatados' }} />
           <Stack.Screen name="ajuda" options={{ title: 'Central de ajuda' }} />
           <Stack.Screen name="configuracoes" options={{ title: 'Configurações' }} />

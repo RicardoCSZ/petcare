@@ -435,13 +435,14 @@ service cloud.firestore {
         let pet = get(doc_('pets', d.petId)).data;
         return d.keys().hasOnly(['tipo', 'tutorId', 'tutorNome', 'prestadorId', 'prestadorNome', 'petId', 'pet', 'bairro',
                                  'agendadoPara', 'duracaoMin', 'chavePreco', 'valor', 'petShopId', 'petShopNome',
-                                 'servicoPetShop', 'servicosExtras', 'valorPetShop', 'rotina', 'status', 'tempos', 'avaliado', 'observacoes',
+                                 'servicoPetShop', 'servicosExtras', 'valorPetShop', 'rotina', 'substituiDe', 'status', 'tempos', 'avaliado', 'observacoes',
                                  'horas', 'meias', 'serieId', 'outrosPetIds', 'outrosPets'])
           && outrosOk(d, prest)
           && rotinaOk(d)
           // Transporte só com motorista de CNH e CRLV aprovados.
           && (d.tipo != 'transporte' || prest.get('transporteOk', false) == true)
           && d.get('serieId', '') is string && d.get('serieId', '').size() <= 40
+          && d.get('substituiDe', '') is string && d.get('substituiDe', '').size() <= 40
           && d.get('observacoes', '') is string && d.get('observacoes', '').size() <= 500
           && d.tutorId == me() && d.prestadorId != me()
           && tutor.papel == 'tutor' && d.tutorNome == tutor.nome
@@ -761,6 +762,47 @@ service cloud.firestore {
       allow read: if signedIn() && me() == uid;
     }
 
+    // ---------- Suporte (Fale com a gente) ----------
+    // Chamado entre quem abriu e a equipe (admins). Espelho de src/lib/suporte.ts.
+    match /suporte/{id} {
+      allow read: if signedIn() && (resource.data.uid == me() || isAdmin());
+      allow create: if signedIn() && request.resource.data.uid == me()
+        && request.resource.data.keys().hasOnly(['uid', 'nome', 'papel', 'categoria', 'assunto', 'status', 'ultimaMensagem', 'ultimoDe', 'criadoEm', 'atualizadoEm'])
+        && request.resource.data.nome is string && request.resource.data.nome.size() <= 80
+        && request.resource.data.papel in ['tutor', 'prestador']
+        && request.resource.data.categoria in ['pedido', 'pagamento', 'conta', 'prestador', 'sugestao', 'outro']
+        && request.resource.data.assunto is string && request.resource.data.assunto.size() >= 3 && request.resource.data.assunto.size() <= 80
+        && request.resource.data.ultimaMensagem is string && request.resource.data.ultimaMensagem.size() <= 140
+        && request.resource.data.status == 'aberto' && request.resource.data.ultimoDe == 'usuario'
+        && request.resource.data.criadoEm == request.time && request.resource.data.atualizadoEm == request.time;
+      allow update: if signedIn()
+        && changed().hasOnly(['status', 'ultimaMensagem', 'ultimoDe', 'atualizadoEm'])
+        && request.resource.data.atualizadoEm == request.time
+        && request.resource.data.ultimaMensagem is string && request.resource.data.ultimaMensagem.size() <= 140
+        && ((resource.data.uid == me()
+              && ((request.resource.data.status == 'aberto' && request.resource.data.ultimoDe == 'usuario')
+                  || (request.resource.data.status == 'encerrado' && !changed().hasAny(['ultimaMensagem', 'ultimoDe']))))
+            || (isAdmin() && resource.data.uid != me()
+                && ((request.resource.data.status == 'respondido' && request.resource.data.ultimoDe == 'equipe')
+                    || (request.resource.data.status == 'encerrado' && !changed().hasAny(['ultimaMensagem', 'ultimoDe'])))));
+      // Exclusão da conta (LGPD): o dono apaga os próprios chamados.
+      allow delete: if signedIn() && resource.data.uid == me();
+
+      match /mensagens/{mid} {
+        function chamado() {
+          return getAfter(doc_('suporte', id)).data;
+        }
+        allow read: if signedIn() && (get(doc_('suporte', id)).data.uid == me() || isAdmin());
+        allow create: if signedIn() && request.resource.data.autorId == me()
+          && request.resource.data.keys().hasOnly(['de', 'autorId', 'texto', 'criadoEm'])
+          && request.resource.data.criadoEm == request.time
+          && request.resource.data.texto is string && request.resource.data.texto.size() > 0 && request.resource.data.texto.size() <= 2000
+          && ((chamado().uid == me() && request.resource.data.de == 'usuario')
+              || (isAdmin() && chamado().uid != me() && request.resource.data.de == 'equipe'));
+        allow delete: if signedIn() && get(doc_('suporte', id)).data.uid == me();
+      }
+    }
+
     // ---------- Central de notificações ----------
     // Mesmo texto do push (src/lib/notificacoes.ts). Quem gera o evento grava para a outra parte
     // de um pedido ou conversa em comum (ou é admin); só o destinatário lê, marca como lida ou apaga.
@@ -776,7 +818,7 @@ service cloud.firestore {
       function notificacaoOk(d) {
         return d.keys().hasOnly(['paraUid', 'deUid', 'tipo', 'titulo', 'corpo', 'url', 'lida', 'criadoEm', 'pedidoId', 'conversaId'])
           && d.deUid == me() && d.paraUid is string && d.paraUid != me()
-          && d.tipo in ['novo_pedido', 'status', 'cancelado', 'mensagem', 'foto', 'checkin', 'diario', 'avaliacao', 'documento', 'problema', 'pagamento']
+          && d.tipo in ['novo_pedido', 'status', 'cancelado', 'mensagem', 'foto', 'checkin', 'diario', 'avaliacao', 'documento', 'problema', 'pagamento', 'suporte']
           && d.titulo is string && d.titulo.size() > 0 && d.titulo.size() <= 80
           && d.corpo is string && d.corpo.size() <= 300
           && d.url is string && d.url.matches('/.*') && d.url.size() <= 100

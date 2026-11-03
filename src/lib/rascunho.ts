@@ -32,6 +32,8 @@ export interface Rascunho {
   servicosExtras?: ServicoPetShop[];
   /** Pet sitter: rotina da visita. */
   rotina?: string[];
+  /** Pedido recusado/expirado que este substitui (outro prestador, mesmos dados). */
+  substituiDe?: string;
   /** "Repetir pedido": prestador do pedido original, destacado na escolha. */
   prestadorPreferido?: { id: string; nome: string };
 }
@@ -106,6 +108,7 @@ export async function enviarRascunho(tutor: Perfil, contato: Contato | null, pre
     servicoPetShop: r.servicoPetShop ?? null,
     servicosExtras: r.servicosExtras,
     rotina: r.rotina,
+    substituiDe: r.substituiDe,
     endereco: r.endereco,
     observacoes: r.observacoes,
   };

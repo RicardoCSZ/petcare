@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
 
@@ -94,9 +95,10 @@ export default function Ajuda() {
           </Pressable>
         ))}
       </View>
+      <Botao titulo="Falar com o suporte" icone={<Ionicons name="help-buoy-outline" size={18} color="#fff" />} onPress={() => router.push('/suporte')} />
       <Botao
-        titulo="Falar com o suporte"
-        variante="secundario"
+        titulo="Mandar e-mail"
+        variante="claro"
         icone={<Ionicons name="mail-outline" size={18} color={cores.primaria} />}
         onPress={() => Linking.openURL(`mailto:${EMAIL_SUPORTE}?subject=${encodeURIComponent('Ajuda PetCare')}`)}
       />

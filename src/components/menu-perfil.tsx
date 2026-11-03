@@ -12,6 +12,7 @@ import { ativo } from '@/lib/format';
 import { useWatch } from '@/lib/hooks';
 import { confirm } from '@/lib/notify';
 import { watchProblemasPendentes } from '@/lib/problemas';
+import { watchChamadosAbertos, watchMeusChamados } from '@/lib/suporte';
 import type { Pedido } from '@/lib/types';
 import { docsObrigatorios, watchDocsPendentes, watchMeusDocs } from '@/lib/verificacao';
 
@@ -32,6 +33,8 @@ export function MenuPerfil() {
   const docs = useWatch(watchMeusDocs, uid && prestador ? [uid] : null) ?? [];
   const docsPendentes = useWatch(watchDocsPendentes, isAdmin ? [] : null) ?? [];
   const problemas = useWatch(watchProblemasPendentes, isAdmin ? [] : null) ?? [];
+  const chamadosAbertos = useWatch(watchChamadosAbertos, isAdmin ? [] : null) ?? [];
+  const respondidos = (useWatch(watchMeusChamados, uid ? [uid] : null) ?? []).filter((c) => c.status === 'respondido').length;
 
   if (!perfil || !uid) return null;
 
@@ -154,9 +157,25 @@ export function MenuPerfil() {
             cor: cores.perigo,
             badge: problemas.length,
           },
+          {
+            icone: 'help-buoy-outline',
+            titulo: 'Fila do suporte',
+            sub: chamadosAbertos.length ? `${chamadosAbertos.length} aguardando resposta` : 'Nada pendente',
+            rota: '/admin-suporte',
+            cor: cores.azul,
+            badge: chamadosAbertos.length,
+          },
         ] as Item[])
       : []),
-    { icone: 'help-circle-outline', titulo: 'Central de ajuda', sub: 'Dúvidas frequentes e contato', rota: '/ajuda' },
+    { icone: 'help-circle-outline', titulo: 'Central de ajuda', sub: 'Dúvidas frequentes', rota: '/ajuda' },
+    {
+      icone: 'help-buoy-outline',
+      titulo: 'Fale com a gente',
+      sub: respondidos ? `${respondidos} resposta(s) da equipe` : 'Abrir um chamado com o suporte',
+      rota: '/suporte',
+      cor: cores.azul,
+      badge: respondidos,
+    },
     { icone: 'chatbubbles-outline', titulo: 'Conversas', sub: 'Chat com tutores e prestadores', rota: '/conversas', cor: cores.roxo },
     { icone: 'document-lock-outline', titulo: 'Termos e privacidade', sub: 'Regras de uso e como tratamos seus dados', rota: '/termos' },
     { icone: 'settings-outline', titulo: 'Configurações', sub: 'Senha, notificações e conta', rota: '/configuracoes', cor: cores.textoSuave },

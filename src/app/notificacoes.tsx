@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router, type Href } from 'expo-router';
+import { Redirect, router, type Href } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
@@ -35,10 +35,11 @@ function grupo(n: Notificacao, agora: number) {
 
 /** Central de notificações: os mesmos avisos que chegam por push, com lida / não lida. */
 export default function Notificacoes() {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   const lista = useWatch(watchNotificacoes, user ? [user.uid] : null);
   const [filtro, setFiltro] = useState<Filtro>('todas');
   const [agora] = useState(() => Date.now());
+  if (!loading && !user) return <Redirect href="/" />;
   if (!lista) return <Carregando />;
 
   const naoLidas = lista.filter((n) => !n.lida).length;

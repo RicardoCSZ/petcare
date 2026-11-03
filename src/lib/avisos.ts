@@ -35,8 +35,8 @@ export function avisarNovaSerie(prestadorId: string, tutorNome: string, petNome:
 /** Mensagem curta para o tutor a cada etapa do serviço. */
 const textoParaTutor: Partial<Record<StatusPedido, (p: Pedido) => string>> = {
   aceito: (p) => `${primeiro(p.prestadorNome)} aceitou: ${descricao(p)}.`,
-  recusado: (p) => `${primeiro(p.prestadorNome)} não pode atender. Escolha outro prestador.`,
-  expirado: (p) => `${primeiro(p.prestadorNome)} não respondeu a tempo: ${descricao(p).toLowerCase()}. Escolha outro prestador.`,
+  recusado: (p) => `${primeiro(p.prestadorNome)} não pode atender. Toque para ver outros prestadores livres no mesmo horário.`,
+  expirado: (p) => `${primeiro(p.prestadorNome)} não respondeu a tempo: ${descricao(p).toLowerCase()}. Toque para ver outros prestadores livres.`,
   a_caminho: (p) => `${primeiro(p.prestadorNome)} está a caminho para buscar ${p.pet.nome}.`,
   em_andamento: (p) => (p.tipo === 'petsitter' ? `${primeiro(p.prestadorNome)} começou a cuidar de ${p.pet.nome}.` : `${p.pet.nome} saiu para passear! 🐕`),
   no_petshop: (p) => `${p.pet.nome} chegou ao ${p.petShopNome ?? 'pet shop'}.`,
