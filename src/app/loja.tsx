@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
-import { Image, Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, Text, TextInput, View } from 'react-native';
 
 import { CamposEndereco } from '@/components/campos-endereco';
+import { CapaAjustavel } from '@/components/capa-ajustavel';
 import { EditorSemana } from '@/components/editor-semana';
 import { SeletorFoto } from '@/components/seletor-foto';
 import { Botao, Campo, Carregando, Erro, Tela, Texto, cores, raio, type NomeIcone } from '@/components/ui';
@@ -13,7 +14,7 @@ import { salvarPerfil } from '@/lib/api';
 import { enderecoVazio, validarEndereco, type Endereco } from '@/lib/cep';
 import { brl, mascaraTelefone, servicoPetShopLabel } from '@/lib/format';
 import { useWatch } from '@/lib/hooks';
-import { PRECO_MAX, SERVICOS_LOJA, STATUS_LOJA, cnpjValido, formatarCnpj, salvarLoja, watchMinhaLoja } from '@/lib/lojas';
+import { PRECO_MAX, SERVICOS_LOJA, STATUS_LOJA, ajustarFotoLoja, cnpjValido, formatarCnpj, salvarLoja, watchMinhaLoja } from '@/lib/lojas';
 import { confirm, notify } from '@/lib/notify';
 import type { PetShop, ServicoPetShop } from '@/lib/types';
 
@@ -60,11 +61,11 @@ export default function MinhaLoja() {
         </View>
       </View>
 
+      {loja.foto ? <CapaAjustavel uri={loja.foto} ajuste={loja.fotoAjuste} onSalvar={(a) => ajustarFotoLoja(loja.id, a)} /> : null}
+
       <View style={{ backgroundColor: '#fff', borderRadius: raio.g, borderWidth: 1, borderColor: cores.borda, padding: 14, gap: 8 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          {loja.foto ? (
-            <Image source={{ uri: loja.foto }} style={{ width: 56, height: 56, borderRadius: 14 }} accessibilityLabel={`Foto de ${loja.nome}`} />
-          ) : (
+          {loja.foto ? null : (
             <View style={{ width: 56, height: 56, borderRadius: 14, backgroundColor: cores.azulClaro, alignItems: 'center', justifyContent: 'center' }}>
               <Ionicons name="storefront" size={26} color={cores.azul} />
             </View>

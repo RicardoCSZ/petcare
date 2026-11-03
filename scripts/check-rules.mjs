@@ -706,6 +706,8 @@ await logout();
 await login(demo('loja'));
 await mustPass('dono muda preço sem nova análise', () => updateDoc(lojaRef, { servicos: { banho: 5500, unhas: 2000 } }));
 await mustPass('dono troca a foto sem nova análise', () => updateDoc(lojaRef, { foto: 'data:image/jpeg;base64,AAAA' }));
+await mustPass('dono ajusta o enquadramento da foto', () => updateDoc(lojaRef, { fotoAjuste: { x: 0.4, y: 0.6, zoom: 1.6 } }));
+await mustFail('enquadramento fora do limite', () => updateDoc(lojaRef, { fotoAjuste: { x: 2, y: 0.5, zoom: 9 } }));
 await mustFail('dono muda o nome mantendo aprovada', () => updateDoc(lojaRef, { nome: 'Outra Loja' }));
 await mustPass('dono muda o nome e volta para análise', () => updateDoc(lojaRef, { nome: 'Outra Loja', status: 'pendente' }));
 await mustPass('dono apaga a loja', () => deleteDoc(lojaRef));

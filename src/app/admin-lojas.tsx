@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Redirect } from 'expo-router';
 import { useState } from 'react';
-import { Image, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
+import { FotoAjustada } from '@/components/foto-ajustavel';
 import { Botao, Campo, Carregando, Linha, Tela, Texto, cores, raio } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
 import { brl, dataHora, servicoPetShopLabel } from '@/lib/format';
@@ -50,7 +51,9 @@ function CartaoLoja({ loja }: { loja: PetShop }) {
     <View style={{ backgroundColor: '#fff', borderRadius: raio.g, borderWidth: 1, borderColor: cores.borda, padding: 14, gap: 8 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         {loja.foto ? (
-          <Image source={{ uri: loja.foto }} style={{ width: 44, height: 44, borderRadius: 12 }} accessibilityLabel={`Foto de ${loja.nome}`} />
+          <View style={{ width: 44, height: 44, borderRadius: 12, overflow: 'hidden' }} accessibilityLabel={`Foto de ${loja.nome}`}>
+            <FotoAjustada uri={loja.foto} ajuste={loja.fotoAjuste} />
+          </View>
         ) : (
           <Ionicons name="storefront" size={24} color={cores.azul} />
         )}

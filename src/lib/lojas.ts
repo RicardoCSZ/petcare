@@ -4,7 +4,7 @@ import { resumoAgenda } from './agenda';
 import { enderecoTexto, type Endereco } from './cep';
 import { db } from './firebase';
 import { notificar } from './notificacoes';
-import type { Agenda, PetShop, ServicoPetShop } from './types';
+import type { Agenda, AjusteFoto, PetShop, ServicoPetShop } from './types';
 
 /**
  * Pet shop que se cadastra sozinho: petShops/{uid do dono}. Entra "pendente"; o admin aprova
@@ -69,6 +69,8 @@ export async function salvarLoja(uid: string, d: DadosLoja, atual: PetShop | nul
     descricao: d.descricao.trim(),
     semana: d.semana,
     foto: d.foto,
+    // Foto nova: enquadramento volta ao centro.
+    ...(d.foto !== (atual?.foto ?? null) && { fotoAjuste: null }),
     horario: resumoAgenda({ semana: d.semana, bloqueios: [] }),
     servicos: d.servicos,
     atualizadoEm: serverTimestamp(),
@@ -84,6 +86,12 @@ export async function salvarLoja(uid: string, d: DadosLoja, atual: PetShop | nul
     ...(reanalisar && { status: 'pendente', motivo: deleteField() }),
   });
   return reanalisar ? ('pendente' as const) : (atual.status ?? 'aprovado');
+}
+
+/** Enquadramento da foto da loja (não manda para nova análise). */
+export function ajustarFotoLoja(uid: string, a: AjusteFoto) {
+  const r = (v: number) => Math.round(v * 1000) / 1000;
+  return updateDoc(doc(db, 'petShops', uid), { fotoAjuste: { x: r(a.x), y: r(a.y), zoom: r(a.zoom) }, atualizadoEm: serverTimestamp() });
 }
 
 /** Admin aprova ou recusa (com motivo) e avisa o dono. */

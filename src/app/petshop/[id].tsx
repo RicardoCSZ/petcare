@@ -2,8 +2,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Image, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
+import { CapaAjustavel } from '@/components/capa-ajustavel';
+import { FotoAjustada } from '@/components/foto-ajustavel';
 import { Botao, Carregando, Nota, Subtitulo, Tela, Texto, cores, type NomeIcone } from '@/components/ui';
 import { notify } from '@/lib/notify';
 import { watchPetShops } from '@/lib/api';
@@ -57,7 +59,7 @@ export default function DetalhePetShop() {
         />
       }>
       {shop.foto ? (
-        <Image source={{ uri: shop.foto }} style={{ height: 170, borderRadius: 18 }} resizeMode="cover" accessibilityLabel={`Foto de ${shop.nome}`} />
+        <CapaAjustavel uri={shop.foto} ajuste={shop.fotoAjuste} altura={170} />
       ) : (
         <LinearGradient colors={[cores.azulClaro, '#CFE0FA']} style={{ height: 150, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}>
           <Ionicons name="storefront" size={72} color={cores.azul} />
@@ -65,7 +67,7 @@ export default function DetalhePetShop() {
       )}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: -40, paddingHorizontal: 8 }}>
         <View style={{ width: 64, height: 64, borderRadius: 16, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: cores.borda, overflow: 'hidden' }}>
-          {shop.foto ? <Image source={{ uri: shop.foto }} style={{ width: 64, height: 64 }} /> : <Ionicons name="paw" size={32} color={cores.perigo} />}
+          {shop.foto ? <FotoAjustada uri={shop.foto} ajuste={shop.fotoAjuste} /> : <Ionicons name="paw" size={32} color={cores.perigo} />}
         </View>
       </View>
       <View style={{ gap: 4 }}>
