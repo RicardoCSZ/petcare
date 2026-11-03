@@ -73,6 +73,17 @@ export default function DetalhePetShop() {
             {shop.endereco}
           </Texto>
         </View>
+        {shop.horario ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <Ionicons name="time-outline" size={14} color={cores.textoSuave} />
+            <Texto suave tamanho={13}>
+              {shop.horario}
+            </Texto>
+          </View>
+        ) : null}
+        {shop.descricao ? (
+          <Text style={{ color: cores.texto, lineHeight: 20, marginTop: 4 }}>{shop.descricao}</Text>
+        ) : null}
       </View>
 
       <View style={{ gap: 2 }}>

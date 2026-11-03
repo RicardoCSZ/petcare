@@ -42,7 +42,7 @@ const SEM_MENU = ['/', '/login', '/cadastro', '/papel'];
 export function useMostrarMenu() {
   const { user, perfil, loading } = useAuth();
   const caminho = usePathname();
-  return !loading && !!user && !!perfil?.papel && !!perfil.onboarded && !SEM_MENU.includes(caminho);
+  return !loading && !!user && !!perfil?.papel && perfil.papel !== 'petshop' && !!perfil.onboarded && !SEM_MENU.includes(caminho);
 }
 
 function ativo(item: Item, caminho: string, itens: Item[]) {
@@ -59,7 +59,8 @@ export function MenuInferior() {
   const baixo = useSafeAreaInsets().bottom;
   const conversas = useWatch(watchConversas, user ? [user.uid] : null);
   const naoLidas = user ? (conversas ?? []).filter((c) => naoLida(c, user.uid)).length : 0;
-  if (!perfil?.papel) return null;
+  // Pet shop tem só a tela Minha loja (sem menu inferior).
+  if (!perfil?.papel || perfil.papel === 'petshop') return null;
   const itens = ITENS[perfil.papel];
 
   return (

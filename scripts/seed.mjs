@@ -111,6 +111,10 @@ if (!jaTemPet) {
 }
 console.log('tutor', demo('maria'));
 
+// Dono de pet shop (cadastra a própria loja; os testes das regras usam esta conta)
+await conta(demo('loja'), 'petshop', 'Loja Teste', { bairro: 'Pinheiros', cidade: 'São Paulo', uf: 'SP' }, { telefone: '(11) 97777-6666' });
+console.log('pet shop', demo('loja'));
+
 // Admin (o papel de admin vem do documento admins/{uid}, criado no console)
 const admin = await conta(demo('admin'), 'tutor', 'Admin PetApp', { bairro: 'Centro', cidade: 'São Paulo' }, { telefone: '', endereco: '' });
 if ((await getDoc(doc(admin.db, 'admins', admin.uid))).exists()) {

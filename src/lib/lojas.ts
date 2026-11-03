@@ -1,0 +1,118 @@
+import { deleteField, doc, onSnapshot, query, collection, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore';
+
+import { enderecoTexto, type Endereco } from './cep';
+import { db } from './firebase';
+import { notificar } from './notificacoes';
+import type { PetShop, ServicoPetShop } from './types';
+
+/**
+ * Pet shop que se cadastra sozinho: petShops/{uid do dono}. Entra "pendente"; o admin aprova
+ * ou recusa (com motivo). Só aprovado aparece para os tutores. Mudar nome, endereço ou CNPJ
+ * volta para análise; serviços, preços, horário e descrição mudam na hora. Espelho em firestore.rules.
+ */
+
+export const SERVICOS_LOJA: ServicoPetShop[] = ['banho', 'tosa', 'banho_tosa', 'unhas', 'higiene', 'veterinario'];
+/** Teto por serviço (centavos), espelho das regras. */
+export const PRECO_MAX = 1_000_000;
+
+export const STATUS_LOJA = {
+  pendente: { rotulo: 'Em análise', texto: 'Estamos conferindo os dados da loja. Costuma levar até 2 dias úteis.', cor: '#E8890C', fundo: '#FDF1E0', icone: 'time' },
+  aprovado: { rotulo: 'Aprovada', texto: 'Sua loja aparece para os tutores ao pedir transporte ao pet shop.', cor: '#1E9E6A', fundo: '#E3F3EC', icone: 'checkmark-circle' },
+  recusado: { rotulo: 'Ajuste necessário', texto: 'Corrija os dados abaixo e envie de novo para análise.', cor: '#E5484D', fundo: '#FDECEC', icone: 'alert-circle' },
+} as const;
+
+/** Lojas antigas (criadas pelo admin) não têm status: contam como aprovadas. */
+export const lojaAprovada = (s: Pick<PetShop, 'status'>) => (s.status ?? 'aprovado') === 'aprovado';
+
+export function watchMinhaLoja(uid: string, cb: (l: PetShop | null) => void) {
+  return onSnapshot(
+    doc(db, 'petShops', uid),
+    (s) => cb(s.exists() ? ({ id: s.id, ...s.data() } as PetShop) : null),
+    () => cb(null),
+  );
+}
+
+export function watchLojasPendentes(cb: (l: PetShop[]) => void) {
+  return onSnapshot(
+    query(collection(db, 'petShops'), where('status', '==', 'pendente')),
+    (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as PetShop)),
+    () => cb([]),
+  );
+}
+
+export interface DadosLoja {
+  nome: string;
+  endereco: Endereco;
+  telefone: string;
+  cnpj: string;
+  descricao: string;
+  horario: string;
+  servicos: Partial<Record<ServicoPetShop, number>>;
+}
+
+/** Cria ou atualiza a loja do dono. Mudou nome/endereço/CNPJ (ou estava recusada): volta para análise. */
+export async function salvarLoja(uid: string, d: DadosLoja, atual: PetShop | null) {
+  const dados = {
+    nome: d.nome.trim(),
+    endereco: enderecoTexto(d.endereco),
+    cep: d.endereco.cep,
+    rua: d.endereco.rua.trim(),
+    numero: d.endereco.numero.trim(),
+    complemento: d.endereco.complemento.trim(),
+    bairro: d.endereco.bairro.trim(),
+    cidade: d.endereco.cidade.trim(),
+    uf: d.endereco.uf.trim(),
+    telefone: d.telefone.trim(),
+    cnpj: d.cnpj.replace(/\D/g, ''),
+    descricao: d.descricao.trim(),
+    horario: d.horario.trim(),
+    servicos: d.servicos,
+    atualizadoEm: serverTimestamp(),
+  };
+  if (!atual) {
+    await setDoc(doc(db, 'petShops', uid), { ...dados, donoId: uid, status: 'pendente', avaliacao: 0, criadoEm: serverTimestamp() });
+    return 'pendente' as const;
+  }
+  const reanalisar =
+    atual.status === 'recusado' || atual.nome !== dados.nome || atual.endereco !== dados.endereco || (atual.cnpj ?? '') !== dados.cnpj;
+  await updateDoc(doc(db, 'petShops', uid), {
+    ...dados,
+    ...(reanalisar && { status: 'pendente', motivo: deleteField() }),
+  });
+  return reanalisar ? ('pendente' as const) : (atual.status ?? 'aprovado');
+}
+
+/** Admin aprova ou recusa (com motivo) e avisa o dono. */
+export async function analisarLoja(loja: PetShop, aprovar: boolean, motivo = '') {
+  await updateDoc(doc(db, 'petShops', loja.id), aprovar ? { status: 'aprovado', motivo: deleteField() } : { status: 'recusado', motivo: motivo.trim() });
+  if (loja.donoId) {
+    void notificar(loja.donoId, 'documento', {
+      titulo: aprovar ? 'Loja aprovada ✅' : 'Loja precisa de ajuste',
+      corpo: aprovar ? `${loja.nome} já aparece para os tutores.` : `${loja.nome}: ${motivo.trim()}`,
+      url: '/loja',
+    });
+  }
+}
+
+/** "52.998.224/0001-25" */
+export function formatarCnpj(v: string) {
+  const d = v.replace(/\D/g, '').slice(0, 14);
+  return d
+    .replace(/^(\d{2})(\d)/, '$1.$2')
+    .replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3')
+    .replace(/\.(\d{3})(\d)/, '.$1/$2')
+    .replace(/(\d{4})(\d)/, '$1-$2');
+}
+
+/** Dígitos verificadores do CNPJ. */
+export function cnpjValido(v: string) {
+  const d = v.replace(/\D/g, '');
+  if (d.length !== 14 || /^(\d)\1{13}$/.test(d)) return false;
+  const dv = (n: number) => {
+    const pesos = n === 12 ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2] : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+    const soma = pesos.reduce((s, p, i) => s + Number(d[i]) * p, 0);
+    const r = soma % 11;
+    return r < 2 ? 0 : 11 - r;
+  };
+  return dv(12) === Number(d[12]) && dv(13) === Number(d[13]);
+}

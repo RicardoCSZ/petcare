@@ -187,7 +187,14 @@ export function resumoPet(p: Pet): PetResumo {
 // ---------- Pet shops ----------
 
 export function watchPetShops(cb: (lista: PetShop[]) => void) {
-  return onSnapshot(collection(db, 'petShops'), (snap) => cb(docs<PetShop>(snap).sort((a, b) => b.avaliacao - a.avaliacao)));
+  // Só lojas aprovadas (as antigas, sem status, contam como aprovadas).
+  return onSnapshot(collection(db, 'petShops'), (snap) =>
+    cb(
+      docs<PetShop>(snap)
+        .filter((s) => (s.status ?? 'aprovado') === 'aprovado')
+        .sort((a, b) => b.avaliacao - a.avaliacao),
+    ),
+  );
 }
 
 // ---------- Pedidos ----------

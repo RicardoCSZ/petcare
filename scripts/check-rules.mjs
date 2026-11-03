@@ -669,6 +669,44 @@ await mustPass('tutora apaga o chamado (exclusão de conta)', async () => {
 await mustFail('pedido com substituiDe gigante', () => criar({ substituiDe: 'x'.repeat(41) }));
 await logout();
 
+// ---------- Pet shop cadastrado pelo dono ----------
+const lojaBase = (dono, extra = {}) => ({
+  donoId: dono, nome: 'Loja Teste das Regras', endereco: 'Rua Teste, 10 - Pinheiros, São Paulo/SP', cep: '05422-001',
+  bairro: 'Pinheiros', cidade: 'São Paulo', uf: 'SP', telefone: '(11) 97777-6666', cnpj: '', descricao: '', horario: 'Seg a sáb',
+  servicos: { banho: 5000, unhas: 2000 }, status: 'pendente', avaliacao: 0, criadoEm: serverTimestamp(), atualizadoEm: serverTimestamp(), ...extra,
+});
+const lojaUid = await login(demo('loja'));
+const lojaRef = doc(db, 'petShops', lojaUid);
+await deleteDoc(lojaRef).catch(() => {});
+await mustFail('loja já aprovada pelo dono', () => setDoc(lojaRef, lojaBase(lojaUid, { status: 'aprovado' })));
+await mustFail('loja com nota inventada', () => setDoc(lojaRef, lojaBase(lojaUid, { avaliacao: 5 })));
+await mustFail('loja com serviço inexistente', () => setDoc(lojaRef, lojaBase(lojaUid, { servicos: { massagem: 100 } })));
+await mustFail('loja com preço negativo', () => setDoc(lojaRef, lojaBase(lojaUid, { servicos: { banho: -1 } })));
+await mustFail('loja com CNPJ errado', () => setDoc(lojaRef, lojaBase(lojaUid, { cnpj: '123' })));
+await mustFail('loja em nome de outro', () => setDoc(doc(db, 'petShops', maria), lojaBase(maria)));
+await mustPass('dono cadastra a loja (pendente)', () => setDoc(lojaRef, lojaBase(lojaUid)));
+await mustFail('dono aprova a própria loja', () => updateDoc(lojaRef, { status: 'aprovado' }));
+await logout();
+await login(demo('maria'));
+await mustFail('tutora cadastra pet shop', () => setDoc(doc(db, 'petShops', maria), lojaBase(maria)));
+await mustFail('tutora edita loja alheia', () => updateDoc(doc(db, 'petShops', lojaUid), { servicos: { banho: 1 } }));
+await mustFail('transporte para loja em análise', () =>
+  criar({
+    tipo: 'transporte', chavePreco: 'transporte', duracaoMin: null, valor: prestJoao.precos.transporte,
+    petShopId: lojaUid, petShopNome: 'Loja Teste das Regras', servicoPetShop: 'banho', valorPetShop: 5000,
+  }),
+);
+await logout();
+await login(demo('admin'));
+await mustPass('admin aprova a loja', () => updateDoc(doc(db, 'petShops', lojaUid), { status: 'aprovado' }));
+await logout();
+await login(demo('loja'));
+await mustPass('dono muda preço sem nova análise', () => updateDoc(lojaRef, { servicos: { banho: 5500, unhas: 2000 } }));
+await mustFail('dono muda o nome mantendo aprovada', () => updateDoc(lojaRef, { nome: 'Outra Loja' }));
+await mustPass('dono muda o nome e volta para análise', () => updateDoc(lojaRef, { nome: 'Outra Loja', status: 'pendente' }));
+await mustPass('dono apaga a loja', () => deleteDoc(lojaRef));
+await logout();
+
 // ---------- Central de notificações ----------
 const notif = (de, para, extra = {}) => ({
   paraUid: para, deUid: de, tipo: 'diario', titulo: 'Teste das regras', corpo: 'Aviso de teste', url: `/pedido/${idSitter}`,

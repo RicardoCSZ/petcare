@@ -8,7 +8,7 @@ import { criarPerfil } from '@/lib/api';
 import { notify } from '@/lib/notify';
 import type { Papel } from '@/lib/types';
 
-/** Escolha de perfil: tutor ou prestador (definitivo — as regras não deixam trocar). */
+/** Escolha de perfil: tutor, prestador ou pet shop (definitivo — as regras não deixam trocar). */
 export default function EscolherPapel() {
   const { user, perfil, loading } = useAuth();
   const [salvando, setSalvando] = useState(false);
@@ -22,7 +22,7 @@ export default function EscolherPapel() {
     setSalvando(true);
     try {
       await criarPerfil(user.uid, { papel, nome: user.displayName?.trim() || user.email?.split('@')[0] || 'Usuário' });
-      router.replace('/meus-dados');
+      router.replace(papel === 'petshop' ? '/loja' : '/meus-dados');
     } catch {
       notify('Erro', 'Não foi possível salvar. Tente novamente.');
     } finally {
@@ -45,6 +45,11 @@ export default function EscolherPapel() {
         <Text style={{ fontSize: 48 }}>🦮</Text>
         <Subtitulo>Quero prestar serviços</Subtitulo>
         <Texto suave>Sou passeador, motorista pet ou pet sitter.</Texto>
+      </Cartao>
+      <Cartao onPress={() => escolher('petshop')}>
+        <Text style={{ fontSize: 48 }}>🏪</Text>
+        <Subtitulo>Tenho um pet shop</Subtitulo>
+        <Texto suave>Quero cadastrar minha loja e meus serviços (banho, tosa, veterinário…) para receber clientes.</Texto>
       </Cartao>
     </Tela>
   );

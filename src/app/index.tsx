@@ -33,6 +33,7 @@ export default function Inicio() {
     let destino: Href;
     if (!user) destino = '/login';
     else if (!perfil?.papel) destino = '/papel';
+    else if (perfil.papel === 'petshop') destino = '/loja';
     else if (!perfil.onboarded) destino = '/meus-dados';
     else destino = perfil.papel === 'tutor' ? '/tutor' : '/prestador';
     return <Redirect href={destino} />;

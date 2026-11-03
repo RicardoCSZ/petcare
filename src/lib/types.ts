@@ -1,6 +1,6 @@
 import type { Timestamp } from 'firebase/firestore';
 
-export type Papel = 'tutor' | 'prestador';
+export type Papel = 'tutor' | 'prestador' | 'petshop';
 export type TipoServico = 'passeio' | 'transporte' | 'petsitter';
 /** Chave do preço no perfil do prestador; as regras conferem o valor do pedido por ela. */
 export type ChavePreco = 'passeio30' | 'passeio60' | 'transporte' | 'petsitter';
@@ -139,6 +139,26 @@ export interface PetShop {
   endereco: string;
   avaliacao: number;
   servicos: Partial<Record<ServicoPetShop, number>>;
+  /** Loja cadastrada pelo próprio dono (conta "petshop"); ausente nas criadas pelo admin. */
+  donoId?: string;
+  /** Ausente = aprovada (lojas antigas, criadas pelo admin). */
+  status?: 'pendente' | 'aprovado' | 'recusado';
+  /** Motivo da recusa (admin). */
+  motivo?: string;
+  cep?: string;
+  rua?: string;
+  numero?: string;
+  complemento?: string;
+  bairro?: string;
+  cidade?: string;
+  uf?: string;
+  telefone?: string;
+  /** Só dígitos (14). */
+  cnpj?: string;
+  descricao?: string;
+  /** Texto livre, ex.: "Seg a sáb, 8h às 18h". */
+  horario?: string;
+  criadoEm?: Timestamp;
 }
 
 export type StatusPedido =

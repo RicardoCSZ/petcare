@@ -72,6 +72,8 @@ export async function excluirConta(user: User) {
     ...TIPOS_DOC.flatMap((t) => [deleteDoc(doc(db, 'verificacaoImagens', `${uid}_${t}`)), deleteDoc(doc(db, 'verificacaoDocs', `${uid}_${t}`))]),
     ...['contacts', 'pushTokens', 'favoritos', 'consents'].map((c) => deleteDoc(doc(db, c, uid))),
   ]);
+  // Pet shop: a loja sai junto (as regras deixam o dono apagar).
+  await deleteDoc(doc(db, 'petShops', uid)).catch(() => {});
   // Perfil por último: as regras acima não dependem dele, mas assim nada fica órfão se algo falhar antes.
   await deleteDoc(doc(db, 'users', uid));
   await deleteUser(user);

@@ -12,6 +12,7 @@ import { ativo } from '@/lib/format';
 import { useWatch } from '@/lib/hooks';
 import { confirm } from '@/lib/notify';
 import { watchProblemasPendentes } from '@/lib/problemas';
+import { watchLojasPendentes } from '@/lib/lojas';
 import { watchChamadosAbertos, watchMeusChamados } from '@/lib/suporte';
 import type { Pedido } from '@/lib/types';
 import { docsObrigatorios, watchDocsPendentes, watchMeusDocs } from '@/lib/verificacao';
@@ -34,6 +35,7 @@ export function MenuPerfil() {
   const docsPendentes = useWatch(watchDocsPendentes, isAdmin ? [] : null) ?? [];
   const problemas = useWatch(watchProblemasPendentes, isAdmin ? [] : null) ?? [];
   const chamadosAbertos = useWatch(watchChamadosAbertos, isAdmin ? [] : null) ?? [];
+  const lojasPendentes = useWatch(watchLojasPendentes, isAdmin ? [] : null) ?? [];
   const respondidos = (useWatch(watchMeusChamados, uid ? [uid] : null) ?? []).filter((c) => c.status === 'respondido').length;
 
   if (!perfil || !uid) return null;
@@ -156,6 +158,14 @@ export function MenuPerfil() {
             rota: '/admin-problemas',
             cor: cores.perigo,
             badge: problemas.length,
+          },
+          {
+            icone: 'storefront-outline',
+            titulo: 'Lojas para aprovar',
+            sub: lojasPendentes.length ? `${lojasPendentes.length} aguardando análise` : 'Nada pendente',
+            rota: '/admin-lojas',
+            cor: cores.azul,
+            badge: lojasPendentes.length,
           },
           {
             icone: 'help-buoy-outline',

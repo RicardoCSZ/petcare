@@ -153,7 +153,7 @@ service cloud.firestore {
       allow read: if signedIn();
 
       allow create: if signedIn() && me() == uid && nomeOk(request.resource.data)
-        && request.resource.data.papel in ['tutor', 'prestador']
+        && request.resource.data.papel in ['tutor', 'prestador', 'petshop']
         && request.resource.data.verificado == false
         && request.resource.data.avaliacao == 0
         && request.resource.data.avaliacoes == 0
@@ -339,8 +339,53 @@ service cloud.firestore {
     }
 
     // ---------- Pet shops ----------
+    // Pet shop cadastrado pelo dono (conta "petshop"): petShops/{uid do dono}, entra "pendente";
+    // o admin aprova ou recusa. Mudar nome/endereço/CNPJ volta para análise (src/lib/lojas.ts).
     match /petShops/{id} {
+      function precoOk(s, k) {
+        return !(k in s) || (s[k] is int && s[k] > 0 && s[k] <= 1000000);
+      }
+      function texto(d, campo, max) {
+        return d.get(campo, '') is string && d.get(campo, '').size() <= max;
+      }
+      function lojaOk(d) {
+        return d.keys().hasOnly(['donoId', 'nome', 'endereco', 'cep', 'rua', 'numero', 'complemento', 'bairro', 'cidade', 'uf',
+                                 'telefone', 'cnpj', 'descricao', 'horario', 'servicos', 'status', 'motivo', 'avaliacao',
+                                 'criadoEm', 'atualizadoEm'])
+          && d.nome is string && d.nome.size() >= 3 && d.nome.size() <= 80
+          && d.endereco is string && d.endereco.size() >= 5 && d.endereco.size() <= 200
+          && texto(d, 'cep', 9) && texto(d, 'rua', 120) && texto(d, 'numero', 20) && texto(d, 'complemento', 60)
+          && texto(d, 'bairro', 80) && texto(d, 'cidade', 80) && texto(d, 'uf', 2)
+          && texto(d, 'telefone', 20) && texto(d, 'descricao', 300) && texto(d, 'horario', 120)
+          && (d.get('cnpj', '') == '' || (d.cnpj is string && d.cnpj.matches('[0-9]{14}')))
+          && d.servicos is map && d.servicos.size() >= 1
+          && d.servicos.keys().hasOnly(['banho', 'tosa', 'banho_tosa', 'veterinario', 'unhas', 'higiene'])
+          && precoOk(d.servicos, 'banho') && precoOk(d.servicos, 'tosa') && precoOk(d.servicos, 'banho_tosa')
+          && precoOk(d.servicos, 'veterinario') && precoOk(d.servicos, 'unhas') && precoOk(d.servicos, 'higiene');
+      }
+
       allow read: if signedIn();
+
+      allow create: if signedIn() && id == me()
+        && get(doc_('users', me())).data.papel == 'petshop'
+        && lojaOk(request.resource.data)
+        && request.resource.data.donoId == me()
+        && request.resource.data.status == 'pendente'
+        && request.resource.data.avaliacao == 0
+        && !('motivo' in request.resource.data)
+        && request.resource.data.criadoEm == request.time;
+
+      allow update: if signedIn() && resource.data.get('donoId', '') == me()
+        && lojaOk(request.resource.data)
+        && !changed().hasAny(['donoId', 'avaliacao', 'criadoEm'])
+        // O dono nunca se aprova: só mantém o status ou volta para "pendente".
+        && (request.resource.data.status == resource.data.status || request.resource.data.status == 'pendente')
+        && (!changed().hasAny(['nome', 'endereco', 'cnpj']) || request.resource.data.status == 'pendente')
+        && (!changed().hasAny(['motivo']) || !('motivo' in request.resource.data));
+
+      allow delete: if signedIn() && resource.data.get('donoId', '') == me();
+
+      // Admin: lojas antigas (sem dono) e a análise das cadastradas.
       allow write: if isAdmin();
     }
 
@@ -397,7 +442,8 @@ service cloud.firestore {
         return ex.size() > i ? tabela.get(ex[i], -100000000) : 0;
       }
       function servicosShopOk(shop, d, ex) {
-        return d.valorPetShop == shop.servicos.get(d.servicoPetShop, -100000000)
+        return shop.get('status', 'aprovado') == 'aprovado'
+          && d.valorPetShop == shop.servicos.get(d.servicoPetShop, -100000000)
                  + precoExtra(shop.servicos, ex, 0) + precoExtra(shop.servicos, ex, 1) + precoExtra(shop.servicos, ex, 2)
           && d.petShopNome == shop.nome;
       }
@@ -769,7 +815,7 @@ service cloud.firestore {
       allow create: if signedIn() && request.resource.data.uid == me()
         && request.resource.data.keys().hasOnly(['uid', 'nome', 'papel', 'categoria', 'assunto', 'status', 'ultimaMensagem', 'ultimoDe', 'criadoEm', 'atualizadoEm'])
         && request.resource.data.nome is string && request.resource.data.nome.size() <= 80
-        && request.resource.data.papel in ['tutor', 'prestador']
+        && request.resource.data.papel in ['tutor', 'prestador', 'petshop']
         && request.resource.data.categoria in ['pedido', 'pagamento', 'conta', 'prestador', 'sugestao', 'outro']
         && request.resource.data.assunto is string && request.resource.data.assunto.size() >= 3 && request.resource.data.assunto.size() <= 80
         && request.resource.data.ultimaMensagem is string && request.resource.data.ultimaMensagem.size() <= 140
