@@ -296,7 +296,9 @@ service cloud.firestore {
         return exists(doc_('conversas', cid));
       }
 
-      allow read: if signedIn() && (me() == uid || conversaEmComum() || isAdmin());
+      // Pet shop (empresa) recebe avisos de quem leva pets até ele: token liberado a quem está logado.
+      allow read: if signedIn() && (me() == uid || conversaEmComum() || isAdmin()
+        || get(doc_('users', uid)).data.get('papel', '') == 'petshop');
       allow write: if signedIn() && me() == uid
         && request.resource.data.keys().hasOnly(['tokens'])
         && request.resource.data.tokens is list && request.resource.data.tokens.size() <= 10;
@@ -407,6 +409,11 @@ service cloud.firestore {
         return signedIn() && (me() == d.tutorId || me() == d.prestadorId);
       }
 
+      // Dono do pet shop de destino (transporte): vê o pedido e marca o início e o fim do serviço na loja.
+      function ehLoja(d) {
+        return signedIn() && d.get('petShopDonoId', null) == me();
+      }
+
       function presenca(tipo) {
         return /databases/$(database)/documents/pedidos/$(id)/presenca/$(tipo);
       }
@@ -452,7 +459,9 @@ service cloud.firestore {
         return shop.get('status', 'aprovado') == 'aprovado'
           && d.valorPetShop == shop.servicos.get(d.servicoPetShop, -100000000)
                  + precoExtra(shop.servicos, ex, 0) + precoExtra(shop.servicos, ex, 1) + precoExtra(shop.servicos, ex, 2)
-          && d.petShopNome == shop.nome;
+          && d.petShopNome == shop.nome
+          // Dono da loja (lojas cadastradas pelo dono) para o painel da loja. Opcional: builds antigos não mandam.
+          && (!('petShopDonoId' in d) || d.petShopDonoId == shop.get('donoId', null));
       }
       function petShopOk(d) {
         let ex = d.get('servicosExtras', []);
@@ -461,7 +470,7 @@ service cloud.firestore {
              && ex is list && ex.size() <= 3 && ex.toSet().size() == ex.size() && !(d.servicoPetShop in ex)
              && servicosShopOk(get(doc_('petShops', d.petShopId)).data, d, ex))
           : (d.petShopId == null && d.servicoPetShop == null && d.valorPetShop == null && d.petShopNome == null
-             && !('servicosExtras' in d));
+             && !('servicosExtras' in d) && !('petShopDonoId' in d));
       }
 
       // Outro pet do mesmo tutor que o prestador atende (espécie e porte).
@@ -488,7 +497,7 @@ service cloud.firestore {
         let pet = get(doc_('pets', d.petId)).data;
         return d.keys().hasOnly(['tipo', 'tutorId', 'tutorNome', 'prestadorId', 'prestadorNome', 'petId', 'pet', 'bairro',
                                  'agendadoPara', 'duracaoMin', 'chavePreco', 'valor', 'petShopId', 'petShopNome',
-                                 'servicoPetShop', 'servicosExtras', 'valorPetShop', 'rotina', 'substituiDe', 'status', 'tempos', 'avaliado', 'observacoes',
+                                 'servicoPetShop', 'servicosExtras', 'valorPetShop', 'petShopDonoId', 'rotina', 'substituiDe', 'status', 'tempos', 'avaliado', 'observacoes',
                                  'horas', 'meias', 'serieId', 'outrosPetIds', 'outrosPets'])
           && outrosOk(d, prest)
           && rotinaOk(d)
@@ -526,6 +535,7 @@ service cloud.firestore {
               && (request.time >= resource.data.tempos.aguardando + duration.value(48, 'h')
                   || request.time >= resource.data.agendadoPara))
           || (ehPrestador && proximo(resource.data.tipo, de) == para)
+          || (ehLoja(resource.data) && de in ['no_petshop', 'servico_iniciado'] && proximo(resource.data.tipo, de) == para)
           // Aceito: até 30 min antes do horário, ou 1 h depois se o serviço não começou
           // (espelho de podeCancelar em format.ts).
           || (ehTutor && para == 'cancelado'
@@ -551,7 +561,7 @@ service cloud.firestore {
         return !conta || getAfter(doc_('users', resource.data.prestadorId)).data.get('statsPedido', '') == id + ':' + para;
       }
 
-      allow read: if isParte(resource.data) || isAdmin();
+      allow read: if isParte(resource.data) || ehLoja(resource.data) || isAdmin();
 
       allow create: if signedIn() && criacaoOk(request.resource.data);
 
@@ -581,7 +591,7 @@ service cloud.firestore {
              && veiculoDoCrlv(get(doc_('verificacaoDocs', resource.data.prestadorId + '_crlv')).data));
       }
 
-      allow update: if isParte(resource.data)
+      allow update: if (isParte(resource.data) || ehLoja(resource.data))
         && changed().hasOnly(['status', 'tempos', 'veiculo'])
         && veiculoAceiteOk()
         && request.resource.data.tempos.diff(resource.data.tempos).affectedKeys().hasOnly([request.resource.data.status])
@@ -862,7 +872,7 @@ service cloud.firestore {
     match /notificacoes/{nid} {
       function partesDoPedido(d) {
         let p = get(doc_('pedidos', d.pedidoId)).data;
-        return [p.tutorId, p.prestadorId].hasAll([me(), d.paraUid]);
+        return [p.tutorId, p.prestadorId, p.get('petShopDonoId', '')].hasAll([me(), d.paraUid]);
       }
       // conversas/{uidA_uidB}: o id já diz quem participa.
       function partesDaConversa(d) {

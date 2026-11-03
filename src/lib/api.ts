@@ -266,6 +266,7 @@ export async function criarPedido(n: NovoPedido) {
     petShopId: n.petShop?.id ?? null,
     petShopNome: n.petShop?.nome ?? null,
     servicoPetShop: n.servicoPetShop,
+    ...(n.petShop?.donoId && { petShopDonoId: n.petShop.donoId }),
     ...(extras.length && { servicosExtras: extras }),
     ...(n.tipo === 'petsitter' && n.rotina?.length && { rotina: n.rotina }),
     ...(n.substituiDe && { substituiDe: n.substituiDe }),
@@ -318,6 +319,16 @@ export function watchPedidosTutor(uid: string, cb: (lista: Pedido[]) => void) {
 export function watchPedidosPrestador(uid: string, cb: (lista: Pedido[]) => void) {
   const q = query(collection(db, 'pedidos'), where('prestadorId', '==', uid));
   return onSnapshot(q, (snap) => cb(expirarVencidos(docs<Pedido>(snap).sort(maisRecente))));
+}
+
+/** Painel do pet shop: transportes que têm a loja como destino (sem expirar: a loja não decide prazos). */
+export function watchPedidosLoja(uid: string, cb: (lista: Pedido[]) => void) {
+  const q = query(collection(db, 'pedidos'), where('petShopDonoId', '==', uid));
+  return onSnapshot(
+    q,
+    (snap) => cb(docs<Pedido>(snap).sort((a, b) => a.agendadoPara.toMillis() - b.agendadoPara.toMillis())),
+    () => cb([]),
+  );
 }
 
 export function watchPedido(id: string, cb: (p: Pedido | null) => void) {

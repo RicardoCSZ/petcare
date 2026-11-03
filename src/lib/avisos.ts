@@ -1,3 +1,4 @@
+import { auth } from './firebase';
 import { dataHora, nomesPets, servicosDoPedido, statusLabel, textoDuracao, textoServicosPetShop } from './format';
 import { notificar } from './notificacoes';
 import type { Pedido, StatusPedido } from './types';
@@ -48,6 +49,7 @@ const textoParaTutor: Partial<Record<StatusPedido, (p: Pedido) => string>> = {
 
 /** Mudança de status → a outra parte. Cancelamento é do tutor (avisa o prestador); o resto, do prestador. */
 export function avisarStatus(p: Pedido, para: StatusPedido) {
+  void avisarLoja(p, para);
   if (para === 'cancelado') {
     return notificar(
       p.prestadorId,
@@ -95,4 +97,38 @@ export function avisarDocumento(prestadorId: string, titulo: string, aprovado: b
         : `${titulo}: ${motivo}. Envie outra foto.`,
     url: '/documentos',
   });
+}
+
+/**
+ * Pet shop de destino (transporte): agendamento confirmado ou desmarcado. Quando a loja marca o pet
+ * como pronto, avisa também o motorista (o tutor já recebe o aviso normal de status).
+ */
+function avisarLoja(p: Pedido, para: StatusPedido) {
+  if (p.tipo !== 'transporte') return Promise.resolve();
+  const servico = `${p.servicoPetShop ? textoServicosPetShop(servicosDoPedido(p)) : 'Serviço'} de ${p.pet.nome}`;
+  if (p.petShopDonoId && para === 'aceito') {
+    return notificar(
+      p.petShopDonoId,
+      'novo_pedido',
+      { titulo: 'Novo agendamento 🐾', corpo: `${servico} · ${dataHora(p.agendadoPara)}. Motorista: ${primeiro(p.prestadorNome)}.`, url: '/loja-agenda' },
+      { pedidoId: p.id },
+    );
+  }
+  if (p.petShopDonoId && para === 'cancelado' && p.status !== 'aguardando') {
+    return notificar(
+      p.petShopDonoId,
+      'cancelado',
+      { titulo: 'Agendamento cancelado', corpo: `${servico} · ${dataHora(p.agendadoPara)} foi cancelado pelo tutor.`, url: '/loja-agenda' },
+      { pedidoId: p.id },
+    );
+  }
+  if (para === 'pronto_retorno' && auth.currentUser?.uid !== p.prestadorId) {
+    return notificar(
+      p.prestadorId,
+      'status',
+      { titulo: `${p.pet.nome} está pronto ✅`, corpo: `O ${p.petShopNome ?? 'pet shop'} terminou o serviço. Pode buscar.`, url: `/pedido/${p.id}` },
+      { pedidoId: p.id },
+    );
+  }
+  return Promise.resolve();
 }

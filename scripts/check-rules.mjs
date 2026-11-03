@@ -708,6 +708,71 @@ await mustPass('dono muda preço sem nova análise', () => updateDoc(lojaRef, { 
 await mustPass('dono troca a foto sem nova análise', () => updateDoc(lojaRef, { foto: 'data:image/jpeg;base64,AAAA' }));
 await mustPass('dono ajusta o enquadramento da foto', () => updateDoc(lojaRef, { fotoAjuste: { x: 0.4, y: 0.6, zoom: 1.6 } }));
 await mustFail('enquadramento fora do limite', () => updateDoc(lojaRef, { fotoAjuste: { x: 2, y: 0.5, zoom: 9 } }));
+await logout();
+
+// Painel da loja: o dono vê os transportes para a loja e marca início e fim do serviço.
+await login(demo('maria'));
+const paraLoja = {
+  tipo: 'transporte', chavePreco: 'transporte', duracaoMin: null, valor: prestJoao.precos.transporte,
+  petShopId: lojaUid, petShopNome: 'Loja Teste das Regras', servicoPetShop: 'banho', valorPetShop: 5500,
+};
+await mustFail('transporte apontando outro dono para a loja', () => criar({ ...paraLoja, petShopDonoId: maria }));
+await mustFail('passeio com dono de loja', () => criar({ petShopDonoId: lojaUid }));
+let idLoja;
+await mustPass('transporte para loja com dono', async () => {
+  idLoja = await criar({ ...paraLoja, petShopDonoId: lojaUid });
+});
+await logout();
+if (idLoja) {
+  await login(demo('joao'));
+  const crlv = (await getDoc(doc(db, 'verificacaoDocs', `${joao}_crlv`))).data()?.veiculo;
+  await ir('aceito', undefined, { pedidoId: idLoja, campos: { veiculo: { modelo: crlv.modelo, cor: crlv.cor, placa: crlv.placa } } });
+  await logout();
+  await login(demo('loja'));
+  const irLoja = (status) => updateDoc(doc(db, 'pedidos', idLoja), { status, [`tempos.${status}`]: serverTimestamp() });
+  await mustPass('loja lê o pedido para ela', () => getDoc(doc(db, 'pedidos', idLoja)));
+  await mustPass('loja lista os pedidos dela', () => getDocs(query(collection(db, 'pedidos'), where('petShopDonoId', '==', lojaUid))));
+  await mustFail('loja lista pedidos da tutora', () => getDocs(query(collection(db, 'pedidos'), where('tutorId', '==', maria))));
+  await mustFail('loja lê endereço da tutora', () => getDoc(doc(db, 'pedidoPrivado', idLoja)));
+  await mustFail('loja inicia serviço antes do pet chegar', () => irLoja('servico_iniciado'));
+  await mustFail('loja marca motorista a caminho', () => irLoja('a_caminho'));
+  await logout();
+  await login(demo('joao'));
+  await ir('a_caminho', undefined, { pedidoId: idLoja });
+  await checkIn(idLoja);
+  await ir('no_petshop', undefined, { pedidoId: idLoja });
+  await logout();
+  await login(demo('loja'));
+  await mustFail('loja muda o valor do pedido', () => updateDoc(doc(db, 'pedidos', idLoja), { valorPetShop: 1 }));
+  await mustPass('loja: serviço iniciado', () => irLoja('servico_iniciado'));
+  await mustPass('loja: pet pronto', () => irLoja('pronto_retorno'));
+  await mustFail('loja marca retorno (é do motorista)', () => irLoja('retornando'));
+  let avisoLoja;
+  await mustPass('loja avisa a tutora pelo pedido', async () => {
+    avisoLoja = await addDoc(collection(db, 'notificacoes'), {
+      paraUid: maria, deUid: lojaUid, tipo: 'status', titulo: 'Pronto', corpo: 'Teste', url: '/pedido/x', lida: false,
+      criadoEm: serverTimestamp(), pedidoId: idLoja,
+    });
+  });
+  await mustFail('loja avisa a tutora por pedido alheio', () =>
+    addDoc(collection(db, 'notificacoes'), {
+      paraUid: maria, deUid: lojaUid, tipo: 'status', titulo: 'x', corpo: 'x', url: '/', lida: false, criadoEm: serverTimestamp(), pedidoId: id,
+    }),
+  );
+  await logout();
+  await mustPass('tutora lê o token de push da loja', async () => {
+    await login(demo('maria'));
+    await getDoc(doc(db, 'pushTokens', lojaUid));
+  });
+  if (avisoLoja) await deleteDoc(doc(db, 'notificacoes', avisoLoja.id));
+  await logout();
+  // Fecha o pedido de teste (retorno e conclusão pelo motorista).
+  await login(demo('joao'));
+  await ir('retornando', undefined, { pedidoId: idLoja });
+  await ir('concluido', undefined, { pedidoId: idLoja });
+  await logout();
+}
+await login(demo('loja'));
 await mustFail('dono muda o nome mantendo aprovada', () => updateDoc(lojaRef, { nome: 'Outra Loja' }));
 await mustPass('dono muda o nome e volta para análise', () => updateDoc(lojaRef, { nome: 'Outra Loja', status: 'pendente' }));
 await mustPass('dono apaga a loja', () => deleteDoc(lojaRef));

@@ -10,9 +10,9 @@ import { SeletorFoto } from '@/components/seletor-foto';
 import { Botao, Campo, Carregando, Erro, Tela, Texto, cores, raio, type NomeIcone } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
 import { agendaPadrao } from '@/lib/agenda';
-import { salvarPerfil } from '@/lib/api';
+import { salvarPerfil, watchPedidosLoja } from '@/lib/api';
 import { enderecoVazio, validarEndereco, type Endereco } from '@/lib/cep';
-import { brl, mascaraTelefone, servicoPetShopLabel } from '@/lib/format';
+import { brl, mascaraTelefone, servicoPetShopLabel, statusFinais } from '@/lib/format';
 import { useWatch } from '@/lib/hooks';
 import { PRECO_MAX, SERVICOS_LOJA, STATUS_LOJA, ajustarFotoLoja, cnpjValido, formatarCnpj, salvarLoja, watchMinhaLoja } from '@/lib/lojas';
 import { confirm, notify } from '@/lib/notify';
@@ -31,6 +31,7 @@ const ICONE: Record<ServicoPetShop, NomeIcone> = {
 export default function MinhaLoja() {
   const { user, perfil, loading, logout } = useAuth();
   const loja = useWatch(watchMinhaLoja, user ? [user.uid] : null);
+  const pedidos = useWatch(watchPedidosLoja, user ? [user.uid] : null);
   const [editando, setEditando] = useState(false);
 
   if (loading || (user && loja === undefined)) return <Carregando />;
@@ -49,6 +50,8 @@ export default function MinhaLoja() {
 
   const st = STATUS_LOJA[loja.status ?? 'aprovado'];
   const servicos = SERVICOS_LOJA.filter((s) => loja.servicos[s] != null);
+  const ativos = (pedidos ?? []).filter((p) => !statusFinais.includes(p.status));
+  const naLoja = ativos.filter((p) => p.status === 'no_petshop' || p.status === 'servico_iniciado').length;
 
   return (
     <Tela>
@@ -60,6 +63,25 @@ export default function MinhaLoja() {
           {loja.status === 'recusado' && loja.motivo ? <Text style={{ color: cores.perigo, fontWeight: '700', marginTop: 4 }}>Motivo: {loja.motivo}</Text> : null}
         </View>
       </View>
+
+      {(loja.status ?? 'aprovado') === 'aprovado' && (
+        <Pressable
+          onPress={() => router.push('/loja-agenda')}
+          accessibilityRole="button"
+          accessibilityLabel="Abrir agenda da loja"
+          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: cores.primaria, borderRadius: raio.g, padding: 16, opacity: pressed ? 0.9 : 1 })}>
+          <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name="calendar" size={22} color="#fff" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: '#fff', fontWeight: '800', fontSize: 16 }}>Agenda da loja</Text>
+            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>
+              {ativos.length ? `${ativos.length} agendamento(s)${naLoja ? ` · ${naLoja} na loja agora` : ''}` : 'Nenhum pet agendado'}
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={20} color="#fff" />
+        </Pressable>
+      )}
 
       {loja.foto ? <CapaAjustavel uri={loja.foto} ajuste={loja.fotoAjuste} onSalvar={(a) => ajustarFotoLoja(loja.id, a)} /> : null}
 

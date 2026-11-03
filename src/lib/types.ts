@@ -207,6 +207,8 @@ export interface Pedido {
   /** Serviços a mais no mesmo pet shop (além de servicoPetShop); valorPetShop é a soma de todos. */
   servicosExtras?: ServicoPetShop[];
   valorPetShop: number | null;
+  /** Transporte para loja cadastrada pelo dono: o dono vê o pedido no painel da loja (loja-agenda). */
+  petShopDonoId?: string;
   /** Pedido recusado/expirado que este substitui (outro prestador). */
   substituiDe?: string;
   /** Pet sitter: rotina da visita escolhida pelo tutor (vira o checklist do diário). */
