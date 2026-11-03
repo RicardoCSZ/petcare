@@ -41,7 +41,7 @@ export default function ExcluirConta() {
     try {
       if (!(await confirmarIdentidade(user, senha))) return; // cancelou a escolha da conta Google
       await excluirConta(user);
-      router.replace('/login');
+      router.replace('/'); // a abertura espera a conta sair e leva ao login
     } catch (e) {
       if ((e as { code?: string }).code === 'conta/pedidos-ativos') {
         setAtivos(await pedidosAtivos(user.uid));

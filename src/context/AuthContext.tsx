@@ -76,6 +76,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (user) await desregistrarPush(user.uid);
           await limparLembretes();
           await signOut(auth);
+          // Já sem conta neste render: senão o login (que manda quem está logado para "/")
+          // ainda via o usuário antigo e devolvia para dentro do app.
+          setUser(null);
           await sairDoGoogle();
         },
       }}>
