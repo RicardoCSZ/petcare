@@ -1,17 +1,24 @@
 import { Redirect, router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { Carregando, Cartao, Subtitulo, Tela, Texto, Titulo } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
 import { criarPerfil } from '@/lib/api';
 import { notify } from '@/lib/notify';
+import { lerPapelInicial } from '@/lib/papel-inicial';
 import type { Papel } from '@/lib/types';
 
 /** Escolha de perfil: tutor, prestador ou pet shop (definitivo — as regras não deixam trocar). */
 export default function EscolherPapel() {
   const { user, perfil, loading } = useAuth();
   const [salvando, setSalvando] = useState(false);
+  // Veio de "Cadastre sua loja" (ex.: entrou com Google): já cria como pet shop.
+  const [inicial] = useState(lerPapelInicial);
+  useEffect(() => {
+    if (inicial && user && !perfil?.papel && !loading) void escolher(inicial);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inicial, user, perfil?.papel, loading]);
 
   if (loading) return <Carregando />;
   if (!user) return <Redirect href="/login" />;

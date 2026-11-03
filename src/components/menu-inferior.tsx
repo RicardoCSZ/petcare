@@ -19,7 +19,7 @@ interface Item {
   secoes: string[];
 }
 
-const ITENS: Record<Papel, Item[]> = {
+const ITENS: Record<Exclude<Papel, 'petshop'>, Item[]> = {
   tutor: [
     { rota: '/tutor', titulo: 'Início', icone: 'home-outline', iconeAtivo: 'home', secoes: ['/solicitar', '/petshop', '/prestador-perfil', '/avaliacoes'] },
     { rota: '/tutor/servicos', titulo: 'Serviços', icone: 'paw-outline', iconeAtivo: 'paw', secoes: ['/pedido'] },
