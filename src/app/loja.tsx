@@ -187,7 +187,15 @@ function FormLoja({ uid, loja, onFim }: { uid: string; loja: PetShop | null; onF
       )}
 
       <Campo rotulo="Nome da loja" value={nome} onChangeText={setNome} maxLength={80} placeholder="Ex.: Pet Shop Amigo Pet" />
-      <Campo rotulo="CNPJ (opcional)" value={cnpj} onChangeText={(v) => setCnpj(formatarCnpj(v))} keyboardType="number-pad" placeholder="00.000.000/0000-00" />
+      <Campo
+        rotulo="CNPJ (opcional)"
+        icone="business-outline"
+        value={cnpj}
+        onChangeText={(v) => setCnpj(formatarCnpj(v))}
+        keyboardType="number-pad"
+        maxLength={18}
+        placeholder="00.000.000/0000-00"
+      />
       <Campo
         rotulo="Telefone / WhatsApp"
         icone="call-outline"
