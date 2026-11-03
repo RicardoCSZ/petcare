@@ -35,7 +35,7 @@ function useBatida(animado: boolean) {
   }, [animado, batida]);
   return useMemo(
     () => ({
-      escala: batida.interpolate({ inputRange: [0, 1], outputRange: [1, 1.14] }),
+      escala: batida.interpolate({ inputRange: [0, 1], outputRange: [1, 1.35] }),
       anel: batida.interpolate({ inputRange: [0, 1], outputRange: [1, 1.6] }),
       anelOpacidade: batida.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0, 0.45, 0] }),
     }),
@@ -44,8 +44,8 @@ function useBatida(animado: boolean) {
 }
 
 /**
- * Marca do PetCare: selo verde em degradê com a pata branca e um coração na almofada,
- * que pulsa como um coração (anel se abrindo a cada batida).
+ * Marca do PetCare: selo verde em degradê com a pata branca e um coração vermelho no meio da
+ * almofada, que pulsa como um coração (com um anel se abrindo a cada batida).
  */
 export function LogoMarca({ tamanho = 72, animado = true }: { tamanho?: number; animado?: boolean }) {
   const { escala, anel, anelOpacidade } = useBatida(animado);
@@ -79,12 +79,14 @@ export function LogoMarca({ tamanho = 72, animado = true }: { tamanho?: number; 
           shadowOffset: { width: 0, height: S * 0.06 },
           elevation: 6,
         }}>
-        <Animated.View style={{ transform: [{ scale: escala }] }}>
-          <Ionicons name="paw" size={S * 0.58} color="#fff" />
-          <View style={{ position: 'absolute', left: 0, right: 0, bottom: S * 0.05, alignItems: 'center' }}>
-            <Ionicons name="heart" size={S * 0.17} color={cores.primaria} />
-          </View>
-        </Animated.View>
+        <View style={{ width: S * 0.62, height: S * 0.62 }}>
+          <Ionicons name="paw" size={S * 0.62} color="#fff" />
+          {/* Coração no centro da almofada maior da pata. */}
+          <Animated.View
+            style={{ position: 'absolute', left: 0, right: 0, top: S * 0.62 * 0.6, alignItems: 'center', transform: [{ scale: escala }] }}>
+            <Ionicons name="heart" size={S * 0.2} color="#E5484D" />
+          </Animated.View>
+        </View>
       </LinearGradient>
     </View>
   );
