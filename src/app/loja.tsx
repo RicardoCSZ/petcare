@@ -8,7 +8,7 @@ import { Botao, Campo, Carregando, Erro, Tela, Texto, cores, raio, type NomeIcon
 import { useAuth } from '@/context/AuthContext';
 import { salvarPerfil } from '@/lib/api';
 import { enderecoVazio, validarEndereco, type Endereco } from '@/lib/cep';
-import { brl, servicoPetShopLabel } from '@/lib/format';
+import { brl, mascaraTelefone, servicoPetShopLabel } from '@/lib/format';
 import { useWatch } from '@/lib/hooks';
 import { PRECO_MAX, SERVICOS_LOJA, STATUS_LOJA, cnpjValido, formatarCnpj, salvarLoja, watchMinhaLoja } from '@/lib/lojas';
 import { confirm, notify } from '@/lib/notify';
@@ -127,7 +127,7 @@ const textoParaCentavos = (t: string) => Math.round(Number(t.replace(/\./g, '').
 function FormLoja({ uid, loja, onFim }: { uid: string; loja: PetShop | null; onFim: () => void }) {
   const [nome, setNome] = useState(loja?.nome ?? '');
   const [cnpj, setCnpj] = useState(loja?.cnpj ? formatarCnpj(loja.cnpj) : '');
-  const [telefone, setTelefone] = useState(loja?.telefone ?? '');
+  const [telefone, setTelefone] = useState(mascaraTelefone(loja?.telefone ?? ''));
   const [end, setEnd] = useState<Endereco>(
     loja
       ? { cep: loja.cep ?? '', rua: loja.rua ?? '', numero: loja.numero ?? '', complemento: loja.complemento ?? '', bairro: loja.bairro ?? '', cidade: loja.cidade ?? '', uf: loja.uf ?? '' }
@@ -188,7 +188,15 @@ function FormLoja({ uid, loja, onFim }: { uid: string; loja: PetShop | null; onF
 
       <Campo rotulo="Nome da loja" value={nome} onChangeText={setNome} maxLength={80} placeholder="Ex.: Pet Shop Amigo Pet" />
       <Campo rotulo="CNPJ (opcional)" value={cnpj} onChangeText={(v) => setCnpj(formatarCnpj(v))} keyboardType="number-pad" placeholder="00.000.000/0000-00" />
-      <Campo rotulo="Telefone / WhatsApp" value={telefone} onChangeText={setTelefone} keyboardType="phone-pad" maxLength={20} placeholder="(11) 99999-9999" />
+      <Campo
+        rotulo="Telefone / WhatsApp"
+        icone="call-outline"
+        value={telefone}
+        onChangeText={(t) => setTelefone(mascaraTelefone(t))}
+        keyboardType="phone-pad"
+        maxLength={15}
+        placeholder="(11) 99999-9999"
+      />
       <CamposEndereco valor={end} onChange={setEnd} completo />
       <Campo rotulo="Horário de funcionamento" value={horario} onChangeText={setHorario} maxLength={120} placeholder="Ex.: Seg a sáb, 8h às 18h" />
       <Campo rotulo="Sobre a loja (opcional)" value={descricao} onChangeText={setDescricao} multiline maxLength={300} placeholder="Ex.: Banho com produtos hipoalergênicos, tosa na tesoura…" />
