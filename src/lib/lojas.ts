@@ -48,6 +48,7 @@ export interface DadosLoja {
   cnpj: string;
   descricao: string;
   semana: Agenda['semana'];
+  foto: string | null;
   servicos: Partial<Record<ServicoPetShop, number>>;
 }
 
@@ -67,6 +68,7 @@ export async function salvarLoja(uid: string, d: DadosLoja, atual: PetShop | nul
     cnpj: d.cnpj.replace(/\D/g, ''),
     descricao: d.descricao.trim(),
     semana: d.semana,
+    foto: d.foto,
     horario: resumoAgenda({ semana: d.semana, bloqueios: [] }),
     servicos: d.servicos,
     atualizadoEm: serverTimestamp(),

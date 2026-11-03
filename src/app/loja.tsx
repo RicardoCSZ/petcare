@@ -1,10 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Image, Pressable, Text, TextInput, View } from 'react-native';
 
 import { CamposEndereco } from '@/components/campos-endereco';
 import { EditorSemana } from '@/components/editor-semana';
+import { SeletorFoto } from '@/components/seletor-foto';
 import { Botao, Campo, Carregando, Erro, Tela, Texto, cores, raio, type NomeIcone } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
 import { agendaPadrao } from '@/lib/agenda';
@@ -61,9 +62,13 @@ export default function MinhaLoja() {
 
       <View style={{ backgroundColor: '#fff', borderRadius: raio.g, borderWidth: 1, borderColor: cores.borda, padding: 14, gap: 8 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <View style={{ width: 52, height: 52, borderRadius: 14, backgroundColor: cores.azulClaro, alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name="storefront" size={26} color={cores.azul} />
-          </View>
+          {loja.foto ? (
+            <Image source={{ uri: loja.foto }} style={{ width: 56, height: 56, borderRadius: 14 }} accessibilityLabel={`Foto de ${loja.nome}`} />
+          ) : (
+            <View style={{ width: 56, height: 56, borderRadius: 14, backgroundColor: cores.azulClaro, alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name="storefront" size={26} color={cores.azul} />
+            </View>
+          )}
           <View style={{ flex: 1 }}>
             <Text style={{ fontSize: 18, fontWeight: '800', color: cores.texto }}>{loja.nome}</Text>
             {loja.cnpj ? <Texto suave tamanho={12}>CNPJ {formatarCnpj(loja.cnpj)}</Texto> : null}
@@ -136,6 +141,7 @@ function FormLoja({ uid, loja, onFim }: { uid: string; loja: PetShop | null; onF
       : enderecoVazio,
   );
   const [semana, setSemana] = useState(loja?.semana ?? agendaPadrao.semana);
+  const [foto, setFoto] = useState<string | null>(loja?.foto ?? null);
   const [descricao, setDescricao] = useState(loja?.descricao ?? '');
   const [precos, setPrecos] = useState<Partial<Record<ServicoPetShop, string>>>(() =>
     Object.fromEntries(SERVICOS_LOJA.filter((s) => loja?.servicos[s] != null).map((s) => [s, centavosParaTexto(loja!.servicos[s])])),
@@ -161,7 +167,7 @@ function FormLoja({ uid, loja, onFim }: { uid: string; loja: PetShop | null; onF
     if (!Object.values(semana).some(Boolean)) return setErro('Ligue ao menos um dia de funcionamento.');
     setSalvando(true);
     try {
-      const status = await salvarLoja(uid, { nome, endereco: end, telefone, cnpj, descricao, semana, servicos }, loja);
+      const status = await salvarLoja(uid, { nome, endereco: end, telefone, cnpj, descricao, semana, foto, servicos }, loja);
       // Primeira vez: a conta fica pronta (bairro e cidade aparecem como região).
       if (!loja) await salvarPerfil(uid, { onboarded: true, bairro: end.bairro, cidade: end.cidade, uf: end.uf }, { telefone: telefone.trim() });
       notify(status === 'pendente' ? 'Enviado para análise' : 'Loja atualizada', status === 'pendente' ? 'Avisamos você assim que a loja for aprovada.' : 'As mudanças já aparecem para os tutores.');
@@ -178,16 +184,14 @@ function FormLoja({ uid, loja, onFim }: { uid: string; loja: PetShop | null; onF
   return (
     <Tela>
       {!loja && (
-        <View style={{ gap: 6, alignItems: 'center', paddingVertical: 4 }}>
-          <View style={{ width: 80, height: 80, borderRadius: 40, backgroundColor: cores.azulClaro, alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name="storefront" size={40} color={cores.azul} />
-          </View>
+        <View style={{ gap: 6, alignItems: 'center', paddingTop: 4 }}>
           <Text style={{ fontSize: 19, fontWeight: '800', color: cores.texto }}>Cadastre seu pet shop</Text>
           <Texto suave centro>
             Tutores escolhem sua loja e um motorista do PetCare leva e traz o pet. Você recebe os serviços direto no balcão.
           </Texto>
         </View>
       )}
+      <SeletorFoto foto={foto} onChange={setFoto} iconeVazio="storefront" titulo="Foto da loja" tamanho={110} />
 
       <Campo rotulo="Nome da loja" value={nome} onChangeText={setNome} maxLength={80} placeholder="Ex.: Pet Shop Amigo Pet" />
       <Campo

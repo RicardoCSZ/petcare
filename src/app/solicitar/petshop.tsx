@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { View } from 'react-native';
+import { Image, View } from 'react-native';
 
 import { FormSolicitacao } from '@/components/form-solicitacao';
 import { Carregando, Cartao, Linha, Nota, Tela, Texto, cores } from '@/components/ui';
@@ -52,9 +52,13 @@ export default function SolicitarPetShop() {
       {petShops.map((s) => (
         <Cartao key={s.id} onPress={() => router.push(`/petshop/${s.id}`)}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <View style={{ width: 52, height: 52, borderRadius: 14, backgroundColor: cores.azulClaro, alignItems: 'center', justifyContent: 'center' }}>
-              <Ionicons name="storefront" size={26} color={cores.azul} />
-            </View>
+            {s.foto ? (
+              <Image source={{ uri: s.foto }} style={{ width: 52, height: 52, borderRadius: 14 }} accessibilityLabel={`Foto de ${s.nome}`} />
+            ) : (
+              <View style={{ width: 52, height: 52, borderRadius: 14, backgroundColor: cores.azulClaro, alignItems: 'center', justifyContent: 'center' }}>
+                <Ionicons name="storefront" size={26} color={cores.azul} />
+              </View>
+            )}
             <View style={{ flex: 1, gap: 2 }}>
               <Texto negrito>{s.nome}</Texto>
               <Nota nota={s.avaliacao} />

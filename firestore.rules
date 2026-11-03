@@ -350,13 +350,14 @@ service cloud.firestore {
       }
       function lojaOk(d) {
         return d.keys().hasOnly(['donoId', 'nome', 'endereco', 'cep', 'rua', 'numero', 'complemento', 'bairro', 'cidade', 'uf',
-                                 'telefone', 'cnpj', 'descricao', 'horario', 'semana', 'servicos', 'status', 'motivo', 'avaliacao',
+                                 'telefone', 'cnpj', 'descricao', 'horario', 'semana', 'foto', 'servicos', 'status', 'motivo', 'avaliacao',
                                  'criadoEm', 'atualizadoEm'])
           && d.nome is string && d.nome.size() >= 3 && d.nome.size() <= 80
           && d.endereco is string && d.endereco.size() >= 5 && d.endereco.size() <= 200
           && texto(d, 'cep', 9) && texto(d, 'rua', 120) && texto(d, 'numero', 20) && texto(d, 'complemento', 60)
           && texto(d, 'bairro', 80) && texto(d, 'cidade', 80) && texto(d, 'uf', 2)
           && texto(d, 'telefone', 20) && texto(d, 'descricao', 300) && texto(d, 'horario', 200)
+          && fotoOk(d)
           && (!('semana' in d) || (d.semana is map && d.semana.keys().hasOnly(['0', '1', '2', '3', '4', '5', '6'])))
           && (d.get('cnpj', '') == '' || (d.cnpj is string && d.cnpj.matches('[0-9]{14}')))
           && d.servicos is map && d.servicos.size() >= 1

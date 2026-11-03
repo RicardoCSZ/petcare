@@ -684,6 +684,7 @@ await mustFail('loja com nota inventada', () => setDoc(lojaRef, lojaBase(lojaUid
 await mustFail('loja com serviço inexistente', () => setDoc(lojaRef, lojaBase(lojaUid, { servicos: { massagem: 100 } })));
 await mustFail('loja com preço negativo', () => setDoc(lojaRef, lojaBase(lojaUid, { servicos: { banho: -1 } })));
 await mustFail('loja com dia da semana inexistente', () => setDoc(lojaRef, lojaBase(lojaUid, { semana: { 9: { inicio: '08:00', fim: '18:00' } } })));
+await mustFail('loja com foto acima de 200 KB', () => setDoc(lojaRef, lojaBase(lojaUid, { foto: 'data:image/jpeg;base64,' + 'A'.repeat(200_001) })));
 await mustFail('loja com CNPJ errado', () => setDoc(lojaRef, lojaBase(lojaUid, { cnpj: '123' })));
 await mustFail('loja em nome de outro', () => setDoc(doc(db, 'petShops', maria), lojaBase(maria)));
 await mustPass('dono cadastra a loja (pendente)', () => setDoc(lojaRef, lojaBase(lojaUid)));
@@ -704,6 +705,7 @@ await mustPass('admin aprova a loja', () => updateDoc(doc(db, 'petShops', lojaUi
 await logout();
 await login(demo('loja'));
 await mustPass('dono muda preço sem nova análise', () => updateDoc(lojaRef, { servicos: { banho: 5500, unhas: 2000 } }));
+await mustPass('dono troca a foto sem nova análise', () => updateDoc(lojaRef, { foto: 'data:image/jpeg;base64,AAAA' }));
 await mustFail('dono muda o nome mantendo aprovada', () => updateDoc(lojaRef, { nome: 'Outra Loja' }));
 await mustPass('dono muda o nome e volta para análise', () => updateDoc(lojaRef, { nome: 'Outra Loja', status: 'pendente' }));
 await mustPass('dono apaga a loja', () => deleteDoc(lojaRef));

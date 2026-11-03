@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Redirect } from 'expo-router';
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { Image, Text, View } from 'react-native';
 
 import { Botao, Campo, Carregando, Linha, Tela, Texto, cores, raio } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
@@ -49,7 +49,11 @@ function CartaoLoja({ loja }: { loja: PetShop }) {
   return (
     <View style={{ backgroundColor: '#fff', borderRadius: raio.g, borderWidth: 1, borderColor: cores.borda, padding: 14, gap: 8 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <Ionicons name="storefront" size={24} color={cores.azul} />
+        {loja.foto ? (
+          <Image source={{ uri: loja.foto }} style={{ width: 44, height: 44, borderRadius: 12 }} accessibilityLabel={`Foto de ${loja.nome}`} />
+        ) : (
+          <Ionicons name="storefront" size={24} color={cores.azul} />
+        )}
         <Text style={{ flex: 1, fontSize: 16, fontWeight: '800', color: cores.texto }}>{loja.nome}</Text>
       </View>
       <Texto tamanho={14}>{loja.endereco}</Texto>

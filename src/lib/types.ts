@@ -139,6 +139,8 @@ export interface PetShop {
   endereco: string;
   avaliacao: number;
   servicos: Partial<Record<ServicoPetShop, number>>;
+  /** Foto/logo da loja: JPEG reduzido em data URI (≤ 200 KB, como a foto de perfil). */
+  foto?: string | null;
   /** Loja cadastrada pelo próprio dono (conta "petshop"); ausente nas criadas pelo admin. */
   donoId?: string;
   /** Ausente = aprovada (lojas antigas, criadas pelo admin). */
