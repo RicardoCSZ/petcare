@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
 import { authErrorMessage } from '@/lib/authErrors';
@@ -13,7 +13,7 @@ import { Erro, cores } from './ui';
  * Divisor "ou entre com" + Google e Apple lado a lado (como no CareLink).
  * Usuário Google novo cai na escolha de perfil (via "/").
  */
-export function BotoesSociais({ texto = 'ou entre com' }: { texto?: string }) {
+export function BotoesSociais({ texto = 'ou entre com', meio }: { texto?: string; /** Botão entre Google e Apple (ex.: pet shop no login). */ meio?: (estilo: object) => ReactNode }) {
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState('');
 
@@ -54,6 +54,7 @@ export function BotoesSociais({ texto = 'ou entre com' }: { texto?: string }) {
           {ocupado ? <ActivityIndicator size="small" color="#EA4335" /> : <Ionicons name="logo-google" size={18} color="#EA4335" />}
           <Text style={{ fontSize: 15, color: cores.texto, fontWeight: '600' }}>Google</Text>
         </Pressable>
+        {meio?.(botao)}
         {/* Apple precisa de conta Apple Developer: por enquanto só avisa. */}
         <Pressable
           style={botao}

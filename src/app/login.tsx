@@ -78,7 +78,20 @@ export default function Login() {
         <Botao titulo="Entrar" onPress={entrar} carregando={carregando} />
       </View>
 
-      <BotoesSociais />
+      <BotoesSociais
+        meio={(estilo) => (
+          <Pressable
+            style={estilo}
+            onPress={() => router.push({ pathname: '/cadastro', params: { tipo: 'loja' } })}
+            accessibilityRole="button"
+            accessibilityLabel="É um pet shop? Cadastre sua loja">
+            <Ionicons name="storefront" size={18} color={cores.azul} />
+            <Text style={{ fontSize: 15, color: cores.texto, fontWeight: '600' }} numberOfLines={1}>
+              Pet shop
+            </Text>
+          </Pressable>
+        )}
+      />
 
       <View style={{ flexDirection: 'row', justifyContent: 'center', marginTop: 20 }}>
         <Text style={{ color: cores.texto }}>Não tem uma conta? </Text>
@@ -86,30 +99,6 @@ export default function Login() {
           <Text style={{ color: cores.primaria, fontWeight: '700' }}>Cadastre-se</Text>
         </Pressable>
       </View>
-
-      <Pressable
-        onPress={() => router.push({ pathname: '/cadastro', params: { tipo: 'loja' } })}
-        accessibilityRole="link"
-        style={({ pressed }) => ({
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 10,
-          marginTop: 18,
-          padding: 12,
-          borderRadius: 12,
-          borderWidth: 1,
-          borderColor: cores.borda,
-          backgroundColor: pressed ? cores.fundo : '#fff',
-        })}>
-        <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: cores.azulClaro, alignItems: 'center', justifyContent: 'center' }}>
-          <Ionicons name="storefront" size={18} color={cores.azul} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text style={{ color: cores.texto, fontWeight: '700' }}>É um pet shop?</Text>
-          <Text style={{ color: cores.primaria, fontWeight: '700', fontSize: 13 }}>Cadastre sua loja</Text>
-        </View>
-        <Ionicons name="chevron-forward" size={18} color={cores.textoSuave} />
-      </Pressable>
     </Tela>
   );
 }
