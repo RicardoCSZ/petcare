@@ -6,11 +6,13 @@ import { Pressable, Text, View } from 'react-native';
 
 import { CapaAjustavel } from '@/components/capa-ajustavel';
 import { FotoAjustada } from '@/components/foto-ajustavel';
+import { ItemAvaliacao, ResumoAvaliacoes } from '@/components/lista-avaliacoes';
 import { Botao, Carregando, Nota, Subtitulo, Tela, Texto, cores, type NomeIcone } from '@/components/ui';
 import { notify } from '@/lib/notify';
 import { watchPetShops } from '@/lib/api';
 import { MAX_SERVICOS_PETSHOP, brl, lerServicosParam, precoServicos, servicoPetShopLabel, servicosQueExcluem } from '@/lib/format';
 import { useWatch } from '@/lib/hooks';
+import { watchAvaliacoesLoja } from '@/lib/lojas';
 import type { ServicoPetShop } from '@/lib/types';
 
 const iconeServico: Record<ServicoPetShop, NomeIcone> = {
@@ -26,6 +28,8 @@ const iconeServico: Record<ServicoPetShop, NomeIcone> = {
 export default function DetalhePetShop() {
   const { id, servico } = useLocalSearchParams<{ id: string; servico?: string }>();
   const petShops = useWatch(watchPetShops, []);
+  const avaliacoes = useWatch(watchAvaliacoesLoja, id ? [id] : null);
+  const [verTodas, setVerTodas] = useState(false);
   // Vários serviços no mesmo transporte; a ordem de escolha é mantida (o primeiro é o principal).
   const [escolhidos, setEscolhidos] = useState<ServicoPetShop[]>(() => lerServicosParam(servico));
 
@@ -72,7 +76,7 @@ export default function DetalhePetShop() {
       </View>
       <View style={{ gap: 4 }}>
         <Text style={{ fontSize: 22, fontWeight: '800', color: cores.texto }}>{shop.nome}</Text>
-        <Nota nota={shop.avaliacao} />
+        {shop.avaliacoes ? <Nota nota={shop.avaliacao} total={shop.avaliacoes} /> : <Texto suave tamanho={13}>Novo no PetCare · sem avaliações ainda</Texto>}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
           <Ionicons name="location-outline" size={14} color={cores.textoSuave} />
           <Texto suave tamanho={13}>
@@ -128,6 +132,25 @@ export default function DetalhePetShop() {
       <Texto suave tamanho={13}>
         O serviço do pet shop é pago no local. O transporte (ida e volta) é cobrado pelo app.
       </Texto>
+
+      {avaliacoes && avaliacoes.length > 0 && (
+        <View style={{ gap: 8 }}>
+          <Subtitulo>Avaliações dos tutores</Subtitulo>
+          <ResumoAvaliacoes media={shop.avaliacao} reviews={avaliacoes} />
+          <View style={{ backgroundColor: '#fff', borderRadius: 16, borderWidth: 1, borderColor: cores.borda, paddingHorizontal: 14 }}>
+            {(verTodas ? avaliacoes : avaliacoes.slice(0, 3)).map((r, i) => (
+              <View key={r.id} style={{ borderTopWidth: i ? 1 : 0, borderTopColor: cores.borda }}>
+                <ItemAvaliacao r={r} />
+              </View>
+            ))}
+          </View>
+          {avaliacoes.length > 3 && !verTodas && (
+            <Pressable onPress={() => setVerTodas(true)} accessibilityRole="button" style={{ alignSelf: 'center', padding: 6 }}>
+              <Text style={{ color: cores.primaria, fontWeight: '700' }}>Ver todas as {avaliacoes.length} avaliações</Text>
+            </Pressable>
+          )}
+        </View>
+      )}
     </Tela>
   );
 }

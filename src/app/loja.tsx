@@ -7,7 +7,7 @@ import { CamposEndereco } from '@/components/campos-endereco';
 import { CapaAjustavel } from '@/components/capa-ajustavel';
 import { EditorSemana } from '@/components/editor-semana';
 import { SeletorFoto } from '@/components/seletor-foto';
-import { Botao, Campo, Carregando, Erro, Tela, Texto, cores, raio, type NomeIcone } from '@/components/ui';
+import { Botao, Campo, Carregando, Erro, Nota, Tela, Texto, cores, raio, type NomeIcone } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
 import { agendaPadrao } from '@/lib/agenda';
 import { salvarPerfil, watchPedidosLoja } from '@/lib/api';
@@ -95,6 +95,7 @@ export default function MinhaLoja() {
           <View style={{ flex: 1 }}>
             <Text style={{ fontSize: 18, fontWeight: '800', color: cores.texto }}>{loja.nome}</Text>
             {loja.cnpj ? <Texto suave tamanho={12}>CNPJ {formatarCnpj(loja.cnpj)}</Texto> : null}
+            {loja.avaliacoes ? <Nota nota={loja.avaliacao} total={loja.avaliacoes} /> : <Texto suave tamanho={12}>Sem avaliações ainda</Texto>}
           </View>
         </View>
         <Linha icone="location-outline" texto={loja.endereco} />

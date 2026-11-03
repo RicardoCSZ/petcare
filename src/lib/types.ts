@@ -138,6 +138,9 @@ export interface PetShop {
   nome: string;
   endereco: string;
   avaliacao: number;
+  /** Quantas avaliações de tutores (avaliacoesLoja) entraram na média. */
+  avaliacoes?: number;
+  ultimaReview?: string;
   servicos: Partial<Record<ServicoPetShop, number>>;
   /** Foto/logo da loja: JPEG reduzido em data URI (≤ 200 KB, como a foto de perfil). */
   foto?: string | null;
@@ -240,6 +243,17 @@ export interface PedidoPrivado {
   telefone: string;
   /** Coordenada do endereço, para o check-in (src/lib/presenca.ts). */
   geo?: LocalServico | null;
+}
+
+/** avaliacoesLoja/{pedidoId} — nota do tutor para o pet shop de um transporte concluído. */
+export interface AvaliacaoLoja {
+  id: string;
+  tutorId: string;
+  tutorNome: string;
+  petShopId: string;
+  nota: number;
+  comentario: string;
+  criadoEm?: Timestamp;
 }
 
 /** reviews/{pedidoId} */

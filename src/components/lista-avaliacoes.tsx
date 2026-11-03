@@ -4,9 +4,9 @@ import type { Review } from '@/lib/types';
 
 import { Avatar, Estrelas, cores } from './ui';
 
-const dataCurta = (r: Review) => r.criadoEm?.toDate().toLocaleDateString('pt-BR') ?? '';
+const dataCurta = (r: Pick<Review, 'criadoEm'>) => r.criadoEm?.toDate().toLocaleDateString('pt-BR') ?? '';
 
-export function ItemAvaliacao({ r }: { r: Review }) {
+export function ItemAvaliacao({ r }: { r: Pick<Review, 'tutorNome' | 'nota' | 'comentario' | 'criadoEm'> }) {
   return (
     <View style={{ flexDirection: 'row', gap: 10, paddingVertical: 10 }}>
       <Avatar nome={r.tutorNome} tamanho={40} />
@@ -23,7 +23,7 @@ export function ItemAvaliacao({ r }: { r: Review }) {
 }
 
 /** Nota grande + barras de 5 a 1 estrela (tela 14). */
-export function ResumoAvaliacoes({ media, reviews }: { media: number; reviews: Review[] }) {
+export function ResumoAvaliacoes({ media, reviews }: { media: number; reviews: Pick<Review, 'nota'>[] }) {
   const total = reviews.length;
   return (
     <View style={{ flexDirection: 'row', gap: 18, alignItems: 'center', backgroundColor: '#fff', borderRadius: 16, borderWidth: 1, borderColor: cores.borda, padding: 16 }}>

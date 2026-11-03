@@ -1,10 +1,10 @@
-import { deleteField, doc, onSnapshot, query, collection, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore';
+import { deleteField, doc, onSnapshot, query, collection, runTransaction, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore';
 
 import { resumoAgenda } from './agenda';
 import { enderecoTexto, type Endereco } from './cep';
 import { db } from './firebase';
 import { notificar } from './notificacoes';
-import type { Agenda, AjusteFoto, PetShop, ServicoPetShop } from './types';
+import type { Agenda, AjusteFoto, AvaliacaoLoja, Pedido, PetShop, ServicoPetShop } from './types';
 
 /**
  * Pet shop que se cadastra sozinho: petShops/{uid do dono}. Entra "pendente"; o admin aprova
@@ -127,4 +127,59 @@ export function cnpjValido(v: string) {
     return r < 2 ? 0 : 11 - r;
   };
   return dv(12) === Number(d[12]) && dv(13) === Number(d[13]);
+}
+
+// ---------- Avaliações da loja ----------
+
+/**
+ * Uma avaliação por transporte concluído (avaliacoesLoja/{pedidoId}), separada da do motorista.
+ * Média da loja na mesma transação; as regras exigem as duas coisas juntas.
+ */
+export async function avaliarLoja(pedido: Pedido, nota: number, comentario: string) {
+  if (!pedido.petShopId) return;
+  const lojaRef = doc(db, 'petShops', pedido.petShopId);
+  await runTransaction(db, async (tx) => {
+    const loja = (await tx.get(lojaRef)).data() as PetShop;
+    const n = loja.avaliacoes ?? 0;
+    const media = n ? (loja.avaliacao * n + nota) / (n + 1) : nota;
+    tx.set(doc(db, 'avaliacoesLoja', pedido.id), {
+      tutorId: pedido.tutorId,
+      tutorNome: pedido.tutorNome,
+      petShopId: pedido.petShopId,
+      nota,
+      comentario,
+      criadoEm: serverTimestamp(),
+    });
+    tx.update(lojaRef, { avaliacao: Math.round(media * 100) / 100, avaliacoes: n + 1, ultimaReview: pedido.id });
+  });
+  if (pedido.petShopDonoId) {
+    void notificar(
+      pedido.petShopDonoId,
+      'avaliacao',
+      { titulo: `Nova avaliação ${'⭐'.repeat(nota)}`, corpo: `${pedido.tutorNome.split(' ')[0]} avaliou o atendimento de ${pedido.pet.nome}.`, url: '/loja' },
+      { pedidoId: pedido.id },
+    );
+  }
+}
+
+/** Avaliação deste pedido (null = ainda não avaliou). */
+export function watchAvaliacaoLojaDoPedido(pedidoId: string, cb: (a: AvaliacaoLoja | null) => void) {
+  return onSnapshot(
+    doc(db, 'avaliacoesLoja', pedidoId),
+    (s) => cb(s.exists() ? ({ id: s.id, ...s.data() } as AvaliacaoLoja) : null),
+    () => cb(null),
+  );
+}
+
+export function watchAvaliacoesLoja(petShopId: string, cb: (lista: AvaliacaoLoja[]) => void) {
+  return onSnapshot(
+    query(collection(db, 'avaliacoesLoja'), where('petShopId', '==', petShopId)),
+    (snap) =>
+      cb(
+        snap.docs
+          .map((d) => ({ id: d.id, ...d.data() }) as AvaliacaoLoja)
+          .sort((a, b) => (b.criadoEm?.toMillis() ?? 0) - (a.criadoEm?.toMillis() ?? 0)),
+      ),
+    () => cb([]),
+  );
 }

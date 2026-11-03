@@ -5,6 +5,7 @@ import { Linking, Pressable, Text, View } from 'react-native';
 
 import { tituloPedido } from '@/components/cartao-pedido';
 import { FichaPet } from '@/components/ficha-pet';
+import { CartaoAvaliarLoja } from '@/components/cartao-avaliar-loja';
 import { CartaoDiario } from '@/components/cartao-diario';
 import { CartaoPagamento } from '@/components/cartao-pagamento';
 import { CartaoSubstitutos } from '@/components/cartao-substitutos';
@@ -541,6 +542,7 @@ Se você já está no endereço, continue. O tutor verá essa distância.`,
           <Botao titulo="Enviar avaliação" carregando={ocupado} onPress={avaliar} />
         </Cartao>
       )}
+      {!souPrestador && pedido.status === 'concluido' && pedido.tipo === 'transporte' && pedido.petShopId && <CartaoAvaliarLoja pedido={pedido} />}
       {serie.length > 1 && (
         <Cartao style={{ gap: 8 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>

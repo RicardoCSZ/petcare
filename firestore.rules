@@ -353,7 +353,7 @@ service cloud.firestore {
       function lojaOk(d) {
         return d.keys().hasOnly(['donoId', 'nome', 'endereco', 'cep', 'rua', 'numero', 'complemento', 'bairro', 'cidade', 'uf',
                                  'telefone', 'cnpj', 'descricao', 'horario', 'semana', 'foto', 'fotoAjuste', 'servicos', 'status', 'motivo', 'avaliacao',
-                                 'criadoEm', 'atualizadoEm'])
+                                 'avaliacoes', 'ultimaReview', 'criadoEm', 'atualizadoEm'])
           && d.nome is string && d.nome.size() >= 3 && d.nome.size() <= 80
           && d.endereco is string && d.endereco.size() >= 5 && d.endereco.size() <= 200
           && texto(d, 'cep', 9) && texto(d, 'rua', 120) && texto(d, 'numero', 20) && texto(d, 'complemento', 60)
@@ -381,18 +381,33 @@ service cloud.firestore {
         && request.resource.data.donoId == me()
         && request.resource.data.status == 'pendente'
         && request.resource.data.avaliacao == 0
-        && !('motivo' in request.resource.data)
+        && !request.resource.data.keys().hasAny(['motivo', 'avaliacoes', 'ultimaReview'])
         && request.resource.data.criadoEm == request.time;
 
       allow update: if signedIn() && resource.data.get('donoId', '') == me()
         && lojaOk(request.resource.data)
-        && !changed().hasAny(['donoId', 'avaliacao', 'criadoEm'])
+        && !changed().hasAny(['donoId', 'avaliacao', 'avaliacoes', 'ultimaReview', 'criadoEm'])
         // O dono nunca se aprova: só mantém o status ou volta para "pendente".
         && (request.resource.data.status == resource.data.status || request.resource.data.status == 'pendente')
         && (!changed().hasAny(['nome', 'endereco', 'cnpj']) || request.resource.data.status == 'pendente')
         && (!changed().hasAny(['motivo']) || !('motivo' in request.resource.data));
 
       allow delete: if signedIn() && resource.data.get('donoId', '') == me();
+
+      // Tutor que avaliou a loja num transporte concluído atualiza a média na mesma transação
+      // (espelho de avaliarLoja em src/lib/lojas.ts; a avaliação é conferida em avaliacoesLoja).
+      function avaliacaoLojaOk() {
+        let rid = request.resource.data.ultimaReview;
+        let r = getAfter(doc_('avaliacoesLoja', rid)).data;
+        return !exists(doc_('avaliacoesLoja', rid))
+          && r.petShopId == id && r.tutorId == me()
+          && request.resource.data.avaliacoes == resource.data.get('avaliacoes', 0) + 1
+          && request.resource.data.avaliacao is number
+          && request.resource.data.avaliacao >= 1 && request.resource.data.avaliacao <= 5;
+      }
+      allow update: if signedIn() && resource.data.get('donoId', '') != me()
+        && changed().hasOnly(['avaliacao', 'avaliacoes', 'ultimaReview'])
+        && avaliacaoLojaOk();
 
       // Admin: lojas antigas (sem dono) e a análise das cadastradas.
       allow write: if isAdmin();
@@ -947,6 +962,30 @@ service cloud.firestore {
 
     // ---------- Avaliações ----------
     // Uma por pedido (id = id do pedido), só pelo tutor, só com o pedido concluído.
+    // Avaliação do pet shop (uma por transporte concluído), à parte da do motorista.
+    match /avaliacoesLoja/{pedidoId} {
+      function pedido() {
+        return get(doc_('pedidos', pedidoId)).data;
+      }
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['tutorId', 'tutorNome', 'petShopId', 'nota', 'comentario', 'criadoEm'])
+        && request.resource.data.tutorId == me()
+        && pedido().tutorId == me() && pedido().status == 'concluido' && pedido().tipo == 'transporte'
+        && pedido().petShopId == request.resource.data.petShopId
+        && request.resource.data.tutorNome is string && request.resource.data.tutorNome.size() <= 80
+        && request.resource.data.nota is int && request.resource.data.nota >= 1 && request.resource.data.nota <= 5
+        && request.resource.data.comentario is string && request.resource.data.comentario.size() <= 500
+        && request.resource.data.criadoEm == request.time
+        // A média da loja sobe na mesma transação.
+        && getAfter(doc_('petShops', request.resource.data.petShopId)).data.get('ultimaReview', '') == pedidoId;
+      // Exclusão da conta: a avaliação fica, sem o nome de quem avaliou.
+      allow update: if signedIn() && resource.data.tutorId == me()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['tutorNome'])
+        && request.resource.data.tutorNome == 'Usuário removido';
+      allow delete: if isAdmin();
+    }
+
     match /reviews/{pedidoId} {
       allow read: if signedIn();
       allow create: if signedIn()

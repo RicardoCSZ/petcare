@@ -678,6 +678,8 @@ const lojaBase = (dono, extra = {}) => ({
 });
 const lojaUid = await login(demo('loja'));
 const lojaRef = doc(db, 'petShops', lojaUid);
+// A conta demo pode ter uma loja de verdade (cadastrada à mão para testar o app): guarda e devolve no fim.
+const lojaOriginal = (await getDoc(lojaRef)).data() ?? null;
 await deleteDoc(lojaRef).catch(() => {});
 await mustFail('loja já aprovada pelo dono', () => setDoc(lojaRef, lojaBase(lojaUid, { status: 'aprovado' })));
 await mustFail('loja com nota inventada', () => setDoc(lojaRef, lojaBase(lojaUid, { avaliacao: 5 })));
@@ -771,12 +773,48 @@ if (idLoja) {
   await ir('retornando', undefined, { pedidoId: idLoja });
   await ir('concluido', undefined, { pedidoId: idLoja });
   await logout();
+
+  // Avaliação da loja: avaliacoesLoja/{pedido} + média da loja no mesmo batch.
+  await login(demo('maria'));
+  const lojaAntes = (await getDoc(lojaRef)).data();
+  const nAntes = lojaAntes.avaliacoes ?? 0;
+  const avaliacaoLoja = (pedidoId, extra = {}) => ({
+    tutorId: maria, tutorNome: tutor.nome, petShopId: lojaUid, nota: 4, comentario: 'Banho caprichado', criadoEm: serverTimestamp(), ...extra,
+  });
+  const avaliarLoja = (pedidoId, { nota = 4, media = 4, n = nAntes + 1, comMedia = true } = {}) => {
+    const b = writeBatch(db);
+    b.set(doc(db, 'avaliacoesLoja', pedidoId), avaliacaoLoja(pedidoId, { nota }));
+    if (comMedia) b.update(doc(db, 'petShops', lojaUid), { avaliacao: media, avaliacoes: n, ultimaReview: pedidoId });
+    return b.commit();
+  };
+  await mustFail('avalia a loja sem atualizar a média', () => avaliarLoja(idLoja, { comMedia: false }));
+  await mustFail('muda a média da loja sem avaliar', () => updateDoc(doc(db, 'petShops', lojaUid), { avaliacao: 5, avaliacoes: nAntes + 1, ultimaReview: idLoja }));
+  await mustFail('avalia a loja contando 2 de uma vez', () => avaliarLoja(idLoja, { n: nAntes + 2 }));
+  await mustFail('avalia a loja por um passeio', () => avaliarLoja(id));
+  await mustFail('avaliação de loja com nota 6', () => avaliarLoja(idLoja, { nota: 6 }));
+  await mustPass('tutora avalia a loja do transporte concluído', () => avaliarLoja(idLoja));
+  await mustFail('tutora avalia a loja de novo', () => avaliarLoja(idLoja, { n: nAntes + 2 }));
+  await mustPass('avaliações da loja são públicas', () => getDocs(query(collection(db, 'avaliacoesLoja'), where('petShopId', '==', lojaUid))));
+  await logout();
+  await login(demo('loja'));
+  await mustFail('dono muda a própria nota', () => updateDoc(doc(db, 'petShops', lojaUid), { avaliacao: 5 }));
+  await mustFail('dono apaga avaliação ruim', () => deleteDoc(doc(db, 'avaliacoesLoja', idLoja)));
+  await logout();
+  await login(demo('admin'));
+  await deleteDoc(doc(db, 'avaliacoesLoja', idLoja)).catch(() => {});
+  await logout();
 }
 await login(demo('loja'));
 await mustFail('dono muda o nome mantendo aprovada', () => updateDoc(lojaRef, { nome: 'Outra Loja' }));
 await mustPass('dono muda o nome e volta para análise', () => updateDoc(lojaRef, { nome: 'Outra Loja', status: 'pendente' }));
 await mustPass('dono apaga a loja', () => deleteDoc(lojaRef));
 await logout();
+if (lojaOriginal) {
+  await login(demo('admin'));
+  await setDoc(doc(db, 'petShops', lojaUid), lojaOriginal);
+  await logout();
+  console.log('(loja da conta demo restaurada)');
+}
 
 // ---------- Central de notificações ----------
 const notif = (de, para, extra = {}) => ({

@@ -126,10 +126,11 @@ function CartaoPetShop({ loja: s, agora }: { loja: PetShop; agora: Date }) {
             paddingVertical: 4,
             borderRadius: 999,
           }}>
-          {s.avaliacao > 0 ? (
+          {s.avaliacoes ? (
             <>
               <Ionicons name="star" size={12} color={cores.estrela} />
               <Text style={{ fontSize: 12, fontWeight: '800', color: cores.texto }}>{s.avaliacao.toFixed(1).replace('.', ',')}</Text>
+              <Text style={{ fontSize: 12, color: cores.textoSuave }}>({s.avaliacoes})</Text>
             </>
           ) : (
             <Text style={{ fontSize: 12, fontWeight: '700', color: cores.primaria }}>Novo</Text>
