@@ -21,14 +21,15 @@ import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import { useMenuVisivel } from './contexto-menu';
 
 export const cores = {
-  primaria: '#1E7A5C',
-  primariaEscura: '#14614A',
-  primariaClara: '#E6F3EE',
-  fundo: '#F7F9F8',
+  // Marrom (cor de cachorro): terroso e acolhedor; o verde fica só para "sucesso".
+  primaria: '#8B5A2B',
+  primariaEscura: '#6B4220',
+  primariaClara: '#F5ECE2',
+  fundo: '#FAF7F4',
   cartao: '#FFFFFF',
   texto: '#1F2933',
   textoSuave: '#6B7280',
-  borda: '#E3E8E6',
+  borda: '#EAE3DC',
   sucesso: '#1E9E6A',
   perigo: '#E5484D',
   perigoClaro: '#FDECEC',

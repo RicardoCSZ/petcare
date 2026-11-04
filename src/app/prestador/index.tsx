@@ -184,7 +184,7 @@ export default function InicioPrestador() {
         )}
 
         {/* Ganhos */}
-        <LinearGradient colors={['#2E9A6E', '#1E7A5C']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: raio.xg, padding: 18, flexDirection: 'row', overflow: 'hidden' }}>
+        <LinearGradient colors={['#A06B38', '#8B5A2B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: raio.xg, padding: 18, flexDirection: 'row', overflow: 'hidden' }}>
           <Ionicons name="paw" size={120} color="rgba(255,255,255,0.08)" style={{ position: 'absolute', left: '42%', bottom: -34, transform: [{ rotate: '-20deg' }] }} />
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 13 }}>Ganhos neste mês</Text>

@@ -64,7 +64,7 @@ export function LogoMarca({ tamanho = 72, animado = true }: { tamanho?: number; 
         }}
       />
       <LinearGradient
-        colors={['#2BA36F', cores.primaria, '#15603F']}
+        colors={['#A9713D', cores.primaria, '#5E3A1B']}
         start={{ x: 0.1, y: 0 }}
         end={{ x: 0.9, y: 1 }}
         style={{

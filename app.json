@@ -58,7 +58,7 @@
       [
         "expo-notifications",
         {
-          "color": "#1E7A5C"
+          "color": "#8B5A2B"
         }
       ],
       "@sentry/react-native",

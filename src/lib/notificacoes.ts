@@ -43,17 +43,17 @@ export type TipoNotificacao =
 type NomeIcone = keyof typeof Ionicons.glyphMap;
 
 export const VISUAL_NOTIFICACAO: Record<TipoNotificacao, { icone: NomeIcone; cor: string; fundo: string }> = {
-  novo_pedido: { icone: 'paw', cor: '#1E7A55', fundo: '#E3F3EC' },
+  novo_pedido: { icone: 'paw', cor: '#8B5A2B', fundo: '#F5ECE2' },
   status: { icone: 'walk', cor: '#2F6FDB', fundo: '#E6EEFB' },
   cancelado: { icone: 'close-circle', cor: '#E5484D', fundo: '#FDECEC' },
   mensagem: { icone: 'chatbubble-ellipses', cor: '#7C4DDB', fundo: '#F0EAFC' },
   foto: { icone: 'camera', cor: '#0284C7', fundo: '#E0F2FE' },
-  checkin: { icone: 'location', cor: '#1E7A55', fundo: '#E3F3EC' },
+  checkin: { icone: 'location', cor: '#8B5A2B', fundo: '#F5ECE2' },
   diario: { icone: 'clipboard', cor: '#E8890C', fundo: '#FDF1E0' },
   avaliacao: { icone: 'star', cor: '#E8A30C', fundo: '#FDF5E0' },
-  documento: { icone: 'shield-checkmark', cor: '#1E7A55', fundo: '#E3F3EC' },
+  documento: { icone: 'shield-checkmark', cor: '#8B5A2B', fundo: '#F5ECE2' },
   problema: { icone: 'flag', cor: '#E5484D', fundo: '#FDECEC' },
-  pagamento: { icone: 'wallet', cor: '#1E7A55', fundo: '#E3F3EC' },
+  pagamento: { icone: 'wallet', cor: '#8B5A2B', fundo: '#F5ECE2' },
   suporte: { icone: 'help-buoy', cor: '#2F6FDB', fundo: '#E6EEFB' },
 };
 

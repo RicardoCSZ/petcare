@@ -40,7 +40,7 @@ export default function Inicio() {
   }
 
   return (
-    <LinearGradient colors={['#F3FAF5', '#FFFFFF', '#E3F3E8']} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 }}>
+    <LinearGradient colors={['#FAF4EE', '#FFFFFF', '#F3E7DA']} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 }}>
       <LogoMarca tamanho={150} />
       <Text style={{ fontSize: 40, fontWeight: '800', color: cores.primaria, marginTop: 28, letterSpacing: -0.5 }}>PetCare</Text>
       <Text style={{ fontSize: 16, color: cores.textoSuave, textAlign: 'center', marginTop: 12, lineHeight: 24 }}>

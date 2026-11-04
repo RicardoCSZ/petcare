@@ -9,7 +9,7 @@ import { visualServico } from './visual';
 
 /** Fundo claro de cada serviço (do claro da marca a um tom um pouco mais forte). */
 const FUNDO: Record<TipoServico, [string, string]> = {
-  passeio: ['#E6F3EE', '#CDE9DD'],
+  passeio: ['#F5ECE2', '#EBD9C6'],
   transporte: ['#E6EEFB', '#CFE0FA'],
   petsitter: ['#F0EAFC', '#E2D6FA'],
 };

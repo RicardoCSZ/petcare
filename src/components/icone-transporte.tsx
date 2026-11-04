@@ -84,7 +84,7 @@ export function IconeTransporteAnimado({ tamanho = 52, cor }: { tamanho?: number
                 transformOrigin: 'bottom',
                 transform: [{ rotate: cabeca.interpolate({ inputRange: [0, 1], outputRange: ['-9deg', '9deg'] }) }],
               }}>
-              <MaterialCommunityIcons name="dog" size={14.5 * u} color="#1E7A5C" />
+              <MaterialCommunityIcons name="dog" size={14.5 * u} color="#C27C3E" />
             </Animated.View>
           </View>
 
