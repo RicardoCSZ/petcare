@@ -17,6 +17,8 @@ const H = 34;
 const CARAMELO = '#C27C3E';
 const ESCURO = '#A2622B';
 const CLARO = '#F6E2CC';
+// Vermelho do coração da marca (logo).
+const CORACAO = '#E5484D';
 
 export function IconePetSitterAnimado({ tamanho = 52, cor }: { tamanho?: number; cor: string }) {
   const cabeca = useRef(new Animated.Value(0.5)).current;
@@ -97,7 +99,7 @@ export function IconePetSitterAnimado({ tamanho = 52, cor }: { tamanho?: number;
             top: 5.6 * u,
             transform: [{ scale: pulso.interpolate({ inputRange: [0, 1], outputRange: [1, 1.25] }) }],
           }}>
-          <Ionicons name="heart" size={7.6 * u} color="#fff" />
+          <Ionicons name="heart" size={7.6 * u} color={CORACAO} />
         </Animated.View>
 
         {/* Cachorro sentado, de frente: rabo, corpo, peito, patas da frente e cabeça */}
