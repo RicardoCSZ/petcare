@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
+import { BannerServico } from '@/components/banner-servico';
 import { FormSolicitacao } from '@/components/form-solicitacao';
 import { FotoAjustada } from '@/components/foto-ajustavel';
 import { Campo, Carregando, Cartao, Linha, Tela, Texto, cores, raio } from '@/components/ui';
@@ -94,6 +95,7 @@ export default function SolicitarPetShop() {
   return (
     <Tela>
       <Texto suave>Escolha o pet shop. Um motorista pet busca seu pet, leva, espera o serviço e traz de volta.</Texto>
+      <BannerServico tipo="transporte" />
       {petShops.length > 0 && (
         <>
           <Campo icone="search" value={busca} onChangeText={setBusca} placeholder="Buscar por nome ou bairro" autoCorrect={false} returnKeyType="search" />
