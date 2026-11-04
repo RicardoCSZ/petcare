@@ -1,9 +1,10 @@
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { FormSolicitacao } from '@/components/form-solicitacao';
+import { IconePetSitterAnimado } from '@/components/icone-petsitter';
 import { SeletorRotina } from '@/components/seletor-rotina';
 import { Cartao, ItemIcone, Rotulo, Texto, cores } from '@/components/ui';
 import { ROTINA_PADRAO } from '@/lib/diario';
@@ -88,11 +89,11 @@ export default function SolicitarHospedagem() {
       topo={
         <>
           <Texto suave>Seu pet hospedado na casa de um cuidador de confiança enquanto você está fora.</Texto>
+          {/* Mesmo ícone animado do cartão da tela inicial, em tamanho grande. */}
           <LinearGradient
             colors={[cores.roxoClaro, '#E2D6FA']}
-            style={{ height: 140, borderRadius: 18, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6 }}>
-            <MaterialCommunityIcons name="dog" size={68} color={cores.roxo} />
-            <MaterialCommunityIcons name="home-heart" size={56} color={cores.roxo} />
+            style={{ height: 150, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}>
+            <IconePetSitterAnimado tamanho={124} cor={cores.roxo} />
           </LinearGradient>
           <Cartao style={{ gap: 12 }}>
             {tarefas.map((t) => (
