@@ -282,6 +282,14 @@ export default function PerfilPet() {
                 ))}
               </>
             )}
+            <Pressable
+              onPress={() => router.push({ pathname: '/historico-pet/[id]', params: { id: pet.id } })}
+              accessibilityRole="link"
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 10, borderTopWidth: 1, borderTopColor: cores.borda }}>
+              <MaterialCommunityIcons name="clipboard-text-clock-outline" size={20} color={cores.primaria} />
+              <Text style={{ flex: 1, color: cores.primaria, fontWeight: '700' }}>Histórico completo: diário, rotina, remédios</Text>
+              <Ionicons name="chevron-forward" size={18} color={cores.primaria} />
+            </Pressable>
           </Secao>
 
           {/* Ações (só o dono; o co-tutor só acompanha) */}
