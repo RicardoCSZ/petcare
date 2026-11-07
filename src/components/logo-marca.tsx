@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useMemo, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, View } from 'react-native';
@@ -44,8 +45,10 @@ function useBatida(animado: boolean) {
 }
 
 /**
- * Marca do PetCare: selo verde em degradê com a pata branca e um coração vermelho no meio da
- * almofada, que pulsa como um coração (com um anel se abrindo a cada batida).
+ * Marca do PetCare: selo marrom em degradê com o cachorro e o gato de costas, os rabos formando
+ * um coração vermelho que pulsa (com um anel se abrindo a cada batida). O desenho vem de
+ * assets/images/marca.svg (npm run icone gera o PNG); o coração fica atrás dele, então os rabos
+ * e os corpos fazem o contorno.
  */
 export function LogoMarca({ tamanho = 72, animado = true }: { tamanho?: number; animado?: boolean }) {
   const { escala, anel, anelOpacidade } = useBatida(animado);
@@ -79,13 +82,11 @@ export function LogoMarca({ tamanho = 72, animado = true }: { tamanho?: number; 
           shadowOffset: { width: 0, height: S * 0.06 },
           elevation: 6,
         }}>
-        <View style={{ width: S * 0.62, height: S * 0.62 }}>
-          <Ionicons name="paw" size={S * 0.62} color="#fff" />
-          {/* Coração no centro da almofada maior da pata. */}
-          <Animated.View
-            style={{ position: 'absolute', left: 0, right: 0, top: S * 0.62 * 0.6, alignItems: 'center', transform: [{ scale: escala }] }}>
-            <Ionicons name="heart" size={S * 0.2} color="#E5484D" />
+        <View style={{ width: S * 0.95, height: S * 0.95, alignItems: 'center' }}>
+          <Animated.View style={{ position: 'absolute', top: S * 0.95 * 0.355, transform: [{ scale: escala }] }}>
+            <Ionicons name="heart" size={S * 0.95 * 0.27} color="#E5484D" />
           </Animated.View>
+          <Image source={require('../../assets/images/marca-logo.png')} style={{ width: '100%', height: '100%' }} contentFit="contain" />
         </View>
       </LinearGradient>
     </View>
