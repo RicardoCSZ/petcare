@@ -19,6 +19,7 @@ import {
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
 import { useMenuVisivel } from './contexto-menu';
+import { LogoMarca } from './logo-marca';
 
 export const cores = {
   // Marrom (cor de cachorro): terroso e acolhedor; o verde fica só para "sucesso".
@@ -366,12 +367,7 @@ export function Linha({ children, style }: { children: ReactNode; style?: StyleP
 export function Logo({ tamanho = 56, comNome = true }: { tamanho?: number; comNome?: boolean }) {
   return (
     <View style={{ alignItems: 'center', gap: 4 }}>
-      <View>
-        <Ionicons name="paw" size={tamanho} color={cores.primaria} />
-        <View style={{ position: 'absolute', bottom: tamanho * 0.08, left: 0, right: 0, alignItems: 'center' }}>
-          <Ionicons name="heart" size={tamanho * 0.3} color="#fff" />
-        </View>
-      </View>
+      <LogoMarca tamanho={tamanho} animado={false} />
       {comNome ? <Text style={{ fontSize: tamanho * 0.6, fontWeight: '800', color: cores.texto, letterSpacing: -0.5 }}>PetCare</Text> : null}
     </View>
   );

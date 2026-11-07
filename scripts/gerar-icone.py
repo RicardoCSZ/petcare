@@ -2,7 +2,9 @@
 da arte da marca (cachorro e gato com o coração vermelho), em assets/images/marca.png.
 
 Para trocar a arte por um SVG exportado do Photoshop (camadas como PNG embutidas), passe o
-arquivo: as camadas são juntas, recortadas e salvas em marca.png antes de gerar o resto.
+arquivo: as camadas são juntas, recortadas e salvas em marca.png antes de gerar o resto. A última
+camada (o coração) também sai sozinha em marca-coracao.png, e as outras em marca-bichos.png,
+para o LogoMarca animar o coração.
 
 Uso: python scripts/gerar-icone.py [arte.svg]
 """
@@ -28,7 +30,7 @@ def importar_svg(caminho):
         for i, d in re.findall(r'id="([^"]+)"\s+href="data:image/png;base64,([A-Za-z0-9+/=]+)"', s)
     }
     largura, altura = (int(v) for v in re.search(r'viewBox="0 0 (\d+) (\d+)"', s).groups())
-    tela = Image.new('RGBA', (largura, altura), (0, 0, 0, 0))
+    camadas = []
     for uso in re.findall(r'<use [^>]*>', s):
         nome = uso.split('id="')[1].split('"')[0]
         if nome.lower() == 'background':
@@ -41,10 +43,24 @@ def importar_svg(caminho):
         else:
             x = float(re.search(r'x="([\d.-]+)"', uso).group(1))
             y = float(re.search(r'y="([\d.-]+)"', uso).group(1))
-        tela.alpha_composite(img, (round(x), round(y)))
-    tela = tela.crop(tela.getbbox())
-    tela.save(MARCA)
-    print('ok marca.png', tela.size)
+        camada = Image.new('RGBA', (largura, altura), (0, 0, 0, 0))
+        camada.alpha_composite(img, (round(x), round(y)))
+        camadas.append(camada)
+    tela = Image.new('RGBA', (largura, altura), (0, 0, 0, 0))
+    for camada in camadas:
+        tela.alpha_composite(camada)
+    caixa = tela.getbbox()
+    tela.crop(caixa).save(MARCA)
+    print('ok marca.png', tela.crop(caixa).size)
+    bichos = Image.new('RGBA', (largura, altura), (0, 0, 0, 0))
+    for camada in camadas[:-1]:
+        bichos.alpha_composite(camada)
+    bichos.crop(caixa).save(SAIDA / 'marca-bichos.png')
+    coracao = camadas[-1].crop(caixa)
+    coracao.save(SAIDA / 'marca-coracao.png')
+    # Centro do coração em % da arte: é a origem da batida no LogoMarca.
+    c = coracao.getbbox()
+    print('coracao centro %', round((c[0] + c[2]) / 2 / coracao.width * 100, 1), round((c[1] + c[3]) / 2 / coracao.height * 100, 1))
 
 
 def centralizar(arte, lado, largura_rel, fundo=(0, 0, 0, 0)):
