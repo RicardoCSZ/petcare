@@ -1,83 +1,80 @@
 """Gera o ícone do app, o ícone adaptável do Android, o favicon e a imagem da splash a partir
-do logo (pata branca com coração vermelho sobre o marrom da marca).
+da arte da marca (cachorro e gato com o coração vermelho), em assets/images/marca.png.
 
-Uso: python scripts/gerar-icone.py
+Para trocar a arte por um SVG exportado do Photoshop (camadas como PNG embutidas), passe o
+arquivo: as camadas são juntas, recortadas e salvas em marca.png antes de gerar o resto.
+
+Uso: python scripts/gerar-icone.py [arte.svg]
 """
+import base64
+import io
+import re
+import sys
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image
 
 RAIZ = Path(__file__).resolve().parent.parent
 SAIDA = RAIZ / 'assets' / 'images'
-FONTE = RAIZ / 'node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/Ionicons.ttf'
-
-PAW = chr(62617)
-HEART = chr(62314)
-# Mesmo degradê do LogoMarca: claro no alto à esquerda, escuro embaixo à direita.
-CLARO = (0xA9, 0x71, 0x3D)
-MEIO = (0x8B, 0x5A, 0x2B)
-ESCURO = (0x5E, 0x3A, 0x1B)
-CORACAO = (0xE5, 0x48, 0x4D)
-BRANCO = (255, 255, 255)
+MARCA = SAIDA / 'marca.png'
+BRANCO = (255, 255, 255, 255)
 
 
-def degrade(n):
-    """Degradê diagonal de três cores, n x n."""
-    img = Image.new('RGB', (n, n))
-    px = img.load()
-    for y in range(n):
-        for x in range(n):
-            t = (x + y) / (2 * (n - 1))
-            a, b, u = (CLARO, MEIO, t / 0.5) if t < 0.5 else (MEIO, ESCURO, (t - 0.5) / 0.5)
-            px[x, y] = tuple(round(a[i] + (b[i] - a[i]) * u) for i in range(3))
-    return img.convert('RGBA')
+def importar_svg(caminho):
+    """Junta as camadas PNG de um SVG do Photoshop (<image> + <use>) num PNG transparente recortado."""
+    s = Path(caminho).read_text(encoding='utf-8')
+    imagens = {
+        i: Image.open(io.BytesIO(base64.b64decode(d))).convert('RGBA')
+        for i, d in re.findall(r'id="([^"]+)"\s+href="data:image/png;base64,([A-Za-z0-9+/=]+)"', s)
+    }
+    largura, altura = (int(v) for v in re.search(r'viewBox="0 0 (\d+) (\d+)"', s).groups())
+    tela = Image.new('RGBA', (largura, altura), (0, 0, 0, 0))
+    for uso in re.findall(r'<use [^>]*>', s):
+        nome = uso.split('id="')[1].split('"')[0]
+        if nome.lower() == 'background':
+            continue  # O fundo branco do Photoshop sai; cada saída escolhe o seu.
+        img = imagens[re.search(r'href="#([^"]+)"', uso).group(1)]
+        m = re.search(r'matrix\(([\d.]+),0,0,([\d.]+),([\d.-]+),([\d.-]+)\)', uso)
+        if m:
+            esc, _, x, y = (float(v) for v in m.groups())
+            img = img.resize((round(img.width * esc), round(img.height * esc)), Image.LANCZOS)
+        else:
+            x = float(re.search(r'x="([\d.-]+)"', uso).group(1))
+            y = float(re.search(r'y="([\d.-]+)"', uso).group(1))
+        tela.alpha_composite(img, (round(x), round(y)))
+    tela = tela.crop(tela.getbbox())
+    tela.save(MARCA)
+    print('ok marca.png', tela.size)
 
 
-def glifo(draw, char, tamanho, centro, cor):
-    fonte = ImageFont.truetype(str(FONTE), tamanho)
-    draw.text(centro, char, font=fonte, fill=cor, anchor='mm')
+def centralizar(arte, lado, largura_rel, fundo=(0, 0, 0, 0)):
+    """Arte centralizada numa tela quadrada, ocupando largura_rel da largura."""
+    tela = Image.new('RGBA', (lado, lado), fundo)
+    w = round(lado * largura_rel)
+    h = round(arte.height * w / arte.width)
+    tela.alpha_composite(arte.resize((w, h), Image.LANCZOS), ((lado - w) // 2, (lado - h) // 2))
+    return tela
 
 
-def pata(n, escala, coracao=True, cor=BRANCO):
-    """Pata (com o coração na almofada) centralizada numa tela transparente n x n."""
-    img = Image.new('RGBA', (n, n), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    lado = round(n * escala)
-    c = n / 2
-    glifo(d, PAW, lado, (c, c), cor)
-    if coracao:
-        # No logo o coração fica a 60% da altura da pata, com 1/3 do tamanho dela.
-        caixa = img.getbbox()
-        topo, base = caixa[1], caixa[3]
-        y = topo + (base - topo) * 0.66
-        glifo(d, HEART, round(lado * 0.32), (c, y), CORACAO)
-    return img
-
-
-def salvar(img, nome, tamanho=None):
-    if tamanho:
-        img = img.resize((tamanho, tamanho), Image.LANCZOS)
+def salvar(img, nome):
     img.save(SAIDA / nome)
     print('ok', nome, img.size)
 
 
-G = 1024
-fundo = degrade(G)
+if len(sys.argv) > 1:
+    importar_svg(sys.argv[1])
+arte = Image.open(MARCA).convert('RGBA')
 
-# Ícone principal (iOS e legado): quadrado cheio, o sistema arredonda.
-salvar(Image.alpha_composite(fundo, pata(G, 0.62)), 'icon.png')
+# Ícone principal (iOS e legado): fundo branco cheio, o sistema arredonda os cantos.
+salvar(centralizar(arte, 1024, 0.84, BRANCO), 'icon.png')
 
-# Android adaptável: frente só com a pata dentro da zona segura (66% do centro).
-salvar(fundo, 'android-icon-background.png', 512)
-salvar(pata(G, 0.42), 'android-icon-foreground.png', 512)
-salvar(pata(G, 0.42, coracao=False), 'android-icon-monochrome.png', 432)
+# Android adaptável: a arte é larga, então fica menor para caber no círculo da zona segura.
+salvar(Image.new('RGBA', (512, 512), BRANCO), 'android-icon-background.png')
+salvar(centralizar(arte, 512, 0.56), 'android-icon-foreground.png')
+# Monocromático (ícones temáticos): só a silhueta, o sistema pinta.
+silhueta = Image.new('RGBA', arte.size, BRANCO)
+silhueta.putalpha(arte.getchannel('A'))
+salvar(centralizar(silhueta, 432, 0.56), 'android-icon-monochrome.png')
 
-# Favicon: selo arredondado como o LogoMarca.
-mascara = Image.new('L', (G, G), 0)
-ImageDraw.Draw(mascara).rounded_rectangle((0, 0, G - 1, G - 1), radius=round(G * 0.3), fill=255)
-selo = Image.new('RGBA', (G, G), (0, 0, 0, 0))
-selo.paste(Image.alpha_composite(fundo, pata(G, 0.62)), mask=mascara)
-salvar(selo, 'favicon.png', 48)
-
-# Splash: o selo sobre fundo marrom claro.
-salvar(selo, 'splash-icon.png', 512)
+salvar(centralizar(arte, 48, 0.96, BRANCO), 'favicon.png')
+salvar(centralizar(arte, 512, 1), 'splash-icon.png')
