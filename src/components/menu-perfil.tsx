@@ -140,6 +140,7 @@ export function MenuPerfil() {
         },
         { icone: 'heart-outline', titulo: 'Meus pets', sub: `${pets.length} cadastrado(s)`, rota: '/tutor/pets', cor: cores.primaria },
         { icone: 'star-outline', titulo: 'Favoritos', sub: `${favoritos.length} prestador(es) salvos`, rota: '/favoritos', cor: cores.perigo },
+        { icone: 'people-outline', titulo: 'Família', sub: 'Co-tutores que acompanham seus pets', rota: '/familia', cor: cores.roxo },
       ];
   const suporte: Item[] = [
     ...(isAdmin

@@ -6,7 +6,8 @@ import { auth } from '@/lib/firebase';
 import { sairDoGoogle } from '@/lib/googleAuth';
 import { identificarUsuario } from '@/lib/monitoramento';
 import { limparLembretes } from '@/lib/lembretes';
-import { desregistrarPush } from '@/lib/push';
+import { tirarToken } from '@/lib/familia';
+import { desregistrarPush, tokenDoAparelho } from '@/lib/push';
 import type { Contato, Perfil } from '@/lib/types';
 
 interface AuthState {
@@ -73,6 +74,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isAdmin: atual(admin)?.value ?? false,
         loading: !authReady || !ready,
         logout: async () => {
+          const token = tokenDoAparelho();
+          const familiaDe = atual(perfil)?.value?.familiaDe;
+          if (user && token && familiaDe) await tirarToken(familiaDe, user.uid, token);
           if (user) await desregistrarPush(user.uid);
           await limparLembretes();
           await signOut(auth);

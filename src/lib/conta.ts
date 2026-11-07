@@ -2,6 +2,7 @@ import { EmailAuthProvider, deleteUser, reauthenticateWithCredential, type User 
 import { collection, deleteDoc, doc, getDoc, getDocs, query, updateDoc, where } from 'firebase/firestore';
 
 import { db } from './firebase';
+import { limparFamilia } from './familia';
 import { reautenticarGoogle, sairDoGoogle } from './googleAuth';
 import { statusFinais } from './format';
 import type { Pedido } from './types';
@@ -46,6 +47,8 @@ export async function excluirConta(user: User) {
   // Sem selo antes de apagar os documentos (as regras só deixam apagar documentos sem o selo).
   const perfil = await getDoc(doc(db, 'users', uid));
   if (perfil.data()?.verificado) await updateDoc(perfil.ref, { verificado: false });
+  // Co-tutores: sai da família que acompanha e desfaz a própria (antes do pushTokens, que a limpeza usa).
+  await limparFamilia(uid, perfil.data()?.familiaDe);
 
   const [pets, privados, reviews, reviewsLoja, notificacoes, chamados] = await Promise.all([
     getDocs(query(collection(db, 'pets'), where('donoId', '==', uid))),

@@ -66,6 +66,9 @@ export async function registrarPush(uid: string): Promise<string | null> {
   }
 }
 
+/** Token deste aparelho (depois de registrarPush), para os avisos da família que ele acompanha. */
+export const tokenDoAparelho = () => tokenAtual;
+
 /** Tira o token deste aparelho ao sair, para ele não receber pushes da conta. */
 export async function desregistrarPush(uid: string) {
   if (!tokenAtual) return;
@@ -84,11 +87,15 @@ export interface Aviso {
   url?: string;
 }
 
-/** Push para todos os aparelhos de `paraUid`. Não lança erro: o estado no app já foi salvo, o push é só um toque. */
-export async function enviarPush(paraUid: string, aviso: Aviso) {
+/**
+ * Push para todos os aparelhos de `paraUid`. Com `familia`, também para os co-tutores dele (avisos de
+ * cuidado de um pedido). Não lança erro: o estado no app já foi salvo, o push é só um toque.
+ */
+export async function enviarPush(paraUid: string, aviso: Aviso, { familia = false } = {}) {
   try {
     const snap = await getDoc(doc(db, 'pushTokens', paraUid));
-    const tokens: string[] = snap.data()?.tokens ?? [];
+    const deFamilia: string[] = familia ? Object.values((snap.data()?.familia ?? {}) as Record<string, string[]>).flat() : [];
+    const tokens: string[] = [...new Set([...(snap.data()?.tokens ?? []), ...deFamilia])];
     if (!tokens.length) return;
 
     const mensagens = tokens.map((to) => ({

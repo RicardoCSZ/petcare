@@ -81,7 +81,8 @@ const corta = (t: string, n: number) => (t.length > n ? t.slice(0, n - 1) + '…
  * Salva na central de quem recebe e manda o push. Nunca lança erro: o evento já foi salvo;
  * a notificação é só um aviso.
  */
-export async function notificar(paraUid: string, tipo: TipoNotificacao, aviso: Aviso, ref: Ref = {}) {
+/** `familia`: aviso de cuidado para o tutor, que também vai por push aos co-tutores dele (src/lib/familia.ts). */
+export async function notificar(paraUid: string, tipo: TipoNotificacao, aviso: Aviso, ref: Ref = {}, { familia = false } = {}) {
   const deUid = auth.currentUser?.uid;
   if (deUid && deUid !== paraUid) {
     const dados = {
@@ -102,7 +103,7 @@ export async function notificar(paraUid: string, tipo: TipoNotificacao, aviso: A
       console.warn('[notificacoes] não salva', e);
     }
   }
-  await enviarPush(paraUid, aviso);
+  await enviarPush(paraUid, aviso, { familia });
 }
 
 /** As 60 mais recentes. */

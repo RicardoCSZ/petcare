@@ -13,6 +13,7 @@ import { Avatar, Tela, cores, raio } from '@/components/ui';
 import { FotoPet, visualServico } from '@/components/visual';
 import { useAuth } from '@/context/AuthContext';
 import { watchMeusPets, watchPedidosTutor, watchPerfil } from '@/lib/api';
+import { useFamiliaQueAcompanho } from '@/lib/familia';
 import { watchFavoritos } from '@/lib/favoritos';
 import { ativo, brl } from '@/lib/format';
 import { useWatch } from '@/lib/hooks';
@@ -67,6 +68,8 @@ export default function InicioTutor() {
           </Secao>
         )}
 
+        <FamiliaQueAcompanho />
+
         <Secao titulo="Serviços">
           <CartaoDestaque tipo="passeio" />
           <View style={{ flexDirection: 'row', gap: 12 }}>
@@ -94,6 +97,39 @@ export default function InicioTutor() {
         <Dica />
       </View>
     </Tela>
+  );
+}
+
+/** Co-tutor: os pets e os serviços em andamento da família que acompanha (só para ver). */
+function FamiliaQueAcompanho() {
+  const { perfil } = useAuth();
+  const { donoId, dono } = useFamiliaQueAcompanho(perfil);
+  const pets = useWatch(watchMeusPets, donoId ? [donoId] : null);
+  const pedidos = useWatch(watchPedidosTutor, donoId ? [donoId] : null);
+  if (!donoId || !pets) return null;
+  const ativos = (pedidos ?? []).filter((p) => ativo(p.status));
+  return (
+    <Secao titulo={`Família de ${dono?.nome.split(' ')[0] ?? '...'}`} acao={{ texto: 'Família', onPress: () => router.push('/familia') }}>
+      <View style={{ backgroundColor: '#fff', borderRadius: raio.xg, borderWidth: 1, borderColor: cores.borda, padding: 14, gap: 12 }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 16 }}>
+          {pets.map((pet) => (
+            <Pressable key={pet.id} onPress={() => router.push(`/pet/${pet.id}`)} style={{ alignItems: 'center', gap: 6, width: 64 }} accessibilityLabel={`Perfil de ${pet.nome}`}>
+              <View style={{ borderWidth: 2, borderColor: cores.roxoClaro, borderRadius: 32, padding: 2 }}>
+                <FotoPet foto={pet.foto} especie={pet.especie} tamanho={52} />
+              </View>
+              <Text numberOfLines={1} style={{ fontSize: 13, fontWeight: '600', color: cores.texto }}>
+                {pet.nome}
+              </Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+        {ativos.length === 0 ? (
+          <Text style={{ color: cores.textoSuave, fontSize: 13 }}>Nenhum serviço em andamento. Você recebe os avisos quando houver.</Text>
+        ) : (
+          ativos.map((p) => <CartaoPedido key={p.id} pedido={p} visao="tutor" />)
+        )}
+      </View>
+    </Secao>
   );
 }
 

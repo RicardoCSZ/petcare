@@ -23,7 +23,8 @@ export default function PerfilPet() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const pet = useWatch(watchPet, [id]);
   const { user } = useAuth();
-  const pedidos = useWatch(watchPedidosTutor, user ? [user.uid] : null);
+  // Co-tutor também abre (só para ver): os serviços são os do dono do pet.
+  const pedidos = useWatch(watchPedidosTutor, pet ? [pet.donoId] : null);
   const topo = useSafeAreaInsets().top;
   const [salvandoFoto, setSalvandoFoto] = useState(false);
   /** Rascunho do enquadramento enquanto o dono ajusta a foto; null = fora do modo de ajuste. */
@@ -97,6 +98,7 @@ export default function PerfilPet() {
     </Pressable>
   );
 
+  const meu = pet.donoId === user?.uid;
   const servicosPet = (pedidos ?? []).filter((p) => p.petId === pet.id || p.outrosPetIds?.includes(pet.id));
   const concluidosPet = servicosPet.filter((p) => p.status === 'concluido').length;
   // Telefone no texto do veterinário (8+ dígitos) vira botão de ligar.
@@ -119,13 +121,15 @@ export default function PerfilPet() {
           ) : (
             <LinearGradient colors={[cores.primariaClara, '#CFE9DE']} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 }}>
               <MaterialCommunityIcons name={pet.especie === 'gato' ? 'cat' : pet.especie === 'cachorro' ? 'dog' : 'paw'} size={120} color={cores.primaria} />
-              <Pressable
-                onPress={trocarFoto}
-                disabled={salvandoFoto}
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: cores.primaria, paddingHorizontal: 18, paddingVertical: 10, borderRadius: 999 }}>
-                {salvandoFoto ? <ActivityIndicator color="#fff" /> : <Ionicons name="camera" size={18} color="#fff" />}
-                <Text style={{ color: '#fff', fontWeight: '700' }}>Adicionar foto {pet.sexo === 'femea' ? 'da' : 'do'} {pet.nome}</Text>
-              </Pressable>
+              {meu && (
+                <Pressable
+                  onPress={trocarFoto}
+                  disabled={salvandoFoto}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: cores.primaria, paddingHorizontal: 18, paddingVertical: 10, borderRadius: 999 }}>
+                  {salvandoFoto ? <ActivityIndicator color="#fff" /> : <Ionicons name="camera" size={18} color="#fff" />}
+                  <Text style={{ color: '#fff', fontWeight: '700' }}>Adicionar foto {pet.sexo === 'femea' ? 'da' : 'do'} {pet.nome}</Text>
+                </Pressable>
+              )}
             </LinearGradient>
           )}
           {pet.foto && ajuste && (
@@ -150,7 +154,7 @@ export default function PerfilPet() {
               </View>
             </>
           )}
-          {pet.foto && !ajuste && (
+          {meu && pet.foto && !ajuste && (
             <View style={{ position: 'absolute', right: 16, bottom: 32, flexDirection: 'row', gap: 10 }}>
               {botaoFoto('expand', () => setAjuste(pet.fotoAjuste ?? AJUSTE_PADRAO), 'Ajustar foto')}
               <Pressable
@@ -170,7 +174,7 @@ export default function PerfilPet() {
           )}
           <View style={{ position: 'absolute', top: topo + 8, left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between' }}>
             {botaoTopo('arrow-back', () => (router.canGoBack() ? router.back() : router.replace('/')))}
-            {botaoTopo('pencil', () => router.push({ pathname: '/pet/novo', params: { id: pet.id } }))}
+            {meu && botaoTopo('pencil', () => router.push({ pathname: '/pet/novo', params: { id: pet.id } }))}
           </View>
         </View>
 
@@ -280,23 +284,32 @@ export default function PerfilPet() {
             )}
           </Secao>
 
-          {/* Ações */}
-          <Botao
-            titulo={pet.especie === 'cachorro' ? 'Pedir um passeio' : 'Pedir hospedagem'}
-            icone={<Ionicons name={pet.especie === 'cachorro' ? 'walk' : 'home'} size={18} color="#fff" />}
-            onPress={() => {
-              limparModelo();
-              router.push(pet.especie === 'cachorro' ? '/solicitar/passeio' : '/solicitar/petsitter');
-            }}
-          />
-          <View style={{ flexDirection: 'row', gap: 10 }}>
-            <View style={{ flex: 1 }}>
-              <Botao titulo="Editar ficha" variante="secundario" onPress={() => router.push({ pathname: '/pet/novo', params: { id: pet.id } })} />
+          {/* Ações (só o dono; o co-tutor só acompanha) */}
+          {meu ? (
+            <>
+              <Botao
+                titulo={pet.especie === 'cachorro' ? 'Pedir um passeio' : 'Pedir hospedagem'}
+                icone={<Ionicons name={pet.especie === 'cachorro' ? 'walk' : 'home'} size={18} color="#fff" />}
+                onPress={() => {
+                  limparModelo();
+                  router.push(pet.especie === 'cachorro' ? '/solicitar/passeio' : '/solicitar/petsitter');
+                }}
+              />
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <View style={{ flex: 1 }}>
+                  <Botao titulo="Editar ficha" variante="secundario" onPress={() => router.push({ pathname: '/pet/novo', params: { id: pet.id } })} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Botao titulo="Excluir pet" variante="perigoContorno" onPress={excluir} />
+                </View>
+              </View>
+            </>
+          ) : (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, justifyContent: 'center' }}>
+              <Ionicons name="people-outline" size={18} color={cores.textoSuave} />
+              <Text style={{ color: cores.textoSuave }}>Você acompanha {pet.nome} como co-tutor.</Text>
             </View>
-            <View style={{ flex: 1 }}>
-              <Botao titulo="Excluir pet" variante="perigoContorno" onPress={excluir} />
-            </View>
-          </View>
+          )}
         </View>
       </ScrollView>
     </View>

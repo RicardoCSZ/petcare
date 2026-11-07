@@ -5,6 +5,7 @@ import { Platform } from 'react-native';
 
 import { useAuth } from '@/context/AuthContext';
 import { completarGeo } from '@/lib/api';
+import { compartilharToken } from '@/lib/familia';
 import { configurarNotificacoes, registrarPush } from '@/lib/push';
 
 configurarNotificacoes();
@@ -14,9 +15,14 @@ export function GerenciadorPush() {
   const { user, perfil } = useAuth();
   const pronto = Boolean(user && perfil?.onboarded);
 
+  // Co-tutor: o aparelho também recebe os avisos de cuidado da família que acompanha.
+  const familiaDe = perfil?.familiaDe ?? null;
   useEffect(() => {
-    if (pronto && user) registrarPush(user.uid);
-  }, [pronto, user]);
+    if (!pronto || !user) return;
+    void registrarPush(user.uid).then((token) => {
+      if (token && familiaDe) void compartilharToken(familiaDe, user.uid, token).catch(() => {});
+    });
+  }, [pronto, user, familiaDe]);
 
   // Perfis criados antes da distância por bairro ganham a coordenada na primeira abertura.
   const semGeo = pronto && perfil && !perfil.geo;

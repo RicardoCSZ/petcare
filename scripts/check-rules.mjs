@@ -4,6 +4,7 @@
 
 import {
   addDoc,
+  arrayRemove,
   arrayUnion,
   collection,
   deleteDoc,
@@ -1105,6 +1106,83 @@ await checkIn(idRastro);
 await ir('em_andamento', undefined, { pedidoId: idRastro });
 await ir('concluido', undefined, { pedidoId: idRastro });
 await mustFail('GPS depois de concluído', () => setDoc(rastroRef(), rastroOk()));
+await logout();
+
+// ---------- Família (co-tutores) ----------
+const pedro = await login(demo('pedro'));
+await logout();
+await login(demo('maria'));
+const codigoOk = 'PT' + Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
+const conviteRef = doc(db, 'convitesFamilia', codigoOk);
+const daqui = (h) => Timestamp.fromMillis(Date.now() + h * 3_600_000);
+await mustFail('convite com código fora do formato', () =>
+  setDoc(doc(db, 'convitesFamilia', 'abc123'), { donoId: maria, donoNome: 'Maria', criadoEm: serverTimestamp(), expiraEm: daqui(24) }),
+);
+await mustFail('convite que vale mais de 48 h', () =>
+  setDoc(doc(db, 'convitesFamilia', 'PTSTZZ'), { donoId: maria, donoNome: 'Maria', criadoEm: serverTimestamp(), expiraEm: daqui(72) }),
+);
+await mustFail('convite em nome de outro tutor', () =>
+  setDoc(doc(db, 'convitesFamilia', 'PTSTYY'), { donoId: pedro, donoNome: 'Pedro', criadoEm: serverTimestamp(), expiraEm: daqui(24) }),
+);
+await mustPass('tutora cria convite de família', () => setDoc(conviteRef, { donoId: maria, donoNome: 'Maria', criadoEm: serverTimestamp(), expiraEm: daqui(48) }));
+await logout();
+
+await login(demo('pedro'));
+const membroRef = doc(db, 'familias', maria, 'membros', pedro);
+const membro = (codigo = codigoOk) => ({ nome: 'Pedro Souza', foto: null, codigo, entrouEm: serverTimestamp() });
+await mustFail('fora da família: lê os pets da tutora', () => getDocs(query(collection(db, 'pets'), where('donoId', '==', maria))));
+await mustFail('fora da família: lê os pedidos da tutora', () => getDocs(query(collection(db, 'pedidos'), where('tutorId', '==', maria))));
+await mustFail('entra com código que não existe', () => setDoc(membroRef, membro('PTSTXX')));
+await mustFail('entra na família de outro com o código da tutora', () => setDoc(doc(db, 'familias', joao, 'membros', pedro), membro()));
+await mustFail('entra com campo extra', () => setDoc(membroRef, { ...membro(), admin: true }));
+await mustPass('familiar entra com o código', () => setDoc(membroRef, membro()));
+await mustPass('co-tutor lê os pets da tutora', () => getDocs(query(collection(db, 'pets'), where('donoId', '==', maria))));
+const pedidosFamilia = await getDocs(query(collection(db, 'pedidos'), where('tutorId', '==', maria)));
+await mustPass('co-tutor lê os pedidos da tutora', async () => {
+  if (!pedidosFamilia.size) throw new Error('sem pedidos da tutora');
+});
+const umPedido = pedidosFamilia.docs[0];
+await mustPass('co-tutor lê diário, fotos e check-in de um pedido', async () => {
+  await getDocs(collection(db, 'pedidos', umPedido.id, 'diario'));
+  await getDocs(collection(db, 'pedidos', umPedido.id, 'fotos'));
+  await getDocs(collection(db, 'pedidos', umPedido.id, 'presenca'));
+});
+await mustFail('co-tutor lê o endereço privado do pedido', () => getDoc(doc(db, 'pedidoPrivado', umPedido.id)));
+await mustFail('co-tutor edita o pet da tutora', () => updateDoc(doc(db, 'pets', pet.id), { nome: 'Outro' }));
+await mustFail('co-tutor cancela pedido da tutora', () =>
+  updateDoc(umPedido.ref, { status: 'cancelado', [`tempos.cancelado`]: serverTimestamp() }),
+);
+await mustFail('co-tutor lê os pedidos de outro tutor', () => getDocs(query(collection(db, 'pedidos'), where('tutorId', '==', joao))));
+const tokensMaria = doc(db, 'pushTokens', maria);
+await mustPass('co-tutor põe o aparelho nos avisos da tutora', () =>
+  setDoc(tokensMaria, { familia: { [pedro]: ['ExponentPushToken[teste-pedro]'] } }, { merge: true }),
+);
+await mustFail('co-tutor mexe na lista de outro familiar', () => setDoc(tokensMaria, { familia: { [joao]: ['x'] } }, { merge: true }));
+await mustFail('co-tutor troca os aparelhos da tutora', () => setDoc(tokensMaria, { tokens: ['ExponentPushToken[intruso]'] }, { merge: true }));
+await logout();
+
+await login(demo('joao'));
+await mustFail('prestador entra como co-tutor', () =>
+  setDoc(doc(db, 'familias', maria, 'membros', joao), { nome: 'João', foto: null, codigo: codigoOk, entrouEm: serverTimestamp() }),
+);
+await mustFail('prestador lista os familiares da tutora', () => getDocs(collection(db, 'familias', maria, 'membros')));
+await logout();
+
+await login(demo('maria'));
+await mustPass('tutora atualiza os próprios aparelhos com familiares na lista', () =>
+  setDoc(doc(db, 'pushTokens', maria), { tokens: arrayUnion('ExponentPushToken[teste-maria]') }, { merge: true }),
+);
+await mustPass('tutora vê os familiares', () => getDocs(collection(db, 'familias', maria, 'membros')));
+await mustPass('tutora tira o familiar (aparelhos e participação)', async () => {
+  await updateDoc(doc(db, 'pushTokens', maria), { [`familia.${pedro}`]: deleteField() });
+  await deleteDoc(doc(db, 'familias', maria, 'membros', pedro));
+});
+await mustPass('tutora apaga o convite', () => deleteDoc(conviteRef));
+await updateDoc(doc(db, 'pushTokens', maria), { tokens: arrayRemove('ExponentPushToken[teste-maria]') }).catch(() => {});
+await logout();
+
+await login(demo('pedro'));
+await mustFail('ex-co-tutor lê os pets da tutora', () => getDocs(query(collection(db, 'pets'), where('donoId', '==', maria))));
 await logout();
 
 // ---------- Termos e exclusão de conta ----------

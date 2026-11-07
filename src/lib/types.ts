@@ -27,6 +27,8 @@ export interface Perfil {
   criadoEm?: Timestamp;
   /** Centro do bairro (src/lib/geo.ts): distância até o prestador. */
   geo?: { lat: number; lng: number };
+  /** Tutor co-tutor: id do tutor cuja família acompanha (vale enquanto for membro, src/lib/familia.ts). */
+  familiaDe?: string | null;
   // Prestador
   servicos?: TipoServico[];
   /** Pets que atende; ausente = todos (src/lib/atendimento.ts). */

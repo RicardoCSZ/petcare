@@ -122,6 +122,7 @@ export async function marcarTarefa(p: Pedido, i: number, status: 'feito' | 'nao_
         url: `/diario/${p.id}`,
       },
       { pedidoId: p.id },
+      { familia: true },
     );
   }
 }
@@ -141,6 +142,7 @@ export async function registrar(p: Pedido, tipo: Exclude<TipoRegistro, 'tarefa'>
       'diario',
       { titulo: `Ocorrência com ${p.pet.nome}`, corpo: `${primeiro(p.prestadorNome)}: ${nota.trim()}`.slice(0, 180), url: `/diario/${p.id}` },
       { pedidoId: p.id },
+      { familia: true },
     );
   }
 }

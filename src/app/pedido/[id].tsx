@@ -142,8 +142,8 @@ export default function DetalhePedido() {
   const petShops = useWatch(watchPetShops, pedido?.petShopId ? [] : null);
   // Prestador: outros serviços dele, para avisar de conflito de horário ao aceitar.
   const meusPedidos = useWatch(watchPedidosPrestador, pedido && user?.uid === pedido.prestadorId ? [user.uid] : null);
-  // Tutor de passeio recorrente: os outros pedidos da série.
-  const pedidosTutor = useWatch(watchPedidosTutor, pedido?.serieId && user?.uid === pedido.tutorId ? [user.uid] : null);
+  // Passeio recorrente (tutor ou co-tutor): os outros pedidos da série.
+  const pedidosTutor = useWatch(watchPedidosTutor, pedido?.serieId && user?.uid !== pedido.prestadorId ? [pedido.tutorId] : null);
   const [privado, setPrivado] = useState<PedidoPrivado | null>(null);
   const presenca = useWatch(watchPresenca, [id]) ?? {};
   const meuProblema = useWatch(watchMeuProblema, user ? [id, user.uid] : null);
@@ -176,6 +176,9 @@ export default function DetalhePedido() {
   if (!pedido) return <Tela><Texto>Pedido não encontrado.</Texto></Tela>;
 
   const souPrestador = user?.uid === pedido.prestadorId;
+  const souTutor = user?.uid === pedido.tutorId;
+  // Co-tutor (src/lib/familia.ts): acompanha, mas não age no pedido nem conversa com o prestador.
+  const souFamilia = !souPrestador && !souTutor;
   const prox = proximoStatus(pedido, pedido.status);
   const shop = petShops?.find((s) => s.id === pedido.petShopId);
 
@@ -295,9 +298,9 @@ Se você já está no endereço, continue. O tutor verá essa distância.`,
     }
   }
 
-  const tutorPodeCancelar = !souPrestador && podeCancelar(pedido, agora);
+  const tutorPodeCancelar = souTutor && podeCancelar(pedido, agora);
   // Aceito, mas já dentro dos 30 min antes do horário: explica por que não dá mais para cancelar.
-  const cancelamentoEncerrado = !souPrestador && pedido.status === 'aceito' && !tutorPodeCancelar;
+  const cancelamentoEncerrado = souTutor && pedido.status === 'aceito' && !tutorPodeCancelar;
   // Com pagamentos ligados, o prestador só sai para o serviço com o pedido pago.
   const esperandoPagamento = !!pagamentosAtivos && pedido.status === 'aceito' && pedido.pagamento !== 'pago';
   const prestadorAge = souPrestador && (pedido.status === 'aguardando' || (!!prox && !esperandoPagamento));
@@ -362,6 +365,12 @@ Se você já está no endereço, continue. O tutor verá essa distância.`,
 
   return (
     <Tela rodape={rodape}>
+      {souFamilia && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: cores.roxoClaro, borderRadius: 12, padding: 10 }}>
+          <Ionicons name="people" size={18} color={cores.roxo} />
+          <Texto tamanho={13}>Você acompanha como co-tutor de {pedido.tutorNome.split(' ')[0]}.</Texto>
+        </View>
+      )}
       {/* Cabeçalho: quem está com o pet */}
       <Cartao>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -396,20 +405,22 @@ Se você já está no endereço, continue. O tutor verá essa distância.`,
           </View>
         )}
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 6 }}>
-          <View style={{ flex: 1 }}>
-            <Botao
-              titulo="Conversar"
-              variante="secundario"
-              icone={<Ionicons name="chatbubbles-outline" size={18} color={cores.primaria} />}
-              onPress={async () => {
-                try {
-                  router.push(`/chat/${await abrirConversa(pedido)}`);
-                } catch {
-                  notify('Erro', 'Não foi possível abrir a conversa.');
-                }
-              }}
-            />
-          </View>
+          {!souFamilia && (
+            <View style={{ flex: 1 }}>
+              <Botao
+                titulo="Conversar"
+                variante="secundario"
+                icone={<Ionicons name="chatbubbles-outline" size={18} color={cores.primaria} />}
+                onPress={async () => {
+                  try {
+                    router.push(`/chat/${await abrirConversa(pedido)}`);
+                  } catch {
+                    notify('Erro', 'Não foi possível abrir a conversa.');
+                  }
+                }}
+              />
+            </View>
+          )}
           {!souPrestador && (
             <View style={{ flex: 1 }}>
               <Botao titulo="Ver perfil" variante="claro" onPress={() => router.push(`/prestador-perfil/${pedido.prestadorId}`)} />
@@ -420,7 +431,7 @@ Se você já está no endereço, continue. O tutor verá essa distância.`,
 
       <CartaoSubstitutos pedido={pedido} />
 
-      <CartaoPagamento pedido={pedido} souPrestador={souPrestador} />
+      {!souFamilia && <CartaoPagamento pedido={pedido} souPrestador={souPrestador} />}
 
       <MapaAoVivo pedido={pedido} souPrestador={souPrestador} />
 
@@ -581,7 +592,7 @@ Se você já está no endereço, continue. O tutor verá essa distância.`,
         </Cartao>
       )}
 
-      {!souPrestador && pedido.status === 'concluido' && !pedido.avaliado && (
+      {souTutor && pedido.status === 'concluido' && !pedido.avaliado && (
         <Cartao style={{ gap: 10 }}>
           <Subtitulo>Como foi com {pedido.prestadorNome.split(' ')[0]}?</Subtitulo>
           <Chips valor={nota} onChange={setNota} opcoes={['1', '2', '3', '4', '5'].map((n) => ({ valor: n, rotulo: `${n} ★` }))} />
@@ -589,7 +600,7 @@ Se você já está no endereço, continue. O tutor verá essa distância.`,
           <Botao titulo="Enviar avaliação" carregando={ocupado} onPress={avaliar} />
         </Cartao>
       )}
-      {!souPrestador && pedido.status === 'concluido' && pedido.tipo === 'transporte' && pedido.petShopId && <CartaoAvaliarLoja pedido={pedido} />}
+      {souTutor && pedido.status === 'concluido' && pedido.tipo === 'transporte' && pedido.petShopId && <CartaoAvaliarLoja pedido={pedido} />}
       {serie.length > 1 && (
         <Cartao style={{ gap: 8 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -618,7 +629,7 @@ Se você já está no endereço, continue. O tutor verá essa distância.`,
               />
             </>
           )}
-          {!souPrestador && futurosSerie.length > 1 && (
+          {souTutor && futurosSerie.length > 1 && (
             <Botao
               titulo={`Cancelar os próximos ${futurosSerie.length}`}
               variante="perigoContorno"
@@ -638,13 +649,13 @@ Se você já está no endereço, continue. O tutor verá essa distância.`,
           {meuProblema.resposta ? <Texto>Resposta da equipe: {meuProblema.resposta}</Texto> : <Texto suave>Nossa equipe vai responder por aqui.</Texto>}
         </Cartao>
       ) : (
-        (user?.uid === pedido.tutorId || souPrestador) && pedido.status !== 'aguardando' && (
+        (souTutor || souPrestador) && pedido.status !== 'aguardando' && (
           <Link cor={cores.perigo} onPress={() => router.push(`/problema/${pedido.id}`)}>
             Relatar um problema
           </Link>
         )
       )}
-      {!souPrestador && !ativo(pedido.status) && (
+      {souTutor && !ativo(pedido.status) && (
         <Botao
           titulo="Repetir este pedido"
           variante="secundario"
@@ -652,7 +663,7 @@ Se você já está no endereço, continue. O tutor verá essa distância.`,
           onPress={() => router.push(repetirPedido(pedido))}
         />
       )}
-      {!souPrestador && pedido.avaliado && (
+      {souTutor && pedido.avaliado && (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, justifyContent: 'center' }}>
           <Ionicons name="checkmark-circle" size={18} color={cores.sucesso} />
           <Texto suave>Você já avaliou este serviço.</Texto>

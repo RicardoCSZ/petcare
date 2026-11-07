@@ -114,6 +114,10 @@ if (!jaTemPet) {
 }
 console.log('tutor', demo('maria'));
 
+// Familiar da Maria: entra na família dela com um código (co-tutor, src/lib/familia.ts).
+await conta(demo('pedro'), 'tutor', 'Pedro Souza', { bairro: 'Pinheiros', cidade: 'São Paulo', uf: 'SP' }, { telefone: '(11) 96666-5555' });
+console.log('co-tutor', demo('pedro'));
+
 // Dono de pet shop (cadastra a própria loja; os testes das regras usam esta conta)
 await conta(demo('loja'), 'petshop', 'Loja Teste', { bairro: 'Pinheiros', cidade: 'São Paulo', uf: 'SP' }, { telefone: '(11) 97777-6666' });
 console.log('pet shop', demo('loja'));
@@ -169,7 +173,7 @@ if ((await getDoc(doc(admin.db, 'admins', admin.uid))).exists()) {
 }
 
 console.log(`\nPronto. Contas (senha = SEED_PASSWORD no .env.local):
-  tutor:      ${demo('maria')}
+  tutor:      ${demo('maria')} (co-tutor dela: ${demo('pedro')})
   prestador:  ${demo('joao')}, ${demo('ana')}, ${demo('carlos')}
   admin:      ${demo('admin')}`);
 process.exit(0);

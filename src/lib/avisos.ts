@@ -62,7 +62,7 @@ export function avisarStatus(p: Pedido, para: StatusPedido) {
   const texto = textoParaTutor[para];
   if (!texto) return Promise.resolve();
   const tipo = para === 'recusado' || para === 'expirado' ? 'cancelado' : 'status';
-  return notificar(p.tutorId, tipo, { titulo: statusLabel(para, p.tipo), corpo: texto(p), url: `/pedido/${p.id}` }, { pedidoId: p.id });
+  return notificar(p.tutorId, tipo, { titulo: statusLabel(para, p.tipo), corpo: texto(p), url: `/pedido/${p.id}` }, { pedidoId: p.id }, { familia: true });
 }
 
 export function avisarMensagem(paraUid: string, deNome: string, texto: string, conversaId: string) {
@@ -75,6 +75,7 @@ export function avisarFoto(p: Pedido, legenda: string) {
     'foto',
     { titulo: `📷 Foto de ${p.pet.nome}`, corpo: legenda.trim() || `${primeiro(p.prestadorNome)} enviou uma foto.`, url: `/pedido/${p.id}` },
     { pedidoId: p.id },
+    { familia: true },
   );
 }
 

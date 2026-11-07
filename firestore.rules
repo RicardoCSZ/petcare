@@ -28,6 +28,13 @@ service cloud.firestore {
       return signedIn() && exists(/databases/$(database)/documents/admins/$(me()));
     }
 
+    // Co-tutor: familiar que entrou na família de um tutor com um código de convite. Acompanha os pets
+    // e os pedidos desse tutor só para ler (pedido, diário, fotos, check-in, GPS); não pede, não cancela,
+    // não conversa. familias/{donoId}/membros/{uid} (src/lib/familia.ts).
+    function ehFamilia(donoId) {
+      return signedIn() && exists(/databases/$(database)/documents/familias/$(donoId)/membros/$(me()));
+    }
+
     function nomeOk(d) {
       return d.nome is string && d.nome.size() >= 1 && d.nome.size() <= 80;
     }
@@ -299,10 +306,59 @@ service cloud.firestore {
       // Pet shop (empresa) recebe avisos de quem leva pets até ele: token liberado a quem está logado.
       allow read: if signedIn() && (me() == uid || conversaEmComum() || isAdmin()
         || get(doc_('users', uid)).data.get('papel', '') == 'petshop');
-      allow write: if signedIn() && me() == uid
-        && request.resource.data.keys().hasOnly(['tokens'])
-        && request.resource.data.tokens is list && request.resource.data.tokens.size() <= 10;
+      // familia.{uid}: aparelhos dos co-tutores, que recebem os avisos de cuidado do tutor. O dono só
+      // tira co-tutores daí; cada co-tutor mexe só na própria lista.
+      function tokensOk(d) {
+        return d.keys().hasOnly(['tokens', 'familia'])
+          && d.get('tokens', []) is list && d.get('tokens', []).size() <= 10
+          && d.get('familia', {}) is map;
+      }
+      allow create: if signedIn() && me() == uid && tokensOk(request.resource.data)
+        && !('familia' in request.resource.data);
+      allow update: if signedIn() && me() == uid && tokensOk(request.resource.data)
+        && request.resource.data.get('familia', {}).keys().hasOnly(resource.data.get('familia', {}).keys());
+      allow create: if ehFamilia(uid) && request.resource.data.keys().hasOnly(['familia'])
+        && request.resource.data.familia.keys().hasOnly([me()])
+        && request.resource.data.familia[me()] is list && request.resource.data.familia[me()].size() <= 5;
+      allow update: if ehFamilia(uid) && tokensOk(request.resource.data)
+        && changed().hasOnly(['familia'])
+        && request.resource.data.familia.diff(resource.data.get('familia', {})).affectedKeys().hasOnly([me()])
+        && request.resource.data.familia.get(me(), []) is list && request.resource.data.familia.get(me(), []).size() <= 5;
       allow delete: if signedIn() && me() == uid;
+    }
+
+    // ---------- Família (co-tutores) ----------
+    // familias/{donoId}/membros/{uid}: entrou com um convite válido do dono. Dono e membros veem a
+    // lista; o dono tira qualquer um, o membro sai sozinho.
+    match /familias/{donoId}/membros/{uid} {
+      function convite() {
+        return get(/databases/$(database)/documents/convitesFamilia/$(request.resource.data.codigo)).data;
+      }
+      allow read: if signedIn() && (me() == donoId || me() == uid || ehFamilia(donoId));
+      allow create: if signedIn() && me() == uid && uid != donoId
+        && get(doc_('users', uid)).data.get('papel', '') == 'tutor'
+        && request.resource.data.keys().hasOnly(['nome', 'foto', 'codigo', 'entrouEm'])
+        && nomeOk(request.resource.data) && fotoOk(request.resource.data)
+        && request.resource.data.codigo is string && request.resource.data.codigo.matches('^[A-Z2-9]{6}$')
+        && request.resource.data.entrouEm == request.time
+        && convite().donoId == donoId && convite().expiraEm > request.time;
+      allow delete: if signedIn() && (me() == donoId || me() == uid);
+    }
+
+    // convitesFamilia/{codigo}: código curto (48 h) criado pelo tutor. Quem tem o código lê (para
+    // entrar); só o dono lista e apaga os seus.
+    match /convitesFamilia/{codigo} {
+      allow get: if signedIn();
+      allow list: if signedIn() && resource.data.donoId == me();
+      allow create: if signedIn() && request.resource.data.donoId == me()
+        && get(doc_('users', me())).data.get('papel', '') == 'tutor'
+        && codigo.matches('^[A-Z2-9]{6}$')
+        && request.resource.data.keys().hasOnly(['donoId', 'donoNome', 'criadoEm', 'expiraEm'])
+        && request.resource.data.donoNome is string && request.resource.data.donoNome.size() <= 80
+        && request.resource.data.criadoEm == request.time
+        && request.resource.data.expiraEm is timestamp
+        && request.resource.data.expiraEm <= request.time + duration.value(48, 'h');
+      allow delete: if signedIn() && resource.data.donoId == me();
     }
 
     // Prestadores favoritos do tutor: privado.
@@ -319,7 +375,7 @@ service cloud.firestore {
     }
 
     // ---------- Pets ----------
-    // Só o dono. O prestador vê a cópia (pet) dentro do pedido.
+    // Só o dono edita; o dono e os co-tutores leem. O prestador vê a cópia (pet) dentro do pedido.
     match /pets/{id} {
       function petOk(d) {
         return d.donoId == me() && nomeOk(d)
@@ -335,7 +391,8 @@ service cloud.firestore {
             && d.fotoAjuste.zoom is number && d.fotoAjuste.zoom >= 1 && d.fotoAjuste.zoom <= 3);
       }
 
-      allow read, delete: if signedIn() && resource.data.donoId == me();
+      allow read: if signedIn() && (resource.data.donoId == me() || ehFamilia(resource.data.donoId));
+      allow delete: if signedIn() && resource.data.donoId == me();
       allow create: if signedIn() && petOk(request.resource.data);
       allow update: if signedIn() && resource.data.donoId == me() && petOk(request.resource.data);
     }
@@ -592,7 +649,7 @@ service cloud.firestore {
         return !conta || getAfter(doc_('users', resource.data.prestadorId)).data.get('statsPedido', '') == id + ':' + para;
       }
 
-      allow read: if isParte(resource.data) || ehLoja(resource.data) || isAdmin();
+      allow read: if isParte(resource.data) || ehLoja(resource.data) || ehFamilia(resource.data.tutorId) || isAdmin();
 
       allow create: if signedIn() && criacaoOk(request.resource.data);
 
@@ -647,7 +704,7 @@ service cloud.firestore {
         // Cancelou/recusou/expirou: o horário volta a ficar livre (ocupação removida no mesmo batch).
         && (!(request.resource.data.status in ['cancelado', 'recusado', 'expirado']) || !existsAfter(doc_('ocupacoes', id)));
 
-      // Diário de cuidados (pet sitter): só as partes leem; só o prestador escreve, durante a visita,
+      // Diário de cuidados (pet sitter): as partes e os co-tutores leem; só o prestador escreve, durante a visita,
       // sem editar nem apagar. Itens da rotina têm id fixo tarefa_{i} (uma vez cada); o resto é livre.
       // Espelho de src/lib/diario.ts.
       match /diario/{rid} {
@@ -669,7 +726,7 @@ service cloud.firestore {
                    && request.time >= pedido().tempos.em_andamento + duration.value(int(partes[1]) * 24 - 12, 'h')));
         }
 
-        allow read: if signedIn() && (me() == pedido().tutorId || me() == pedido().prestadorId);
+        allow read: if signedIn() && (me() == pedido().tutorId || me() == pedido().prestadorId || ehFamilia(pedido().tutorId));
 
         allow create: if signedIn() && me() == pedido().prestadorId
           && pedido().tipo == 'petsitter' && pedido().status == 'em_andamento'
@@ -684,14 +741,14 @@ service cloud.firestore {
                  && (!(request.resource.data.tipo in ['ocorrencia', 'observacao']) || request.resource.data.nota.size() > 0)));
       }
 
-      // Fotos durante o serviço: só as partes veem; só o prestador envia, com o pet sob seus cuidados
+      // Fotos durante o serviço: as partes e os co-tutores veem; só o prestador envia, com o pet sob seus cuidados
       // (espelho de STATUS_COM_FOTO em src/lib/fotos.ts).
       match /fotos/{fotoId} {
         function pedido() {
           return get(doc_('pedidos', id)).data;
         }
 
-        allow read: if signedIn() && (me() == pedido().tutorId || me() == pedido().prestadorId);
+        allow read: if signedIn() && (me() == pedido().tutorId || me() == pedido().prestadorId || ehFamilia(pedido().tutorId));
 
         allow create: if signedIn() && me() == pedido().prestadorId
           && pedido().status in ['em_andamento', 'no_petshop', 'servico_iniciado', 'pronto_retorno', 'retornando']
@@ -714,7 +771,7 @@ service cloud.firestore {
           return get(doc_('pedidos', id)).data;
         }
 
-        allow read: if signedIn() && (me() == pedido().tutorId || me() == pedido().prestadorId);
+        allow read: if signedIn() && (me() == pedido().tutorId || me() == pedido().prestadorId || ehFamilia(pedido().tutorId));
 
         allow create: if signedIn() && me() == pedido().prestadorId
           && request.resource.data.keys().hasOnly(['em', 'distanciaM', 'precisaoM'])
@@ -728,13 +785,13 @@ service cloud.firestore {
       }
 
       // GPS ao vivo (src/lib/rastreio.ts): posição atual + trajeto, gravados pelo prestador só durante
-      // o serviço (passeio e transporte); só as partes leem.
+      // o serviço (passeio e transporte); as partes e os co-tutores leem.
       match /rastro/{rid} {
         function pedido() {
           return get(doc_('pedidos', id)).data;
         }
 
-        allow read: if signedIn() && (me() == pedido().tutorId || me() == pedido().prestadorId);
+        allow read: if signedIn() && (me() == pedido().tutorId || me() == pedido().prestadorId || ehFamilia(pedido().tutorId));
 
         allow create, update: if signedIn() && rid == 'atual' && me() == pedido().prestadorId
           && pedido().tipo in ['passeio', 'transporte']

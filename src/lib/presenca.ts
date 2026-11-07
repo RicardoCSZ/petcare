@@ -70,6 +70,7 @@ export async function fazerCheckIn(p: Pedido, v: { distanciaM: number | null; pr
     'checkin',
     { titulo: `${p.prestadorNome.split(' ')[0]} chegou 📍`, corpo: `Check-in para buscar ${p.pet.nome} (${textoDistancia(v.distanciaM)}).`, url: `/pedido/${p.id}` },
     { pedidoId: p.id },
+    { familia: true },
   );
 }
 
