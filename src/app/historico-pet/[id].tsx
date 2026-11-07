@@ -75,6 +75,18 @@ export default function HistoricoPet() {
         </View>
       </View>
 
+      <Pressable
+        onPress={() => router.push({ pathname: '/relatorio-pet/[id]', params: { id: pet.id } })}
+        accessibilityRole="link"
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: cores.primariaClara, borderRadius: raio.g, padding: 12 }}>
+        <Ionicons name="document-text-outline" size={22} color={cores.primaria} />
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontWeight: '800', color: cores.primaria }}>Relatório do mês</Text>
+          <Text style={{ fontSize: 12, color: cores.textoSuave }}>Resumo e PDF para a família e o veterinário</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={18} color={cores.primaria} />
+      </Pressable>
+
       <Pilulas opcoes={PERIODOS.map((p) => ({ chave: String(p.dias), rotulo: p.rotulo }))} valor={String(periodo)} onChange={(v) => setPeriodo(Number(v))} />
 
       <View style={{ flexDirection: 'row', gap: 8 }}>

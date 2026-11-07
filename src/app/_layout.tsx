@@ -85,6 +85,7 @@ function Navegacao() {
           <Stack.Screen name="favoritos" options={{ title: 'Meus favoritos' }} />
           <Stack.Screen name="familia" options={{ title: 'Família' }} />
           <Stack.Screen name="historico-pet/[id]" options={{ title: 'Histórico do pet' }} />
+          <Stack.Screen name="relatorio-pet/[id]" options={{ title: 'Relatório do mês' }} />
           <Stack.Screen name="chat/[id]" options={{ title: '' }} />
           <Stack.Screen name="termos" options={{ title: 'Termos e privacidade' }} />
           <Stack.Screen name="excluir-conta" options={{ title: 'Excluir conta' }} />
