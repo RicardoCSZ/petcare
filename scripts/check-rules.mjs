@@ -1185,6 +1185,68 @@ await login(demo('pedro'));
 await mustFail('ex-co-tutor lê os pets da tutora', () => getDocs(query(collection(db, 'pets'), where('donoId', '==', maria))));
 await logout();
 
+// ---------- Indique e ganhe ----------
+await login(demo('maria'));
+const codigoMaria = 'MT' + Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
+await mustFail('código de indicação em nome de outro', () => setDoc(doc(db, 'codigosIndicacao', 'MTZZZ2'), { uid: joao, nome: 'João', papel: 'prestador' }));
+await mustFail('código com papel trocado', () => setDoc(doc(db, 'codigosIndicacao', 'MTZZZ3'), { uid: maria, nome: 'Maria', papel: 'prestador' }));
+await mustPass('tutora cria o próprio código', () => setDoc(doc(db, 'codigosIndicacao', codigoMaria), { uid: maria, nome: 'Maria Souza', papel: 'tutor' }));
+await mustFail('conta antiga usa código (passou do prazo)', () =>
+  setDoc(doc(db, 'indicacoes', maria), {
+    indicadorId: joao, indicadorNome: 'João', indicadorPapel: 'prestador', indicadoNome: 'Maria', indicadoPapel: 'tutor',
+    codigo: codigoMaria, valida: false, resgatada: false, criadoEm: serverTimestamp(),
+  }),
+);
+await logout();
+
+// Conta nova: o perfil é recriado a cada rodada (criadoEm do servidor dentro dos 7 dias).
+const indicado = (await sessao(demo('indicado'), { nome: 'Novo Indicado' })).uid;
+await login(demo('indicado'));
+await deleteDoc(doc(db, 'indicacoes', indicado)).catch(() => {});
+await deleteDoc(doc(db, 'users', indicado)).catch(() => {});
+await mustFail('perfil novo com data de cadastro inventada', () =>
+  setDoc(doc(db, 'users', indicado), { papel: 'tutor', nome: 'Novo Indicado', onboarded: false, verificado: false, avaliacao: 0, avaliacoes: 0, criadoEm: Timestamp.now() }),
+);
+await mustPass('conta nova cria o perfil', () =>
+  setDoc(doc(db, 'users', indicado), { papel: 'tutor', nome: 'Novo Indicado', onboarded: false, verificado: false, avaliacao: 0, avaliacoes: 0, criadoEm: serverTimestamp() }),
+);
+const indicacaoRef = doc(db, 'indicacoes', indicado);
+const indicacao = (extra = {}) => ({
+  indicadorId: maria, indicadorNome: 'Maria Souza', indicadorPapel: 'tutor', indicadoNome: 'Novo Indicado', indicadoPapel: 'tutor',
+  codigo: codigoMaria, valida: false, resgatada: false, criadoEm: serverTimestamp(), ...extra,
+});
+await mustFail('indicação já nasce válida', () => setDoc(indicacaoRef, indicacao({ valida: true })));
+await mustFail('indicação com indicador que não é o dono do código', () => setDoc(indicacaoRef, indicacao({ indicadorId: joao })));
+await mustFail('indicação de outra pessoa', () => setDoc(doc(db, 'indicacoes', joao), indicacao()));
+await mustPass('conta nova usa o código da tutora', () => setDoc(indicacaoRef, indicacao()));
+await mustFail('indicado valida sem ter concluído serviço', async () => {
+  const outro = await getDocs(query(collection(db, 'pedidos'), where('tutorId', '==', indicado), limit(1)));
+  return updateDoc(indicacaoRef, { valida: true, pedidoValidante: outro.docs[0]?.id ?? 'nenhum' });
+});
+await mustPass('indicado lê os aparelhos de quem o indicou (aviso)', () => getDoc(doc(db, 'pushTokens', maria)));
+await logout();
+
+await login(demo('maria'));
+await mustPass('indicadora vê quem indicou', () => getDocs(query(collection(db, 'indicacoes'), where('indicadorId', '==', maria))));
+await mustFail('indicadora valida a indicação por conta própria', () => updateDoc(doc(db, 'indicacoes', indicado), { valida: true }));
+await mustFail('indicadora marca resgatada sem resgate no perfil', () => updateDoc(doc(db, 'indicacoes', indicado), { resgatada: true }));
+await logout();
+
+await login(demo('joao'));
+await mustFail('outro usuário lê a indicação', () => getDoc(doc(db, 'indicacoes', indicado)));
+await mustFail('prestador se dá destaque', () => updateDoc(doc(db, 'users', joao), { destaqueAte: Timestamp.fromMillis(Date.now() + 86_400_000) }));
+await mustFail('prestador resgata destaque com indicações que não são dele', () =>
+  updateDoc(doc(db, 'users', joao), { destaqueAte: Timestamp.fromMillis(Date.now() + 86_400_000), indicacaoResgate: `${indicado}|a|b` }),
+);
+await logout();
+
+await login(demo('indicado'));
+await mustPass('indicado apaga a própria indicação (exclusão de conta)', () => deleteDoc(indicacaoRef));
+await logout();
+await login(demo('maria'));
+await mustPass('tutora apaga o próprio código', () => deleteDoc(doc(db, 'codigosIndicacao', codigoMaria)));
+await logout();
+
 // ---------- Termos e exclusão de conta ----------
 const negado = (msg) => Object.assign(new Error(msg), { code: 'permission-denied' });
 await login(demo('maria'));

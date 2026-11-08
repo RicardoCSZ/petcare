@@ -178,6 +178,13 @@ export function MenuPerfil() {
           },
         ] as Item[])
       : []),
+    {
+      icone: 'gift-outline',
+      titulo: 'Indique e ganhe',
+      sub: prestador ? 'Indicações viram destaque na busca' : 'Convide amigos para o PetCare',
+      rota: '/indicacao',
+      cor: cores.aviso,
+    },
     { icone: 'help-circle-outline', titulo: 'Central de ajuda', sub: 'Dúvidas frequentes', rota: '/ajuda' },
     {
       icone: 'help-buoy-outline',

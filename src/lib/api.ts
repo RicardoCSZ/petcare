@@ -23,6 +23,7 @@ import { fimDoServico } from './agenda';
 import { avisarAvaliacao, avisarNovoPedido, avisarStatus } from './avisos';
 import { abrirConversa } from './chat';
 import { localizarBairro, localizarEndereco, type LocalServico } from './geo';
+import { emDestaque } from './indicacao';
 import { diariasDe, orcamento, precoServicos, statusDesfeitos, valorComPets, vencido } from './format';
 import { meuVeiculo } from './verificacao';
 import type {
@@ -106,8 +107,13 @@ export function watchPrestadores(tipo: TipoServico, cb: (lista: Perfil[]) => voi
         .filter((p) => p.onboarded)
         // Transporte só com CNH e CRLV aprovados (as regras também recusam o pedido).
         .filter((p) => tipo !== 'transporte' || p.transporteOk)
-        // Verificados primeiro, depois melhor avaliação.
-        .sort((a, b) => Number(!!b.verificado) - Number(!!a.verificado) || (b.avaliacao ?? 0) - (a.avaliacao ?? 0)),
+        // Em destaque (indique e ganhe) primeiro, depois verificados, depois melhor avaliação.
+        .sort(
+          (a, b) =>
+            Number(emDestaque(b, Date.now())) - Number(emDestaque(a, Date.now())) ||
+            Number(!!b.verificado) - Number(!!a.verificado) ||
+            (b.avaliacao ?? 0) - (a.avaliacao ?? 0),
+        ),
     ),
   );
 }

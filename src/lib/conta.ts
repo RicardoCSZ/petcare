@@ -49,6 +49,9 @@ export async function excluirConta(user: User) {
   if (perfil.data()?.verificado) await updateDoc(perfil.ref, { verificado: false });
   // Co-tutores: sai da família que acompanha e desfaz a própria (antes do pushTokens, que a limpeza usa).
   await limparFamilia(uid, perfil.data()?.familiaDe);
+  // Indique e ganhe: a própria indicação e o próprio código (um bônus não resgatado se perde).
+  const codigos = await getDocs(query(collection(db, 'codigosIndicacao'), where('uid', '==', uid))).catch(() => null);
+  await Promise.all([deleteDoc(doc(db, 'indicacoes', uid)).catch(() => {}), ...(codigos?.docs ?? []).map((d) => deleteDoc(d.ref).catch(() => {}))]);
 
   const [pets, privados, reviews, reviewsLoja, notificacoes, chamados] = await Promise.all([
     getDocs(query(collection(db, 'pets'), where('donoId', '==', uid))),

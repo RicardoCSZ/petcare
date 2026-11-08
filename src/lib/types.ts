@@ -55,6 +55,10 @@ export interface Perfil {
   cancelados?: number;
   /** Pedidos que expiraram sem resposta. */
   semResposta?: number;
+  /** Prestador: aparece primeiro na busca até esta data (indique e ganhe, src/lib/indicacao.ts). */
+  destaqueAte?: Timestamp | null;
+  /** Últimas 3 indicações trocadas por destaque ("id1|id2|id3"; as regras conferem). */
+  indicacaoResgate?: string;
 }
 
 export interface VeiculoPublico {

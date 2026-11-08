@@ -1,9 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { brl } from '@/lib/format';
 import { formatarDistancia } from '@/lib/geo';
+import { emDestaque } from '@/lib/indicacao';
 import type { Perfil } from '@/lib/types';
 
 import { BotaoFavorito } from './botao-favorito';
@@ -25,8 +27,15 @@ export function CartaoPrestador({
   onSelecionar: () => void;
   ocupado?: boolean;
 }) {
+  const [agora] = useState(() => Date.now());
   return (
     <Cartao onPress={() => router.push(`/prestador-perfil/${prestador.id}`)} style={{ gap: 10 }}>
+      {emDestaque(prestador, agora) && (
+        <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: cores.avisoClaro, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 }}>
+          <Ionicons name="sparkles" size={12} color={cores.aviso} />
+          <Text style={{ color: cores.aviso, fontWeight: '800', fontSize: 12 }}>Destaque</Text>
+        </View>
+      )}
       <View style={{ flexDirection: 'row', gap: 12 }}>
         <Avatar foto={prestador.foto} nome={prestador.nome} tamanho={60} />
         <View style={{ flex: 1, gap: 4 }}>

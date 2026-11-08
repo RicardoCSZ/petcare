@@ -6,6 +6,7 @@ import { Platform } from 'react-native';
 import { useAuth } from '@/context/AuthContext';
 import { completarGeo } from '@/lib/api';
 import { compartilharToken } from '@/lib/familia';
+import { validarMinhaIndicacao } from '@/lib/indicacao';
 import { configurarNotificacoes, registrarPush } from '@/lib/push';
 
 configurarNotificacoes();
@@ -23,6 +24,13 @@ export function GerenciadorPush() {
       if (token && familiaDe) void compartilharToken(familiaDe, user.uid, token).catch(() => {});
     });
   }, [pronto, user, familiaDe]);
+
+  // Indique e ganhe: a indicação vale quando o prestador ganha o selo ou o tutor conclui um serviço.
+  const verificado = !!perfil?.verificado;
+  useEffect(() => {
+    if (pronto && perfil) void validarMinhaIndicacao(perfil).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pronto, verificado, user?.uid]);
 
   // Perfis criados antes da distância por bairro ganham a coordenada na primeira abertura.
   const semGeo = pronto && perfil && !perfil.geo;

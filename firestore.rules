@@ -165,7 +165,9 @@ service cloud.firestore {
         && request.resource.data.avaliacao == 0
         && request.resource.data.avaliacoes == 0
         && !request.resource.data.keys().hasAny(['ultimaReview', 'aceitos', 'concluidos', 'cancelados', 'semResposta', 'statsPedido',
-                                                 'transporteOk', 'veiculo', 'recebimentoOk'])
+                                                 'transporteOk', 'veiculo', 'recebimentoOk', 'destaqueAte', 'indicacaoResgate'])
+        // Data de cadastro do servidor: conta o prazo para usar um código de indicação.
+        && request.resource.data.criadoEm == request.time
         && fotoOk(request.resource.data)
         && precosOk(request.resource.data) && servicosOk(request.resource.data) && agendaOk(request.resource.data)
         && atendimentoOk(request.resource.data) && geoOk(request.resource.data);
@@ -174,7 +176,8 @@ service cloud.firestore {
       // mantendo o selo (ex.: passou a oferecer transporte)? Os documentos precisam cobrir.
       allow update: if signedIn() && me() == uid && nomeOk(request.resource.data)
         && !changed().hasAny(['papel', 'avaliacao', 'avaliacoes', 'ultimaReview', 'criadoEm',
-                              'aceitos', 'concluidos', 'cancelados', 'semResposta', 'statsPedido', 'veiculo', 'recebimentoOk'])
+                              'aceitos', 'concluidos', 'cancelados', 'semResposta', 'statsPedido', 'veiculo', 'recebimentoOk',
+                              'destaqueAte', 'indicacaoResgate'])
         && fotoOk(request.resource.data)
         && (!changed().hasAny(['verificado']) || request.resource.data.verificado == false)
         // Transporte: o dono só pausa (ex.: trocou de carro); liberar é do admin.
@@ -189,6 +192,24 @@ service cloud.firestore {
         && reviewOk();
 
       allow update: if signedIn() && me() == uid && resource.data.papel == 'prestador' && (statsPrestadorOk() || statsExpiradoOk());
+
+      // Indique e ganhe (src/lib/indicacao.ts): a cada 3 indicações válidas, o prestador resgata 30 dias
+      // de destaque na busca. indicacaoResgate = "id1|id2|id3", no mesmo lote que marca as três como resgatadas.
+      function resgatou(rid) {
+        let antes = get(doc_('indicacoes', rid)).data;
+        return antes.indicadorId == uid && antes.valida == true && antes.resgatada == false
+          && getAfter(doc_('indicacoes', rid)).data.resgatada == true;
+      }
+      function resgateOk() {
+        let ids = request.resource.data.indicacaoResgate.split('[|]');
+        let base = resource.data.get('destaqueAte', request.time) > request.time ? resource.data.destaqueAte : request.time;
+        return changed().hasOnly(['destaqueAte', 'indicacaoResgate'])
+          && ids.size() == 3 && ids[0] != ids[1] && ids[1] != ids[2] && ids[0] != ids[2]
+          && resgatou(ids[0]) && resgatou(ids[1]) && resgatou(ids[2])
+          && request.resource.data.destaqueAte is timestamp
+          && request.resource.data.destaqueAte <= base + duration.value(31, 'd');
+      }
+      allow update: if signedIn() && me() == uid && resource.data.papel == 'prestador' && resgateOk();
 
       allow update: if signedIn() && me() != uid && resource.data.papel == 'prestador' && (statsCancelamentoOk() || statsExpiradoOk());
 
@@ -304,8 +325,13 @@ service cloud.firestore {
       }
 
       // Pet shop (empresa) recebe avisos de quem leva pets até ele: token liberado a quem está logado.
+      // Quem me indicou (indique e ganhe) recebe o aviso de que a indicação valeu.
+      function meIndicou() {
+        return exists(doc_('indicacoes', me())) && get(doc_('indicacoes', me())).data.indicadorId == uid;
+      }
+
       allow read: if signedIn() && (me() == uid || conversaEmComum() || isAdmin()
-        || get(doc_('users', uid)).data.get('papel', '') == 'petshop');
+        || get(doc_('users', uid)).data.get('papel', '') == 'petshop' || meIndicou());
       // familia.{uid}: aparelhos dos co-tutores, que recebem os avisos de cuidado do tutor. O dono só
       // tira co-tutores daí; cada co-tutor mexe só na própria lista.
       function tokensOk(d) {
@@ -325,6 +351,54 @@ service cloud.firestore {
         && request.resource.data.familia.diff(resource.data.get('familia', {})).affectedKeys().hasOnly([me()])
         && request.resource.data.familia.get(me(), []) is list && request.resource.data.familia.get(me(), []).size() <= 5;
       allow delete: if signedIn() && me() == uid;
+    }
+
+    // ---------- Indique e ganhe ----------
+    // codigosIndicacao/{codigo}: o código de cada usuário (quem tem o código consulta).
+    match /codigosIndicacao/{codigo} {
+      allow get: if signedIn();
+      allow list: if signedIn() && resource.data.uid == me();
+      allow create: if signedIn() && request.resource.data.uid == me()
+        && codigo.matches('^[A-Z2-9]{6}$')
+        && request.resource.data.keys().hasOnly(['uid', 'nome', 'papel'])
+        && request.resource.data.nome is string && request.resource.data.nome.size() <= 80
+        && request.resource.data.papel == get(doc_('users', me())).data.papel;
+      allow delete: if signedIn() && resource.data.uid == me();
+    }
+
+    // indicacoes/{indicadoId}: uma por conta nova, até 7 dias depois do cadastro. Vale quando o
+    // prestador indicado ganha o selo de verificado ou o tutor indicado conclui um serviço.
+    match /indicacoes/{indicadoId} {
+      function codigo() {
+        return get(doc_('codigosIndicacao', request.resource.data.codigo)).data;
+      }
+      allow read: if signedIn() && (me() == indicadoId || resource.data.indicadorId == me());
+      allow create: if signedIn() && me() == indicadoId
+        && request.resource.data.keys().hasOnly(['indicadorId', 'indicadorNome', 'indicadorPapel', 'indicadoNome', 'indicadoPapel',
+                                                 'codigo', 'valida', 'resgatada', 'criadoEm'])
+        && request.resource.data.codigo is string && codigo().uid == request.resource.data.indicadorId
+        && request.resource.data.indicadorId != indicadoId
+        && request.resource.data.indicadorPapel == codigo().papel
+        && request.resource.data.indicadoPapel == get(doc_('users', indicadoId)).data.papel
+        && request.resource.data.indicadoNome is string && request.resource.data.indicadoNome.size() <= 80
+        && request.resource.data.indicadorNome is string && request.resource.data.indicadorNome.size() <= 80
+        && request.resource.data.valida == false && request.resource.data.resgatada == false
+        && request.resource.data.criadoEm == request.time
+        && get(doc_('users', indicadoId)).data.criadoEm > request.time - duration.value(7, 'd');
+      // O app do indicado marca como válida (conferido aqui).
+      allow update: if signedIn() && me() == indicadoId && resource.data.valida == false
+        && changed().hasOnly(['valida', 'pedidoValidante']) && request.resource.data.valida == true
+        && ((resource.data.indicadoPapel == 'prestador' && get(doc_('users', indicadoId)).data.get('verificado', false) == true)
+            || (resource.data.indicadoPapel == 'tutor'
+                && get(doc_('pedidos', request.resource.data.pedidoValidante)).data.tutorId == indicadoId
+                && get(doc_('pedidos', request.resource.data.pedidoValidante)).data.status == 'concluido'));
+      // Resgate do destaque: junto com o perfil do prestador indicador (resgateOk em /users).
+      allow update: if signedIn() && resource.data.indicadorId == me()
+        && changed().hasOnly(['resgatada']) && resource.data.valida == true && resource.data.resgatada == false
+        && request.resource.data.resgatada == true
+        && getAfter(doc_('users', me())).data.get('indicacaoResgate', '').split('[|]').hasAny([indicadoId]);
+      // O indicado apaga com a conta.
+      allow delete: if signedIn() && me() == indicadoId;
     }
 
     // ---------- Família (co-tutores) ----------
