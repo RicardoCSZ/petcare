@@ -6,7 +6,6 @@ import {
   ativo,
   brl,
   dataHora,
-  dividirValor,
   fluxoDoPedido,
   nomesPets,
   prazoResposta,
@@ -116,7 +115,7 @@ export function CartaoPedido({ pedido, visao }: { pedido: Pedido; visao: 'tutor'
           backgroundColor: '#FBFCFB',
         }}>
         <Text style={{ fontWeight: '800', color: cores.texto }}>
-          {visao === 'tutor' ? brl(pedido.valor) : `Você recebe ${brl(dividirValor(pedido.valor).prestador)}`}
+          {visao === 'tutor' ? brl(pedido.valor) : `Você recebe ${brl(pedido.valor)}`}
         </Text>
         {avaliar ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: cores.avisoClaro, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}>

@@ -6,7 +6,7 @@ import { localizarEndereco } from './geo';
 import { novoSerieId, resumoSerie } from './serie';
 import { criarPedido } from './api';
 import { db } from './firebase';
-import { brl, diariasDe, dividirValor, entregaLabel, nomesPets, orcamento, textoDiarias, precoServicos, servicoLabel, servicosDoPedido, textoDuracao, textoServicosPetShop, valorComPets } from './format';
+import { brl, diariasDe, entregaLabel, nomesPets, orcamento, textoDiarias, precoServicos, servicoLabel, servicosDoPedido, textoDuracao, textoServicosPetShop, valorComPets } from './format';
 import { confirm, notify } from './notify';
 import { limparModelo } from './repetir';
 import type { Contato, Entrega, Perfil, Pet, PetShop, ServicoPetShop, TipoServico } from './types';
@@ -82,7 +82,6 @@ export async function enviarRascunho(tutor: Perfil, contato: Contato | null, pre
     return null;
   }
   const petShop = shopSnap?.exists() ? ({ id: shopSnap.id, ...shopSnap.data() } as PetShop) : null;
-  const { prestador: repasse, app } = dividirValor(valor);
 
   const datas = r.datas ?? [r.quando];
   const serie = datas.length > 1;
@@ -92,7 +91,7 @@ export async function enviarRascunho(tutor: Perfil, contato: Contato | null, pre
       `${servicoLabel[r.tipo].titulo}${r.tipo === 'passeio' && r.duracaoMin ? ` de ${textoDuracao(r.duracaoMin)}` : ''}${
         r.tipo === 'petsitter' ? ` de ${textoDiarias(diariasDe(r.duracaoMin))} (${entregaLabel[r.entrega ?? 'cuidador'].toLowerCase()})` : ''
       } para ${nomesPets({ pet, outrosPets })} com ${prestador.nome}: ${brl(valor)}` +
-      ` (prestador recebe ${brl(repasse)}, taxa do app ${brl(app)}).` +
+      `, pagos direto ao prestador.` +
       (petShop && r.servicoPetShop
         ? `\nNo pet shop (pago no local): ${textoServicosPetShop(servicosDoPedido(r))}, ${brl(precoServicos(petShop.servicos, servicosDoPedido(r)) ?? 0)}.`
         : '') +

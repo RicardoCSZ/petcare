@@ -152,7 +152,7 @@ export default function Desempenho() {
       )}
 
       <Texto suave centro tamanho={12}>
-        Pedido conta no mês em que chegou; ganhos e concluídos, no mês em que terminaram (já sem a taxa do app).
+        Pedido conta no mês em que chegou; ganhos e concluídos, no mês em que terminaram.
       </Texto>
     </Tela>
   );

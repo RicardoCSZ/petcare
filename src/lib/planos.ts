@@ -6,7 +6,8 @@ import type { Papel } from './types';
 /**
  * Planos pagos (como o Pro e a Família+ do CareLink), ainda sem cobrança no app: a pessoa vê os
  * benefícios e entra na lista de interesse do plano que pegaria (interessePlanos/{uid}); o admin
- * mede a procura antes de ligar a assinatura. Nada do que é grátis hoje deixa de ser.
+ * mede a procura antes de ligar a assinatura. Os planos são a única fonte de receita do app: não há
+ * comissão sobre os serviços, pagos direto ao prestador. Nada do que é grátis hoje deixa de ser.
  */
 export type IdPlano = 'pro_mensal' | 'pro_anual' | 'plus_mensal' | 'plus_anual';
 
@@ -37,13 +38,12 @@ export const PLANOS: Record<'prestador' | 'tutor', InfoPlano> = {
     beneficios: [
       { icone: 'sparkles', titulo: 'Destaque todo mês', texto: 'Aparece primeiro na busca da sua região, sem precisar de indicações.' },
       { icone: 'ribbon', titulo: 'Selo Pro no perfil', texto: 'Tutores veem que você leva o trabalho a sério.' },
-      { icone: 'cash', titulo: 'Taxa menor', texto: 'O app fica com 12% em vez de 15% de cada serviço.' },
       { icone: 'stats-chart', titulo: 'Painel completo', texto: 'Visitas ao perfil e comparação com prestadores da sua cidade.' },
       { icone: 'headset', titulo: 'Suporte prioritário', texto: 'Seus chamados são respondidos primeiro.' },
     ],
     opcoes: [
-      { id: 'pro_mensal', titulo: 'Mensal', preco: 'R$ 29,90', por: '/mês', nota: 'Preço de lançamento. Cancele quando quiser.', etiqueta: 'Lançamento' },
-      { id: 'pro_anual', titulo: 'Anual', preco: 'R$ 299,90', por: '/ano', nota: 'Sai por R$ 24,99 ao mês.', etiqueta: '-16%' },
+      { id: 'pro_mensal', titulo: 'Mensal', preco: 'R$ 19,90', por: '/mês', nota: 'Preço de lançamento. Cancele quando quiser.', etiqueta: 'Lançamento' },
+      { id: 'pro_anual', titulo: 'Anual', preco: 'R$ 199,90', por: '/ano', nota: 'Sai por R$ 16,66 ao mês.', etiqueta: '-16%' },
     ],
   },
   tutor: {
@@ -52,7 +52,6 @@ export const PLANOS: Record<'prestador' | 'tutor', InfoPlano> = {
     cor: '#7C4DDB',
     fundo: '#F0EAFC',
     beneficios: [
-      { icone: 'pricetag', titulo: '5% de desconto', texto: 'Em todos os passeios, hospedagens e transportes.' },
       { icone: 'notifications', titulo: 'Lembretes de saúde', texto: 'Aviso de vacina vencendo e horário de remédio.' },
       { icone: 'people', titulo: 'Família maior', texto: 'Até 10 co-tutores acompanhando os pets (hoje são 5).' },
       { icone: 'document-text', titulo: 'Relatório automático', texto: 'O relatório do mês chega sozinho no seu e-mail.' },

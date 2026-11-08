@@ -10,9 +10,8 @@ import { Carregando, Tela, cores, raio, type NomeIcone } from '@/components/ui';
 import { FotoPet, SeloStatus, visualServico } from '@/components/visual';
 import { useAuth } from '@/context/AuthContext';
 import { watchPedidosPrestador } from '@/lib/api';
-import { ativo, brl, dividirValor, hora } from '@/lib/format';
+import { ativo, brl, hora } from '@/lib/format';
 import { useWatch } from '@/lib/hooks';
-import { watchPagamentosAtivos } from '@/lib/pagamentos';
 import type { Pedido } from '@/lib/types';
 
 const mesmoDia = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
@@ -31,7 +30,6 @@ function quando(p: Pedido) {
 export default function InicioPrestador() {
   const { user, perfil } = useAuth();
   const pedidos = useWatch(watchPedidosPrestador, user ? [user.uid] : null);
-  const pagamentosAtivos = useWatch(watchPagamentosAtivos, []);
   if (!pedidos || !perfil) return <Carregando />;
 
   const agora = new Date();
@@ -42,18 +40,16 @@ export default function InicioPrestador() {
   const proximo = confirmados[0];
   const hoje = confirmados.filter((p) => mesmoDia(p.agendadoPara.toDate(), agora));
   const concluidos = pedidos.filter((p) => p.status === 'concluido');
-  const ganhoTotal = concluidos.reduce((s, p) => s + dividirValor(p.valor).prestador, 0);
+  const ganhoTotal = concluidos.reduce((s, p) => s + p.valor, 0);
   const ganhoMes = concluidos
     .filter((p) => {
       const d = p.agendadoPara.toDate();
       return d.getMonth() === agora.getMonth() && d.getFullYear() === agora.getFullYear();
     })
-    .reduce((s, p) => s + dividirValor(p.valor).prestador, 0);
+    .reduce((s, p) => s + p.valor, 0);
 
   // Oferece transporte mas CNH/CRLV ainda não aprovados: não aparece para os tutores.
   const semTransporte = !!perfil.servicos?.includes('transporte') && !perfil.transporteOk;
-  // Pagamentos pelo app ligados e sem conta bancária: não consegue aceitar pedidos.
-  const semConta = !!pagamentosAtivos && !perfil.recebimentoOk;
 
   return (
     <Tela semPadding>
@@ -100,7 +96,7 @@ export default function InicioPrestador() {
 
       <View style={{ paddingHorizontal: 20, paddingTop: 20, gap: 22 }}>
         {/* Pendências do cadastro */}
-        {(!perfil.agenda || !perfil.verificado || semTransporte || semConta) && (
+        {(!perfil.agenda || !perfil.verificado || semTransporte) && (
           <View style={{ gap: 10 }}>
             {!perfil.agenda && (
               <Aviso
@@ -108,14 +104,6 @@ export default function InicioPrestador() {
                 titulo="Configure sua agenda"
                 texto="Sem dias e horários, você não aparece como disponível."
                 rota="/prestador/agenda"
-              />
-            )}
-            {semConta && (
-              <Aviso
-                icone="wallet-outline"
-                titulo="Cadastre a conta para receber"
-                texto="Os tutores pagam pelo app. Sem conta bancária você não aceita pedidos."
-                rota="/recebimento"
               />
             )}
             {semTransporte && (

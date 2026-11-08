@@ -11,14 +11,5 @@
         "supportEmail": "rcesarsouza94@gmail.com"
       }
     }
-  },
-  "functions": [
-    {
-      "source": "functions",
-      "codebase": "default",
-      "predeploy": [
-        "npm --prefix \"$RESOURCE_DIR\" run build"
-      ]
-    }
-  ]
+  }
 }

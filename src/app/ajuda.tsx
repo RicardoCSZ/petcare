@@ -40,7 +40,7 @@ const TUTOR: Pergunta[] = [
   },
   {
     p: 'Como pago?',
-    r: 'Nesta versão o pagamento é combinado direto com o prestador. O app mostra o valor antes de você enviar o pedido.',
+    r: 'O pagamento é combinado e feito direto com o prestador; o PetCare não cobra taxa sobre os serviços. O app mostra o valor antes de você enviar o pedido.',
   },
 ];
 

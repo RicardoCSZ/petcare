@@ -121,7 +121,7 @@ export default function MinhaLoja() {
         ))}
       </View>
       <Texto suave tamanho={12}>
-        O tutor paga o serviço direto na loja. O PetCare leva e traz o pet (o transporte é cobrado pelo app).
+        O tutor paga o serviço direto na loja. Um motorista do PetCare leva e traz o pet (o transporte é pago direto a ele).
       </Texto>
 
       <Botao titulo="Editar loja e serviços" icone={<Ionicons name="create-outline" size={18} color="#fff" />} onPress={() => setEditando(true)} />

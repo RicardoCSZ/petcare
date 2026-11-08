@@ -103,7 +103,6 @@ function Navegacao() {
           <Stack.Screen name="problema/[id]" options={{ title: 'Relatar problema' }} />
           <Stack.Screen name="diario/[id]" options={{ title: 'Diário de cuidados' }} />
           <Stack.Screen name="notificacoes" options={{ title: 'Notificações' }} />
-          <Stack.Screen name="recebimento" options={{ title: 'Receber pelo app' }} />
           <Stack.Screen name="suporte/index" options={{ title: 'Fale com a gente' }} />
           <Stack.Screen name="suporte/[id]" options={{ title: 'Chamado' }} />
           <Stack.Screen name="admin-suporte" options={{ title: 'Fila do suporte' }} />

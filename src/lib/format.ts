@@ -2,14 +2,6 @@ import type { Timestamp } from 'firebase/firestore';
 
 import type { ChavePreco, Entrega, Pedido, Precos, ServicoPetShop, StatusPedido, TipoServico } from './types';
 
-export const TAXA_APP = 0.15;
-
-/** Divide um valor em centavos entre prestador e app. */
-export function dividirValor(centavos: number) {
-  const app = Math.round(centavos * TAXA_APP);
-  return { prestador: centavos - app, app };
-}
-
 export function brl(centavos: number) {
   return (centavos / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 }

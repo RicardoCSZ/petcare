@@ -7,7 +7,6 @@ import { tituloPedido } from '@/components/cartao-pedido';
 import { FichaPet } from '@/components/ficha-pet';
 import { CartaoAvaliarLoja } from '@/components/cartao-avaliar-loja';
 import { CartaoDiario } from '@/components/cartao-diario';
-import { CartaoPagamento } from '@/components/cartao-pagamento';
 import { CartaoSubstitutos } from '@/components/cartao-substitutos';
 import { FotosServico } from '@/components/fotos-servico';
 import { MapaAoVivo } from '@/components/mapa-ao-vivo';
@@ -27,7 +26,6 @@ import {
   ativo,
   brl,
   dataHora,
-  dividirValor,
   fluxoDoPedido,
   hora,
   podeCancelar,
@@ -43,7 +41,6 @@ import { useWatch } from '@/lib/hooks';
 import { confirm, notify } from '@/lib/notify';
 import { categoriaLabel, statusProblemaLabel, watchMeuProblema } from '@/lib/problemas';
 import { abrirNoMapa } from '@/lib/mapas';
-import { watchPagamentosAtivos } from '@/lib/pagamentos';
 import { formatarPlaca, textoVeiculo } from '@/lib/verificacao';
 import { DISTANCIA_MAX_M, checkOutNoBatch, fazerCheckIn, textoDistancia, verificarPresenca, watchPresenca, type Presenca, type Verificacao } from '@/lib/presenca';
 import type { Pedido, PedidoPrivado, StatusPedido } from '@/lib/types';
@@ -152,7 +149,6 @@ export default function DetalhePedido() {
   const [comentario, setComentario] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const [agora] = useState(() => Date.now());
-  const pagamentosAtivos = useWatch(watchPagamentosAtivos, []);
   const minutos = useMinutosDesde(pedido?.status === 'em_andamento' ? pedido.tempos.em_andamento : undefined);
 
   // Dados privados: o prestador só lê depois de aceitar; relê a cada mudança de status
@@ -193,10 +189,6 @@ export default function DetalhePedido() {
 
   async function ir(para: StatusPedido, pergunta?: string) {
     if (pergunta && !(await confirm('Confirmar', pergunta))) return;
-    if (para === 'aceito' && pagamentosAtivos && !perfil?.recebimentoOk) {
-      notify('Conta para receber', 'Cadastre sua conta bancária para receber pelo app antes de aceitar pedidos.');
-      return router.push('/recebimento');
-    }
     if (para === 'aceito') {
       const ini = pedido!.agendadoPara.toMillis();
       const fim = fimDoServico(pedido!.agendadoPara.toDate(), pedido!.duracaoMin).getTime();
@@ -310,9 +302,7 @@ Se você já está no endereço, continue. O tutor verá essa distância.`,
   const tutorPodeCancelar = souTutor && podeCancelar(pedido, agora);
   // Aceito, mas já dentro dos 30 min antes do horário: explica por que não dá mais para cancelar.
   const cancelamentoEncerrado = souTutor && pedido.status === 'aceito' && !tutorPodeCancelar;
-  // Com pagamentos ligados, o prestador só sai para o serviço com o pedido pago.
-  const esperandoPagamento = !!pagamentosAtivos && pedido.status === 'aceito' && pedido.pagamento !== 'pago';
-  const prestadorAge = souPrestador && (pedido.status === 'aguardando' || (!!prox && !esperandoPagamento));
+  const prestadorAge = souPrestador && (pedido.status === 'aguardando' || !!prox);
   const rodape =
     tutorPodeCancelar || prestadorAge || cancelamentoEncerrado ? (
       <>
@@ -440,8 +430,6 @@ Se você já está no endereço, continue. O tutor verá essa distância.`,
 
       <CartaoSubstitutos pedido={pedido} />
 
-      {!souFamilia && <CartaoPagamento pedido={pedido} souPrestador={souPrestador} />}
-
       <MapaAoVivo pedido={pedido} souPrestador={souPrestador} />
 
       <CartaoDiario pedido={pedido} souPrestador={souPrestador} />
@@ -454,7 +442,7 @@ Se você já está no endereço, continue. O tutor verá essa distância.`,
           {pedido.tipo === 'petsitter' && pedido.diarias
             ? `Entrada ${dataHora(pedido.agendadoPara)} · saída ${dataHora(fimDoServico(pedido.agendadoPara.toDate(), pedido.duracaoMin))} (${textoDiarias(pedido.diarias)})`
             : dataHora(pedido.agendadoPara)}{' '}
-          · {souPrestador ? `você recebe ${brl(dividirValor(pedido.valor).prestador)}` : `total ${brl(pedido.valor)}`}
+          · {souPrestador ? `você recebe ${brl(pedido.valor)}` : `total ${brl(pedido.valor)}`}
         </Texto>
         <View style={{ height: 8 }} />
         {pedido.status === 'aguardando' && prazoResposta(pedido) !== null && (

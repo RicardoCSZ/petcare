@@ -54,7 +54,7 @@ const PRESTADOR: Pagina[] = [
     visual: <LogoMarca tamanho={120} />,
     titulo: 'Bem-vindo ao PetCare',
     texto: 'Receba pedidos de tutores perto de você e trabalhe nos seus horários.',
-    topicos: ['Passeios, hospedagem e transporte', 'Você escolhe o que oferece e o preço', 'Pagamento pelo app'],
+    topicos: ['Passeios, hospedagem e transporte', 'Você escolhe o que oferece e o preço', 'Sem taxa: o valor do serviço é todo seu'],
   },
   {
     visual: circulo('shield-checkmark', cores.primaria, cores.primariaClara),

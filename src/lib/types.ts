@@ -45,8 +45,6 @@ export interface Perfil {
   verificado?: boolean;
   /** CNH e CRLV aprovados: pode receber pedidos de transporte (só admin liga; regras conferem). */
   transporteOk?: boolean;
-  /** Conta para receber cadastrada no Pagar.me (só o servidor liga). */
-  recebimentoOk?: boolean;
   /** Carro do transporte, copiado do CRLV aprovado (placa fica só no documento e no pedido aceito). */
   veiculo?: VeiculoPublico;
   avaliacao?: number;
@@ -235,8 +233,6 @@ export interface Pedido {
   entrega?: Entrega;
   /** Hospedagem com o tutor levando: endereço do cuidador, gravado no aceite (só as partes leem). */
   enderecoCuidador?: string;
-  /** Com pagamentos ligados: situação da cobrança (só o servidor escreve). */
-  pagamento?: 'pendente' | 'pago' | 'falhou' | 'cancelado' | 'estornando' | 'estornado';
   /** Transporte aceito: carro do motorista (do CRLV aprovado), para o tutor conferir na busca. */
   veiculo?: { modelo: string; cor: string; placa: string };
   status: StatusPedido;
