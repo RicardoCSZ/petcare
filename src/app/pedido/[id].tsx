@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router, useLocalSearchParams } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
 
@@ -134,7 +134,7 @@ function RegistroPresenca({ rotulo, p }: { rotulo: string; p?: Presenca }) {
 /** Telas 8 e 9 — Acompanhamento do pedido (tutor e prestador). */
 export default function DetalhePedido() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { user, perfil } = useAuth();
+  const { user, perfil, loading } = useAuth();
   const pedido = useWatch(watchPedido, [id]);
   const prestador = useWatch(watchPerfil, pedido ? [pedido.prestadorId] : null);
   const petShops = useWatch(watchPetShops, pedido?.petShopId ? [] : null);
@@ -177,7 +177,9 @@ export default function DetalhePedido() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fichaId, perfil?.nome]);
 
-  if (pedido === undefined) return <Carregando />;
+  // Sem conta (saiu com esta tela na pilha, ou abriu o link sem login): o pedido pode vir do cache.
+  if (!loading && !user) return <Redirect href="/" />;
+  if (pedido === undefined || !user) return <Carregando />;
   if (!pedido) return <Tela><Texto>Pedido não encontrado.</Texto></Tela>;
 
   const souPrestador = user?.uid === pedido.prestadorId;
@@ -439,7 +441,7 @@ Se você já está no endereço, continue. O tutor verá essa distância.`,
 
       <CartaoDiario pedido={pedido} souPrestador={souPrestador} />
 
-      <FotosServico pedido={pedido} uid={user!.uid} />
+      <FotosServico pedido={pedido} uid={user.uid} />
 
       <Cartao>
         <Subtitulo>{tituloPedido(pedido)}</Subtitulo>
