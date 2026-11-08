@@ -6,18 +6,18 @@ import type { PontoGeo } from '@/lib/geo';
 import { cores } from './ui';
 
 /**
- * Mapa leve com dados do OpenStreetMap montado com as imagens dos quadrados (tiles) — sem chave
- * de API e sem módulo nativo. Mostra o trajeto (pontos) e a posição atual (marcador) centralizada.
+ * Mapa leve com dados do OpenStreetMap montado com as imagens dos quadrados (tiles), sem módulo
+ * nativo. Mostra o trajeto (pontos) e a posição atual (marcador) centralizada.
  * Tiles da CARTO: o tile.openstreetmap.org bloqueia apps ("Access blocked") pela política de uso.
- * Antes de escalar, trocar por um provedor com plano (ex.: MapTiler ou CARTO pago).
+ * Desde 25/09/2026 a CARTO exige chave (EXPO_PUBLIC_CARTO_KEY; grátis até 1 milhão de quadros por
+ * mês em uso comercial) e sem ela devolve quadros com "API KEY REQUIRED": sem chave, não carrega.
  */
 
 const TILE = 256;
-const SUBDOMINIOS = ['a', 'b', 'c', 'd'];
+const CHAVE = process.env.EXPO_PUBLIC_CARTO_KEY ?? '';
 // Navegadores não deixam definir User-Agent (mandam a origem da página).
 const HEADERS = Platform.OS === 'web' ? undefined : { 'User-Agent': 'PetCare/1.0 (app)' };
-const urlTile = (x: number, y: number) =>
-  `https://${SUBDOMINIOS[Math.abs(x + y) % 4]}.basemaps.cartocdn.com/rastertiles/voyager/${ZOOM}/${x}/${y}.png`;
+const urlTile = (x: number, y: number) => `https://basemaps.cartocdn.com/rastertiles/voyager/${ZOOM}/${x}/${y}.png?key=${encodeURIComponent(CHAVE)}`;
 const ZOOM = 16;
 
 /** Posição em "pixels do mundo" (Web Mercator) no zoom dado. */
@@ -38,7 +38,7 @@ export function MapaOSM({ centro, pontos = [], altura = 220 }: { centro: PontoGe
   const y0 = c.y - altura / 2;
 
   const tiles: { x: number; y: number }[] = [];
-  if (largura) {
+  if (largura && CHAVE) {
     for (let tx = Math.floor(x0 / TILE); tx <= Math.floor((x0 + largura) / TILE); tx++) {
       for (let ty = Math.floor(y0 / TILE); ty <= Math.floor((y0 + altura) / TILE); ty++) tiles.push({ x: tx, y: ty });
     }
@@ -50,7 +50,7 @@ export function MapaOSM({ centro, pontos = [], altura = 220 }: { centro: PontoGe
   return (
     <View
       onLayout={(e: LayoutChangeEvent) => setLargura(e.nativeEvent.layout.width)}
-      style={{ height: altura, borderRadius: 16, overflow: 'hidden', backgroundColor: '#E8EFE9' }}>
+      style={{ height: altura, borderRadius: 16, overflow: 'hidden', backgroundColor: '#EFE9E1' }}>
       {tiles.map((t) => (
         <Image
           key={`${t.x}-${t.y}`}
@@ -83,9 +83,13 @@ export function MapaOSM({ centro, pontos = [], altura = 220 }: { centro: PontoGe
           }}
         />
       )}
-      <Text style={{ position: 'absolute', right: 6, bottom: 4, fontSize: 10, color: '#333', backgroundColor: 'rgba(255,255,255,0.8)', paddingHorizontal: 4 }}>
-        © OpenStreetMap © CARTO
-      </Text>
+      {CHAVE ? (
+        <Text style={{ position: 'absolute', right: 6, bottom: 4, fontSize: 10, color: '#333', backgroundColor: 'rgba(255,255,255,0.8)', paddingHorizontal: 4 }}>
+          © OpenStreetMap contributors, © CARTO
+        </Text>
+      ) : (
+        <Text style={{ position: 'absolute', left: 0, right: 0, top: 12, textAlign: 'center', fontSize: 12, color: cores.textoSuave }}>Fundo do mapa indisponível</Text>
+      )}
     </View>
   );
 }
