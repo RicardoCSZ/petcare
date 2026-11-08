@@ -14,6 +14,7 @@
         "EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID": "632013429302",
         "EXPO_PUBLIC_FIREBASE_APP_ID": "1:632013429302:web:a4379a2f8959703b69d697",
         "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "632013429302-rdas0v5ihl9getahuvcgjuvonso9ajhi.apps.googleusercontent.com",
+        "EXPO_PUBLIC_CARTO_KEY": "cb1_54uj_1_357ce8010357278eb7a4738f",
         "SENTRY_DISABLE_AUTO_UPLOAD": "true",
         "EXPO_PUBLIC_AMBIENTE": "preview"
       },
@@ -31,6 +32,7 @@
         "EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID": "632013429302",
         "EXPO_PUBLIC_FIREBASE_APP_ID": "1:632013429302:web:a4379a2f8959703b69d697",
         "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "632013429302-rdas0v5ihl9getahuvcgjuvonso9ajhi.apps.googleusercontent.com",
+        "EXPO_PUBLIC_CARTO_KEY": "cb1_54uj_1_357ce8010357278eb7a4738f",
         "SENTRY_DISABLE_AUTO_UPLOAD": "true",
         "EXPO_PUBLIC_AMBIENTE": "producao",
         "EXPO_PUBLIC_APPCHECK": "playIntegrity"
