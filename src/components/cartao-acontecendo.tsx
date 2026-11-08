@@ -154,57 +154,61 @@ export function CartaoAcontecendo({ pedido, visao = 'tutor', somenteLeitura = fa
     router.push(noDiario ? { pathname: '/diario/[id]', params: { id: pedido.id } } : `/pedido/${pedido.id}`);
 
   return (
-    <Pressable
-      onPress={() => router.push(`/pedido/${pedido.id}`)}
-      accessibilityRole="button"
-      accessibilityLabel={`${tituloPedido(pedido)}, ${statusLabel(pedido.status, pedido.tipo)}`}
-      style={({ pressed }) => ({ backgroundColor: pressed ? cores.fundo : '#fff', borderRadius: raio.xg, borderWidth: 1, borderColor: cores.borda, padding: 16, gap: 14 })}>
-      {/* Serviço e situação */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <View>
-          <FotoPet foto={pedido.pet.foto} especie={pedido.pet.especie} tamanho={60} />
-          <View
-            style={{
-              position: 'absolute',
-              right: -4,
-              bottom: -4,
-              width: 26,
-              height: 26,
-              borderRadius: 13,
-              backgroundColor: v.cor,
-              borderWidth: 2,
-              borderColor: '#fff',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}>
-            <Ionicons name={v.icone} size={13} color="#fff" />
+    <View style={{ backgroundColor: '#fff', borderRadius: raio.xg, borderWidth: 1, borderColor: cores.borda, padding: 16, gap: 14 }}>
+      {/* Só o topo abre o pedido: botão dentro de botão não é válido (e o leitor de tela não alcança os de dentro). */}
+      <Pressable
+        onPress={() => router.push(`/pedido/${pedido.id}`)}
+        accessibilityRole="button"
+        accessibilityLabel={`${tituloPedido(pedido)}, ${statusLabel(pedido.status, pedido.tipo)}`}
+        style={({ pressed }) => ({ gap: 14, opacity: pressed ? 0.7 : 1 })}>
+        {/* Serviço e situação */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View>
+            <FotoPet foto={pedido.pet.foto} especie={pedido.pet.especie} tamanho={60} />
+            <View
+              style={{
+                position: 'absolute',
+                right: -4,
+                bottom: -4,
+                width: 26,
+                height: 26,
+                borderRadius: 13,
+                backgroundColor: v.cor,
+                borderWidth: 2,
+                borderColor: '#fff',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}>
+              <Ionicons name={v.icone} size={13} color="#fff" />
+            </View>
+          </View>
+          <View style={{ flex: 1, gap: 6, alignItems: 'flex-start' }}>
+            <Text style={{ fontSize: 17, fontWeight: '800', color: cores.texto }} numberOfLines={2}>
+              {tituloPedido(pedido)}
+            </Text>
+            <SeloStatus status={pedido.status} />
           </View>
         </View>
-        <View style={{ flex: 1, gap: 6, alignItems: 'flex-start' }}>
-          <Text style={{ fontSize: 17, fontWeight: '800', color: cores.texto }} numberOfLines={2}>
-            {tituloPedido(pedido)}
-          </Text>
-          <SeloStatus status={pedido.status} />
-        </View>
-      </View>
 
-      {/* O que está acontecendo */}
-      <View style={{ backgroundColor: v.claro, borderRadius: raio.m, padding: 12, gap: 2 }}>
-        <Text style={{ fontWeight: '800', color: cores.texto, fontSize: 15 }}>{frase}</Text>
-        <Text style={{ color: cores.textoSuave, fontSize: 13 }}>{complemento}</Text>
-      </View>
+        {/* O que está acontecendo */}
+        <View style={{ backgroundColor: v.claro, borderRadius: raio.m, padding: 12, gap: 2 }}>
+          <Text style={{ fontWeight: '800', color: cores.texto, fontSize: 15 }}>{frase}</Text>
+          <Text style={{ color: cores.textoSuave, fontSize: 13 }}>{complemento}</Text>
+        </View>
 
-      {/* Quando */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <View style={{ width: 50, borderRadius: raio.m, borderWidth: 1, borderColor: cores.borda, alignItems: 'center', paddingVertical: 5 }}>
-          <Text style={{ fontSize: 11, fontWeight: '700', color: v.cor, textTransform: 'uppercase' }}>{MESES_CURTOS[inicio.getMonth()]}</Text>
-          <Text style={{ fontSize: 20, fontWeight: '800', color: cores.texto }}>{inicio.getDate()}</Text>
+        {/* Quando */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={{ width: 50, borderRadius: raio.m, borderWidth: 1, borderColor: cores.borda, alignItems: 'center', paddingVertical: 5 }}>
+            <Text style={{ fontSize: 11, fontWeight: '700', color: v.cor, textTransform: 'uppercase' }}>{MESES_CURTOS[inicio.getMonth()]}</Text>
+            <Text style={{ fontSize: 20, fontWeight: '800', color: cores.texto }}>{inicio.getDate()}</Text>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontWeight: '700', color: cores.texto, fontSize: 15 }}>{diaRelativo(inicio, agora)}</Text>
+            <Text style={{ color: cores.textoSuave, fontSize: 13 }}>{quando}</Text>
+          </View>
         </View>
-        <View style={{ flex: 1 }}>
-          <Text style={{ fontWeight: '700', color: cores.texto, fontSize: 15 }}>{diaRelativo(inicio, agora)}</Text>
-          <Text style={{ color: cores.textoSuave, fontSize: 13 }}>{quando}</Text>
-        </View>
-      </View>
+
+      </Pressable>
 
       {/* Com quem */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -302,6 +306,6 @@ export function CartaoAcontecendo({ pedido, visao = 'tutor', somenteLeitura = fa
           <Botao titulo={acompanhar} onPress={abrir} />
         </View>
       </View>
-    </Pressable>
+    </View>
   );
 }
