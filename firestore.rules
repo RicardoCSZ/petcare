@@ -1162,8 +1162,10 @@ service cloud.firestore {
           && d.contraId == (tutor ? p.prestadorId : p.tutorId)
           && d.contraNome == (tutor ? p.prestadorNome : p.tutorNome)
           && d.categoria in (tutor
-               ? ['atraso', 'nao_compareceu', 'pet_ferido', 'pet_perdido', 'comportamento', 'cobranca', 'outro']
-               : ['pet_agressivo', 'tutor_ausente', 'endereco_errado', 'pet_ferido', 'comportamento', 'cobranca', 'outro']);
+               ? ['seguranca', 'maus_tratos', 'negligencia', 'pet_ferido', 'pet_perdido', 'procedimento', 'furto', 'nao_compareceu', 'atraso', 'assedio', 'fraude', 'outro',
+                  'comportamento', 'cobranca']
+               : ['pet_em_risco', 'agressao', 'local_inseguro', 'pet_ferido', 'pet_perdido', 'pet_agressivo', 'fora_do_combinado', 'nao_pagou', 'tutor_ausente', 'endereco_errado',
+                  'assedio', 'fraude', 'outro', 'comportamento', 'cobranca']);
       }
 
       allow update: if isAdmin()

@@ -965,6 +965,7 @@ const relato = (autorId, extra = {}) => ({
 const relatoRef = (uid) => doc(db, 'problemas', `${id}_${uid}`);
 await login(demo('maria'));
 await mustFail('tutora relata com categoria de prestador', () => setDoc(relatoRef(maria), relato(maria, { categoria: 'pet_agressivo' })));
+await mustFail('tutora relata com categoria que não existe', () => setDoc(relatoRef(maria), relato(maria, { categoria: 'inventada' })));
 await mustFail('relato curto demais', () => setDoc(relatoRef(maria), relato(maria, { descricao: 'ruim' })));
 await mustFail('relato com nome da outra parte falso', () => setDoc(relatoRef(maria), relato(maria, { contraNome: 'Fulano' })));
 await mustFail('relato já resolvido', () => setDoc(relatoRef(maria), relato(maria, { status: 'resolvido' })));

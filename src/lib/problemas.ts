@@ -10,16 +10,32 @@ import type { Pedido } from './types';
  */
 
 export type CategoriaProblema =
-  | 'atraso'
+  // Tutor
+  | 'seguranca'
+  | 'maus_tratos'
+  | 'negligencia'
+  | 'procedimento'
+  | 'furto'
   | 'nao_compareceu'
-  | 'pet_ferido'
-  | 'pet_perdido'
+  | 'atraso'
+  // Prestador
+  | 'pet_em_risco'
+  | 'agressao'
+  | 'local_inseguro'
   | 'pet_agressivo'
+  | 'fora_do_combinado'
+  | 'nao_pagou'
   | 'tutor_ausente'
   | 'endereco_errado'
+  // Os dois
+  | 'pet_ferido'
+  | 'pet_perdido'
+  | 'assedio'
+  | 'fraude'
+  | 'outro'
+  // Só em relatos antigos
   | 'comportamento'
-  | 'cobranca'
-  | 'outro';
+  | 'cobranca';
 
 export type StatusProblema = 'aberto' | 'em_analise' | 'resolvido';
 
@@ -41,26 +57,38 @@ export interface Problema {
 }
 
 export const categoriaLabel: Record<CategoriaProblema, string> = {
-  atraso: 'Atraso',
-  nao_compareceu: 'Não compareceu',
-  pet_ferido: 'Pet se machucou',
-  pet_perdido: 'Pet fugiu ou se perdeu',
-  pet_agressivo: 'Pet agressivo',
-  tutor_ausente: 'Tutor ausente',
+  seguranca: 'Risco à saúde ou à segurança do pet',
+  maus_tratos: 'Maus-tratos ou violência contra o pet',
+  negligencia: 'Negligência ou abandono do serviço',
+  procedimento: 'Remédio ou procedimento sem autorização',
+  furto: 'Furto ou dano a bens',
+  nao_compareceu: 'O prestador não compareceu',
+  atraso: 'Atraso no horário combinado',
+  pet_em_risco: 'O pet está em risco ou sofre maus-tratos na casa',
+  agressao: 'Agressão física ou verbal contra mim',
+  local_inseguro: 'Local inseguro ou sem condições para trabalhar',
+  pet_agressivo: 'Pet agressivo sem aviso do tutor',
+  fora_do_combinado: 'Pediram tarefas fora do combinado',
+  nao_pagou: 'Não pagaram o combinado',
+  tutor_ausente: 'Tutor ausente na hora de entregar ou buscar o pet',
   endereco_errado: 'Endereço errado',
+  pet_ferido: 'O pet se machucou durante o serviço',
+  pet_perdido: 'O pet fugiu ou se perdeu',
+  assedio: 'Assédio, discriminação ou desrespeito',
+  fraude: 'Fraude, cobrança indevida ou perfil falso',
+  outro: 'Outro problema',
   comportamento: 'Comportamento inadequado',
   cobranca: 'Cobrança',
-  outro: 'Outro',
 };
 
 /** Espelho das listas em firestore.rules (match /problemas). */
 export const categoriasPara: Record<'tutor' | 'prestador', CategoriaProblema[]> = {
-  tutor: ['atraso', 'nao_compareceu', 'pet_ferido', 'pet_perdido', 'comportamento', 'cobranca', 'outro'],
-  prestador: ['pet_agressivo', 'tutor_ausente', 'endereco_errado', 'pet_ferido', 'comportamento', 'cobranca', 'outro'],
+  tutor: ['seguranca', 'maus_tratos', 'negligencia', 'pet_ferido', 'pet_perdido', 'procedimento', 'furto', 'nao_compareceu', 'atraso', 'assedio', 'fraude', 'outro'],
+  prestador: ['pet_em_risco', 'agressao', 'local_inseguro', 'pet_ferido', 'pet_perdido', 'pet_agressivo', 'fora_do_combinado', 'nao_pagou', 'tutor_ausente', 'endereco_errado', 'assedio', 'fraude', 'outro'],
 };
 
-/** Pedem ação imediata além do relato. */
-export const URGENTES: CategoriaProblema[] = ['pet_ferido', 'pet_perdido'];
+/** Graves: vão primeiro na fila da equipe. */
+export const URGENTES: CategoriaProblema[] = ['seguranca', 'maus_tratos', 'negligencia', 'procedimento', 'furto', 'pet_em_risco', 'agressao', 'local_inseguro', 'pet_ferido', 'pet_perdido'];
 
 export const statusProblemaLabel: Record<StatusProblema, string> = {
   aberto: 'Recebido',
