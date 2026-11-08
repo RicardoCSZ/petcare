@@ -127,6 +127,7 @@ export function MenuPerfil() {
   const atividade: Item[] = prestador
     ? [
         { icone: 'calendar-outline', titulo: 'Minha agenda', sub: 'Dias, horários e folgas', rota: '/prestador/agenda', cor: cores.primaria },
+        { icone: 'bar-chart-outline', titulo: 'Meu desempenho', sub: 'Ganhos, aceite, nota e dicas', rota: '/desempenho', cor: cores.sucesso },
         { icone: 'time-outline', titulo: 'Histórico de serviços', sub: `${concluidos.length} concluído(s) · ${emAberto.length} em aberto`, rota: '/prestador/historico', cor: cores.azul },
       ]
     : [
