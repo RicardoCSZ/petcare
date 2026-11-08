@@ -1,18 +1,19 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Linking, Pressable, Text, View } from 'react-native';
 
 import { fimDoServico } from '@/lib/agenda';
-import { watchPerfil } from '@/lib/api';
+import { getPedidoPrivado, watchPerfil } from '@/lib/api';
 import { abrirConversa } from '@/lib/chat';
 import { STATUS_DIARIO, diaDaHospedagem, rotinaPorDia, situacaoRotina, watchDiario } from '@/lib/diario';
 import { brl, dataHora, fluxoDoPedido, hora, prazoResposta, statusLabel, textoDuracao } from '@/lib/format';
 import { useWatch } from '@/lib/hooks';
+import { abrirNoMapa } from '@/lib/mapas';
 import { notify } from '@/lib/notify';
 import { watchPresenca } from '@/lib/presenca';
 import { kmPercorridos, rastreavel, watchRastro } from '@/lib/rastreio';
-import type { Pedido, StatusPedido } from '@/lib/types';
+import type { Pedido, PedidoPrivado, StatusPedido } from '@/lib/types';
 
 import { tituloPedido } from './cartao-pedido';
 import { Avatar, Botao, Nota, cores, raio, type NomeIcone } from './ui';
@@ -29,6 +30,22 @@ function diaRelativo(d: Date, agora: number) {
   if (dias === 1) return 'Amanhã';
   if (dias === -1) return 'Ontem';
   return d.toLocaleDateString('pt-BR', { weekday: 'long' }).replace(/^./, (c) => c.toUpperCase());
+}
+
+/** O que está acontecendo agora, para o prestador: o que ele tem que fazer. */
+function situacaoPrestador(p: Pedido, minutos: number | null, fim: Date, fezCheckin: boolean) {
+  const pet = p.pet.nome;
+  const hospedagem = p.tipo === 'petsitter';
+  const tutorTraz = hospedagem && p.entrega === 'tutor';
+  const hhmm = fim.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  const m: Partial<Record<StatusPedido, [string, string]>> = {
+    aceito: [tutorTraz ? `${p.tutorNome.split(' ')[0]} traz ${pet} até você` : `Buscar ${pet} no horário combinado`, tutorTraz ? 'Confirme quando receber o pet' : 'Toque em "Estou a caminho" quando sair'],
+    a_caminho: fezCheckin ? [`Você chegou para buscar ${pet}`, 'Comece o serviço quando estiver com o pet'] : [`Indo buscar ${pet}`, 'Faça o check-in ao chegar no endereço'],
+    em_andamento: hospedagem
+      ? [`${pet} está hospedado com você`, 'Marque a rotina no diário']
+      : [`Em serviço com ${pet}`, `${minutos != null ? `Há ${textoDuracao(Math.max(1, minutos))} · ` : ''}termina por volta de ${hhmm}`],
+  };
+  return m[p.status] ?? [statusLabel(p.status, p.tipo), `Com ${pet}`];
 }
 
 /** O que está acontecendo agora, em uma frase e um complemento. */
@@ -50,14 +67,17 @@ function situacao(p: Pedido, minutos: number | null, fim: Date) {
 }
 
 /**
- * Cartão grande de "Acontecendo agora" no início do tutor (como o do CareLink): o que está
+ * Cartão grande do serviço em andamento ou do próximo, no início (como o do CareLink): o que está
  * acontecendo, quando, com quem, números ao vivo e os atalhos. `somenteLeitura` é o co-tutor, que
- * não conversa com o prestador.
+ * não conversa com o prestador. Na visão do prestador, a outra pessoa é o tutor e entram o
+ * endereço e o telefone, liberados depois do aceite.
  */
-export function CartaoAcontecendo({ pedido, somenteLeitura = false }: { pedido: Pedido; somenteLeitura?: boolean }) {
+export function CartaoAcontecendo({ pedido, visao = 'tutor', somenteLeitura = false }: { pedido: Pedido; visao?: 'tutor' | 'prestador'; somenteLeitura?: boolean }) {
   const v = visualServico[pedido.tipo];
   const hospedagem = pedido.tipo === 'petsitter';
-  const prestador = useWatch(watchPerfil, [pedido.prestadorId]);
+  const souPrestador = visao === 'prestador';
+  const outro = useWatch(watchPerfil, [souPrestador ? pedido.tutorId : pedido.prestadorId]);
+  const [privado, setPrivado] = useState<PedidoPrivado | null>(null);
   const presenca = useWatch(watchPresenca, [pedido.id]) ?? {};
   const rastro = useWatch(watchRastro, rastreavel(pedido) ? [pedido.id] : null);
   const diario = useWatch(watchDiario, hospedagem ? [pedido.id] : null);
@@ -68,11 +88,20 @@ export function CartaoAcontecendo({ pedido, somenteLeitura = false }: { pedido: 
     return () => clearInterval(i);
   }, []);
 
+  useEffect(() => {
+    if (!souPrestador) return;
+    let cancelado = false;
+    getPedidoPrivado(pedido.id).then((p) => !cancelado && setPrivado(p));
+    return () => {
+      cancelado = true;
+    };
+  }, [souPrestador, pedido.id, pedido.status]);
+
   const inicio = pedido.agendadoPara.toDate();
   const fim = fimDoServico(inicio, pedido.duracaoMin);
   const comecou = pedido.tempos.em_andamento?.toMillis();
   const minutos = comecou ? Math.max(0, Math.round((agora - comecou) / 60_000)) : null;
-  const [frase, complemento] = situacao(pedido, minutos, fim);
+  const [frase, complemento] = souPrestador ? situacaoPrestador(pedido, minutos, fim, !!presenca.checkin) : situacao(pedido, minutos, fim);
 
   const etapas: StatusPedido[] = fluxoDoPedido(pedido).filter((s) => s !== 'aguardando');
   const etapa = etapas.indexOf(pedido.status);
@@ -105,9 +134,24 @@ export function CartaoAcontecendo({ pedido, somenteLeitura = false }: { pedido: 
     }
   }
 
-  const acompanhar = hospedagem && STATUS_DIARIO.includes(pedido.status) ? 'Ver diário' : rastreavel(pedido) ? 'Ver no mapa' : 'Ver detalhes';
+  const noDiario = hospedagem && STATUS_DIARIO.includes(pedido.status);
+  const acompanhar = souPrestador
+    ? noDiario
+      ? 'Marcar rotina'
+      : pedido.status === 'a_caminho' && !presenca.checkin
+        ? 'Fazer check-in'
+        : 'Abrir pedido'
+    : noDiario
+      ? 'Ver diário'
+      : rastreavel(pedido)
+        ? 'Ver no mapa'
+        : 'Ver detalhes';
+  const nomeOutro = souPrestador ? pedido.tutorNome : pedido.prestadorNome;
+  // Hospedagem em que o tutor leva: o endereço do pedido não é para onde o prestador vai.
+  const mostraEndereco = souPrestador && !!privado?.endereco && !(hospedagem && pedido.entrega === 'tutor');
+  const dadosPet = [pedido.pet.raca, pedido.pet.pesoKg ? `${pedido.pet.pesoKg} kg` : '', pedido.pet.temperamento].filter(Boolean).join(' · ');
   const abrir = () =>
-    router.push(hospedagem && STATUS_DIARIO.includes(pedido.status) ? { pathname: '/diario/[id]', params: { id: pedido.id } } : `/pedido/${pedido.id}`);
+    router.push(noDiario ? { pathname: '/diario/[id]', params: { id: pedido.id } } : `/pedido/${pedido.id}`);
 
   return (
     <Pressable
@@ -164,14 +208,49 @@ export function CartaoAcontecendo({ pedido, somenteLeitura = false }: { pedido: 
 
       {/* Com quem */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <Avatar foto={prestador?.foto} nome={pedido.prestadorNome} tamanho={50} />
+        <Avatar foto={outro?.foto} nome={nomeOutro} tamanho={50} />
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={{ fontWeight: '700', color: cores.texto, fontSize: 15 }} numberOfLines={1}>
-            {pedido.prestadorNome} {prestador?.verificado ? <Ionicons name="shield-checkmark" size={14} color={cores.primaria} /> : null}
+            {nomeOutro} {!souPrestador && outro?.verificado ? <Ionicons name="shield-checkmark" size={14} color={cores.primaria} /> : null}
           </Text>
-          {prestador && <Nota nota={prestador.avaliacao} total={prestador.avaliacoes ?? 0} />}
+          {souPrestador ? (
+            <Text style={{ color: cores.textoSuave, fontSize: 13 }} numberOfLines={1}>
+              Tutor de {pedido.pet.nome} · {pedido.bairro}
+            </Text>
+          ) : (
+            outro && <Nota nota={outro.avaliacao} total={outro.avaliacoes ?? 0} />
+          )}
         </View>
+        {souPrestador && privado?.telefone ? (
+          <Pressable
+            onPress={() => Linking.openURL(`tel:${privado.telefone}`)}
+            accessibilityRole="button"
+            accessibilityLabel={`Ligar para ${nomeOutro}`}
+            hitSlop={6}
+            style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: cores.primariaClara, alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name="call" size={18} color={cores.primaria} />
+          </Pressable>
+        ) : null}
       </View>
+
+      {souPrestador && dadosPet ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <Ionicons name="paw-outline" size={18} color={v.cor} />
+          <Text style={{ flex: 1, color: cores.texto, fontSize: 14 }} numberOfLines={2}>
+            {dadosPet}
+          </Text>
+        </View>
+      ) : null}
+
+      {mostraEndereco && (
+        <Pressable onPress={() => abrirNoMapa(privado!.endereco)} accessibilityRole="link" style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <Ionicons name="location-outline" size={18} color={v.cor} />
+          <Text style={{ flex: 1, color: cores.texto, fontSize: 14 }} numberOfLines={2}>
+            {privado!.endereco}
+          </Text>
+          <Text style={{ color: cores.primaria, fontWeight: '700', fontSize: 13 }}>Abrir mapa</Text>
+        </Pressable>
+      )}
 
       {numeros.length > 0 && (
         <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -203,7 +282,7 @@ export function CartaoAcontecendo({ pedido, somenteLeitura = false }: { pedido: 
       )}
 
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: cores.borda, paddingTop: 12 }}>
-        <Text style={{ color: cores.textoSuave, fontSize: 13 }}>Pago direto ao prestador</Text>
+        <Text style={{ color: cores.textoSuave, fontSize: 13 }}>{souPrestador ? 'Você recebe direto do tutor' : 'Pago direto ao prestador'}</Text>
         <Text style={{ fontWeight: '800', color: cores.texto, fontSize: 16 }}>{brl(pedido.valor)}</Text>
       </View>
 

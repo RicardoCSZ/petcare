@@ -5,26 +5,16 @@ import type { ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { CabecalhoInicio } from '@/components/cabecalho-inicio';
+import { CartaoAcontecendo } from '@/components/cartao-acontecendo';
 import { CartaoPedido, tituloPedido } from '@/components/cartao-pedido';
 import { Carregando, Tela, cores, raio, type NomeIcone } from '@/components/ui';
-import { FotoPet, SeloStatus, visualServico } from '@/components/visual';
+import { SeloStatus } from '@/components/visual';
 import { useAuth } from '@/context/AuthContext';
 import { watchPedidosPrestador } from '@/lib/api';
 import { ativo, brl, hora } from '@/lib/format';
 import { useWatch } from '@/lib/hooks';
-import type { Pedido } from '@/lib/types';
 
 const mesmoDia = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
-
-/** "Hoje, 14:30" · "Amanhã, 08:00" · "sex 17/10, 18:00" */
-function quando(p: Pedido) {
-  const d = p.agendadoPara.toDate();
-  const hoje = new Date();
-  const amanha = new Date();
-  amanha.setDate(hoje.getDate() + 1);
-  const dia = mesmoDia(d, hoje) ? 'Hoje' : mesmoDia(d, amanha) ? 'Amanhã' : d.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' });
-  return `${dia}, ${hora(p.agendadoPara)}`;
-}
 
 /** Início do prestador. */
 export default function InicioPrestador() {
@@ -126,8 +116,8 @@ export default function InicioPrestador() {
         )}
 
         {proximo && (
-          <Secao titulo="Próximo serviço">
-            <CartaoProximo pedido={proximo} />
+          <Secao titulo={proximo.status === 'aceito' ? 'Próximo serviço' : 'Acontecendo agora'}>
+            <CartaoAcontecendo pedido={proximo} visao="prestador" />
           </Secao>
         )}
 
@@ -204,40 +194,6 @@ function Secao({ titulo, children }: { titulo: string; children: ReactNode }) {
       <Text style={{ fontSize: 18, fontWeight: '800', color: cores.texto }}>{titulo}</Text>
       {children}
     </View>
-  );
-}
-
-/** Próximo serviço confirmado, em destaque na cor do serviço. */
-function CartaoProximo({ pedido }: { pedido: Pedido }) {
-  const v = visualServico[pedido.tipo];
-  return (
-    <Pressable onPress={() => router.push(`/pedido/${pedido.id}`)} accessibilityRole="button" style={({ pressed }) => ({ opacity: pressed ? 0.9 : 1 })}>
-      <LinearGradient colors={v.gradiente} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: raio.xg, padding: 16, gap: 14 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <View style={{ borderWidth: 3, borderColor: '#fff', borderRadius: 32 }}>
-            <FotoPet foto={pedido.pet.foto} especie={pedido.pet.especie} tamanho={54} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={{ color: '#fff', fontSize: 17, fontWeight: '800' }} numberOfLines={1}>
-              {tituloPedido(pedido)}
-            </Text>
-            <Text style={{ color: 'rgba(255,255,255,0.9)', marginTop: 2 }} numberOfLines={1}>
-              {pedido.tutorNome.split(' ')[0]} · {pedido.bairro}
-            </Text>
-          </View>
-        </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.2)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 }}>
-            <Ionicons name="time-outline" size={15} color="#fff" />
-            <Text style={{ color: '#fff', fontWeight: '700' }}>{quando(pedido)}</Text>
-          </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#fff', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 }}>
-            <Text style={{ color: v.cor, fontWeight: '800' }}>Abrir</Text>
-            <Ionicons name="arrow-forward" size={16} color={v.cor} />
-          </View>
-        </View>
-      </LinearGradient>
-    </Pressable>
   );
 }
 
