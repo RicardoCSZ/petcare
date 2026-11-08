@@ -401,6 +401,35 @@ service cloud.firestore {
       allow delete: if signedIn() && me() == indicadoId;
     }
 
+    // ---------- Quem viu a ficha do pet ----------
+    // acessosPet/{donoId}/registros/{quem_chave_dia}: gravado por quem abre a ficha, só no próprio
+    // nome e com acesso de verdade (prestador de um pedido deste tutor, ou co-tutor). Só o dono lê;
+    // ninguém edita. Espelho de src/lib/acessos.ts.
+    match /acessosPet/{donoId}/registros/{rid} {
+      function pedido() {
+        return get(doc_('pedidos', request.resource.data.pedidoId)).data;
+      }
+      allow read: if signedIn() && me() == donoId;
+      allow create: if signedIn() && me() != donoId
+        && request.resource.data.keys().hasOnly(['quemId', 'quemNome', 'papel', 'pedidoId', 'petId', 'petNome', 'dia', 'em'])
+        && request.resource.data.quemId == me()
+        && request.resource.data.quemNome == get(doc_('users', me())).data.nome
+        && request.resource.data.em == request.time
+        && request.resource.data.dia is string && request.resource.data.dia.matches('^[0-9]{8}$')
+        && request.resource.data.petId is string && request.resource.data.petNome is string && request.resource.data.petNome.size() <= 80
+        && ((request.resource.data.papel == 'prestador'
+              && request.resource.data.pedidoId is string
+              && rid == me() + '_' + request.resource.data.pedidoId + '_' + request.resource.data.dia
+              && pedido().prestadorId == me() && pedido().tutorId == donoId
+              && (pedido().petId == request.resource.data.petId || request.resource.data.petId in pedido().get('outrosPetIds', [])))
+            || (request.resource.data.papel == 'familia'
+              && request.resource.data.pedidoId == null
+              && rid == me() + '_familia-' + request.resource.data.petId + '_' + request.resource.data.dia
+              && ehFamilia(donoId)
+              && get(doc_('pets', request.resource.data.petId)).data.donoId == donoId));
+      allow delete: if signedIn() && me() == donoId;
+    }
+
     // ---------- Família (co-tutores) ----------
     // familias/{donoId}/membros/{uid}: entrou com um convite válido do dono. Dono e membros veem a
     // lista; o dono tira qualquer um, o membro sai sozinho.

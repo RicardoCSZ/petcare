@@ -15,6 +15,7 @@ import { Avatar, Botao, Campo, Carregando, Cartao, Chips, Link, Nota, Subtitulo,
 import { FotoPet, SeloStatus } from '@/components/visual';
 import { useAuth } from '@/context/AuthContext';
 import { fimDoServico } from '@/lib/agenda';
+import { registrarAcesso } from '@/lib/acessos';
 import { abrirConversa } from '@/lib/chat';
 import { repetirPedido } from '@/lib/repetir';
 import { avaliarPedido, getPedidoPrivado, mudarStatus, watchPedido, watchPedidosPrestador, watchPedidosTutor, watchPerfil, watchPetShops } from '@/lib/api';
@@ -171,6 +172,14 @@ export default function DetalhePedido() {
       cancelado = true;
     };
   }, [id, status]);
+
+  // Prestador vê a ficha do pet (saúde, remédios): fica no registro "quem viu a ficha" do tutor.
+  const fichaDoPrestador = pedido && user?.uid === pedido.prestadorId ? pedido : null;
+  const fichaId = fichaDoPrestador?.id;
+  useEffect(() => {
+    if (fichaDoPrestador && perfil) registrarAcesso(fichaDoPrestador.tutorId, perfil.nome, { id: fichaDoPrestador.petId, nome: fichaDoPrestador.pet.nome }, fichaDoPrestador.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fichaId, perfil?.nome]);
 
   if (pedido === undefined) return <Carregando />;
   if (!pedido) return <Tela><Texto>Pedido não encontrado.</Texto></Tela>;

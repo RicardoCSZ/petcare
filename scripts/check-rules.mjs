@@ -1269,6 +1269,44 @@ await login(demo('maria'));
 await mustFail('tutora lê as respostas do prestador', () => getDoc(doc(db, 'respostasRapidas', joao)));
 await logout();
 
+// ---------- Quem viu a ficha do pet ----------
+const hojeAcesso = (() => {
+  const d = new Date();
+  return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+})();
+await login(demo('maria'));
+for (const d of (await getDocs(collection(db, 'acessosPet', maria, 'registros'))).docs) await deleteDoc(d.ref);
+await logout();
+await login(demo('joao'));
+const pedidoAcesso = (await getDocs(query(collection(db, 'pedidos'), where('prestadorId', '==', joao), where('tutorId', '==', maria), limit(1)))).docs[0];
+const nomeJoao = (await getDoc(doc(db, 'users', joao))).data().nome;
+const acesso = (extra = {}) => ({
+  quemId: joao, quemNome: nomeJoao, papel: 'prestador', pedidoId: pedidoAcesso.id, petId: pedidoAcesso.data().petId,
+  petNome: pedidoAcesso.data().pet.nome, dia: hojeAcesso, em: serverTimestamp(), ...extra,
+});
+const acessoRef = doc(db, 'acessosPet', maria, 'registros', `${joao}_${pedidoAcesso.id}_${hojeAcesso}`);
+await mustFail('prestador registra acesso com nome de outro', () => setDoc(acessoRef, acesso({ quemNome: 'Fulano' })));
+await mustFail('prestador registra acesso a pet que não é do pedido', () => setDoc(acessoRef, acesso({ petId: 'outro-pet' })));
+await mustFail('prestador registra acesso com id fora do padrão', () => setDoc(doc(db, 'acessosPet', maria, 'registros', 'qualquer'), acesso()));
+await mustFail('prestador registra acesso no tutor errado', () =>
+  setDoc(doc(db, 'acessosPet', ana, 'registros', `${joao}_${pedidoAcesso.id}_${hojeAcesso}`), acesso()),
+);
+await mustPass('prestador registra que viu a ficha', () => setDoc(acessoRef, acesso()));
+await mustFail('prestador reescreve o registro', () => setDoc(acessoRef, acesso()));
+await mustFail('prestador lê o registro de acessos', () => getDocs(collection(db, 'acessosPet', maria, 'registros')));
+await logout();
+await login(demo('pedro'));
+await mustFail('fora da família registra acesso de co-tutor', () =>
+  setDoc(doc(db, 'acessosPet', maria, 'registros', `${pedro}_familia-${pet.id}_${hojeAcesso}`), {
+    quemId: pedro, quemNome: 'Pedro Souza', papel: 'familia', pedidoId: null, petId: pet.id, petNome: pet.nome, dia: hojeAcesso, em: serverTimestamp(),
+  }),
+);
+await logout();
+await login(demo('maria'));
+await mustPass('tutora vê quem viu a ficha', () => getDocs(collection(db, 'acessosPet', maria, 'registros')));
+await mustPass('tutora apaga o registro (exclusão de conta)', () => deleteDoc(acessoRef));
+await logout();
+
 // ---------- Termos e exclusão de conta ----------
 const negado = (msg) => Object.assign(new Error(msg), { code: 'permission-denied' });
 await login(demo('maria'));

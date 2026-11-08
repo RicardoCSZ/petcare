@@ -2,6 +2,7 @@ import { EmailAuthProvider, deleteUser, reauthenticateWithCredential, type User 
 import { collection, deleteDoc, doc, getDoc, getDocs, query, updateDoc, where } from 'firebase/firestore';
 
 import { db } from './firebase';
+import { apagarAcessos } from './acessos';
 import { limparFamilia } from './familia';
 import { reautenticarGoogle, sairDoGoogle } from './googleAuth';
 import { statusFinais } from './format';
@@ -49,6 +50,7 @@ export async function excluirConta(user: User) {
   if (perfil.data()?.verificado) await updateDoc(perfil.ref, { verificado: false });
   // Co-tutores: sai da família que acompanha e desfaz a própria (antes do pushTokens, que a limpeza usa).
   await limparFamilia(uid, perfil.data()?.familiaDe);
+  await apagarAcessos(uid).catch(() => {});
   // Indique e ganhe: a própria indicação e o próprio código (um bônus não resgatado se perde).
   const codigos = await getDocs(query(collection(db, 'codigosIndicacao'), where('uid', '==', uid))).catch(() => null);
   await Promise.all([deleteDoc(doc(db, 'indicacoes', uid)).catch(() => {}), ...(codigos?.docs ?? []).map((d) => deleteDoc(d.ref).catch(() => {}))]);

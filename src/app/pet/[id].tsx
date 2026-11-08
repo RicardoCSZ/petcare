@@ -1,7 +1,7 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -10,6 +10,7 @@ import { AJUSTE_PADRAO, FotoAjustada, ZOOM_MAX } from '@/components/foto-ajustav
 import { Botao, Carregando, Link, Texto, cores, raio } from '@/components/ui';
 import { SeloStatus, visualServico } from '@/components/visual';
 import { useAuth } from '@/context/AuthContext';
+import { registrarAcesso } from '@/lib/acessos';
 import { ajustarFotoPet, atualizarFotoPet, excluirPet, watchPedidosTutor, watchPet } from '@/lib/api';
 import { dataHora } from '@/lib/format';
 import { useWatch } from '@/lib/hooks';
@@ -22,13 +23,20 @@ import type { AjusteFoto } from '@/lib/types';
 export default function PerfilPet() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const pet = useWatch(watchPet, [id]);
-  const { user } = useAuth();
+  const { user, perfil } = useAuth();
   // Co-tutor também abre (só para ver): os serviços são os do dono do pet.
   const pedidos = useWatch(watchPedidosTutor, pet ? [pet.donoId] : null);
   const topo = useSafeAreaInsets().top;
   const [salvandoFoto, setSalvandoFoto] = useState(false);
   /** Rascunho do enquadramento enquanto o dono ajusta a foto; null = fora do modo de ajuste. */
   const [ajuste, setAjuste] = useState<AjusteFoto | null>(null);
+
+  // Co-tutor abriu a ficha (saúde, veterinário): fica no registro "quem viu a ficha" do dono.
+  const deOutro = pet && user && pet.donoId !== user.uid ? pet : null;
+  useEffect(() => {
+    if (deOutro && perfil) registrarAcesso(deOutro.donoId, perfil.nome, deOutro, null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deOutro?.id, perfil?.nome]);
 
   if (pet === undefined) return <Carregando />;
   if (!pet) {
@@ -281,6 +289,16 @@ export default function PerfilPet() {
                   </Pressable>
                 ))}
               </>
+            )}
+            {meu && (
+              <Pressable
+                onPress={() => router.push({ pathname: '/acessos-pet', params: { petId: pet.id } })}
+                accessibilityRole="link"
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 10, borderTopWidth: 1, borderTopColor: cores.borda }}>
+                <MaterialCommunityIcons name="eye-outline" size={20} color={cores.primaria} />
+                <Text style={{ flex: 1, color: cores.primaria, fontWeight: '700' }}>Quem viu a ficha {pet.sexo === 'femea' ? 'da' : 'do'} {pet.nome}</Text>
+                <Ionicons name="chevron-forward" size={18} color={cores.primaria} />
+              </Pressable>
             )}
             <Pressable
               onPress={() => router.push({ pathname: '/historico-pet/[id]', params: { id: pet.id } })}
