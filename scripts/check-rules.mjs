@@ -1247,6 +1247,26 @@ await login(demo('maria'));
 await mustPass('tutora apaga o próprio código', () => deleteDoc(doc(db, 'codigosIndicacao', codigoMaria)));
 await logout();
 
+// ---------- Respostas rápidas ----------
+await login(demo('joao'));
+await mustPass('prestador salva as próprias respostas rápidas', () =>
+  setDoc(doc(db, 'respostasRapidas', joao), { itens: ['Olá, {nome}!', 'Cheguei!'], atualizadoEm: serverTimestamp() }),
+);
+await mustFail('respostas rápidas acima do limite', () =>
+  setDoc(doc(db, 'respostasRapidas', joao), { itens: Array.from({ length: 13 }, (_, i) => `r${i}`), atualizadoEm: serverTimestamp() }),
+);
+await mustFail('respostas rápidas com campo extra', () =>
+  setDoc(doc(db, 'respostasRapidas', joao), { itens: [], atualizadoEm: serverTimestamp(), admin: true }),
+);
+await mustFail('prestador escreve as respostas de outro', () =>
+  setDoc(doc(db, 'respostasRapidas', maria), { itens: ['x'], atualizadoEm: serverTimestamp() }),
+);
+await mustPass('prestador apaga as próprias respostas', () => deleteDoc(doc(db, 'respostasRapidas', joao)));
+await logout();
+await login(demo('maria'));
+await mustFail('tutora lê as respostas do prestador', () => getDoc(doc(db, 'respostasRapidas', joao)));
+await logout();
+
 // ---------- Termos e exclusão de conta ----------
 const negado = (msg) => Object.assign(new Error(msg), { code: 'permission-denied' });
 await login(demo('maria'));

@@ -435,6 +435,15 @@ service cloud.firestore {
       allow delete: if signedIn() && resource.data.donoId == me();
     }
 
+    // Respostas rápidas do chat (src/lib/respostas.ts): privadas, só o dono lê e escreve.
+    match /respostasRapidas/{uid} {
+      allow read, delete: if signedIn() && me() == uid;
+      allow write: if signedIn() && me() == uid
+        && request.resource.data.keys().hasOnly(['itens', 'atualizadoEm'])
+        && request.resource.data.itens is list && request.resource.data.itens.size() <= 12
+        && request.resource.data.atualizadoEm == request.time;
+    }
+
     // Prestadores favoritos do tutor: privado.
     match /favoritos/{uid} {
       allow read: if signedIn() && me() == uid;

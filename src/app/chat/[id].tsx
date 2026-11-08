@@ -15,6 +15,7 @@ import { enviarMensagem, marcarLida, naoLida, outroParticipante, watchConversa, 
 import { dataHora } from '@/lib/format';
 import { useWatch } from '@/lib/hooks';
 import { notify } from '@/lib/notify';
+import { padraoDo, preencher, watchRespostas } from '@/lib/respostas';
 
 const horaMsg = (m: Mensagem) => m.criadoEm?.toDate().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) ?? '';
 const diaMsg = (m: Mensagem) => {
@@ -32,8 +33,6 @@ const FUNDO_CHAT = '#EEF4F1';
 /** Até 5 minutos entre duas mensagens: ficam agrupadas. */
 const perto = (a: Mensagem, b: Mensagem) => Math.abs((b.criadoEm?.toMillis() ?? Date.now()) - (a.criadoEm?.toMillis() ?? Date.now())) < 5 * 60_000;
 
-const SUGESTOES_TUTOR = ['Olá! Tudo certo para o horário?', 'Ele é bem tranquilo 🐶', 'Pode me mandar uma foto?', 'Obrigado! 💚'];
-const SUGESTOES_PRESTADOR = ['Olá! Tudo certo para o horário?', 'Estou a caminho 🚶', 'Cheguei!', 'Correu tudo bem 🐾'];
 
 /** Conversa em tempo real entre tutor e prestador. */
 export default function Chat() {
@@ -45,6 +44,7 @@ export default function Chat() {
   const outroId = conversa && user ? outroParticipante(conversa, user.uid) : '';
   const outro = useWatch(watchPerfil, outroId ? [outroId] : null);
   const pedidoConversa = useWatch(watchPedido, conversa ? [conversa.pedidoId] : null);
+  const minhasRespostas = useWatch(watchRespostas, user ? [user.uid] : null);
   const [texto, setTexto] = useState('');
   const [enviando, setEnviando] = useState(false);
   const rolagem = useRef<ScrollView>(null);
@@ -84,7 +84,15 @@ export default function Chat() {
   const pedido = pedidoConversa;
   // Até quando a outra pessoa leu: mensagens minhas até aqui ganham ✓✓.
   const lidoOutro = conversa.lidoEm?.[outroId]?.toMillis() ?? 0;
-  const sugestoes = perfil?.papel === 'prestador' ? SUGESTOES_PRESTADOR : SUGESTOES_TUTOR;
+  // Respostas rápidas do usuário (ou as padrão), com os dados desta conversa.
+  const sugestoes = (minhasRespostas ?? padraoDo(perfil?.papel)).map((r) =>
+    preencher(r, {
+      nome: nome.split(' ')[0],
+      pet: pedido?.pet.nome,
+      data: pedido?.agendadoPara.toDate().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit' }),
+      horario: pedido?.agendadoPara.toDate().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+    }),
+  );
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: FUNDO_CHAT }} edges={menu ? [] : ['bottom']}>
@@ -237,14 +245,23 @@ export default function Chat() {
             keyboardShouldPersistTaps="handled"
             style={{ flexGrow: 0 }}
             contentContainerStyle={{ gap: 8, paddingHorizontal: 12, paddingBottom: 8 }}>
-            {sugestoes.map((s) => (
+            {sugestoes.map((s, i) => (
               <Pressable
-                key={s}
+                key={`${i}-${s}`}
                 onPress={() => setTexto(s)}
-                style={{ backgroundColor: '#fff', borderWidth: 1, borderColor: cores.primaria, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 }}>
-                <Text style={{ color: cores.primaria, fontWeight: '600', fontSize: 13 }}>{s}</Text>
+                style={{ backgroundColor: '#fff', borderWidth: 1, borderColor: cores.primaria, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7, maxWidth: 260 }}>
+                <Text numberOfLines={1} style={{ color: cores.primaria, fontWeight: '600', fontSize: 13 }}>
+                  {s}
+                </Text>
               </Pressable>
             ))}
+            <Pressable
+              onPress={() => router.push('/respostas-rapidas')}
+              accessibilityLabel="Editar respostas rápidas"
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#fff', borderWidth: 1, borderColor: cores.borda, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 }}>
+              <Ionicons name="create-outline" size={14} color={cores.textoSuave} />
+              <Text style={{ color: cores.textoSuave, fontWeight: '600', fontSize: 13 }}>Editar</Text>
+            </Pressable>
           </ScrollView>
         )}
 

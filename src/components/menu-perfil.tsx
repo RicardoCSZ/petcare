@@ -179,6 +179,7 @@ export function MenuPerfil() {
           },
         ] as Item[])
       : []),
+    { icone: 'chatbubbles-outline', titulo: 'Respostas rápidas', sub: 'Mensagens prontas para o chat', rota: '/respostas-rapidas', cor: cores.roxo },
     {
       icone: 'gift-outline',
       titulo: 'Indique e ganhe',
