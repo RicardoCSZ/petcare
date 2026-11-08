@@ -171,6 +171,7 @@ export function MenuPerfil() {
             cor: cores.azul,
             badge: lojasPendentes.length,
           },
+          { icone: 'ribbon-outline', titulo: 'Interesse nos planos', sub: 'Procura pelo Pro e pelo Plus', rota: '/admin-planos', cor: cores.roxo },
           {
             icone: 'help-buoy-outline',
             titulo: 'Fila do suporte',
@@ -181,6 +182,13 @@ export function MenuPerfil() {
           },
         ] as Item[])
       : []),
+    {
+      icone: 'ribbon-outline',
+      titulo: prestador ? 'PetCare Pro' : 'PetCare Plus',
+      sub: 'Em breve · entre na lista de interesse',
+      rota: '/planos',
+      cor: prestador ? cores.primaria : cores.roxo,
+    },
     { icone: 'chatbubbles-outline', titulo: 'Respostas rápidas', sub: 'Mensagens prontas para o chat', rota: '/respostas-rapidas', cor: cores.roxo },
     {
       icone: 'gift-outline',

@@ -79,7 +79,7 @@ export async function excluirConta(user: User) {
     ...notificacoes.docs.map((d) => deleteDoc(d.ref)),
     ...[...reviews.docs, ...reviewsLoja.docs].map((d) => updateDoc(d.ref, { tutorNome: NOME_REMOVIDO })),
     ...TIPOS_DOC.flatMap((t) => [deleteDoc(doc(db, 'verificacaoImagens', `${uid}_${t}`)), deleteDoc(doc(db, 'verificacaoDocs', `${uid}_${t}`))]),
-    ...['contacts', 'pushTokens', 'favoritos', 'consents', 'respostasRapidas'].map((c) => deleteDoc(doc(db, c, uid))),
+    ...['contacts', 'pushTokens', 'favoritos', 'consents', 'respostasRapidas', 'interessePlanos'].map((c) => deleteDoc(doc(db, c, uid))),
   ]);
   // Pet shop: a loja sai junto (as regras deixam o dono apagar).
   await deleteDoc(doc(db, 'petShops', uid)).catch(() => {});

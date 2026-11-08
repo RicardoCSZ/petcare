@@ -464,6 +464,18 @@ service cloud.firestore {
       allow delete: if signedIn() && resource.data.donoId == me();
     }
 
+    // Lista de interesse dos planos pagos (src/lib/planos.ts), antes da cobrança existir: Pro para
+    // prestador, Plus para tutor. O dono e os admins leem.
+    match /interessePlanos/{uid} {
+      allow read: if signedIn() && (me() == uid || isAdmin());
+      allow create, update: if signedIn() && me() == uid
+        && request.resource.data.keys().hasOnly(['plano', 'criadoEm'])
+        && request.resource.data.criadoEm == request.time
+        && ((request.resource.data.plano in ['pro_mensal', 'pro_anual'] && get(doc_('users', uid)).data.papel == 'prestador')
+            || (request.resource.data.plano in ['plus_mensal', 'plus_anual'] && get(doc_('users', uid)).data.papel == 'tutor'));
+      allow delete: if signedIn() && me() == uid;
+    }
+
     // Respostas rápidas do chat (src/lib/respostas.ts): privadas, só o dono lê e escreve.
     match /respostasRapidas/{uid} {
       allow read, delete: if signedIn() && me() == uid;

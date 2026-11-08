@@ -1307,6 +1307,20 @@ await mustPass('tutora vê quem viu a ficha', () => getDocs(collection(db, 'aces
 await mustPass('tutora apaga o registro (exclusão de conta)', () => deleteDoc(acessoRef));
 await logout();
 
+// ---------- Planos (lista de interesse) ----------
+await login(demo('joao'));
+await mustFail('prestador entra na lista do plano de tutor', () => setDoc(doc(db, 'interessePlanos', joao), { plano: 'plus_mensal', criadoEm: serverTimestamp() }));
+await mustFail('interesse com data inventada', () => setDoc(doc(db, 'interessePlanos', joao), { plano: 'pro_mensal', criadoEm: Timestamp.now() }));
+await mustFail('interesse em nome de outro', () => setDoc(doc(db, 'interessePlanos', maria), { plano: 'pro_mensal', criadoEm: serverTimestamp() }));
+await mustPass('prestador entra na lista do Pro', () => setDoc(doc(db, 'interessePlanos', joao), { plano: 'pro_anual', criadoEm: serverTimestamp() }));
+await mustFail('prestador lê a lista inteira', () => getDocs(collection(db, 'interessePlanos')));
+await mustPass('prestador sai da lista', () => deleteDoc(doc(db, 'interessePlanos', joao)));
+await logout();
+await login(demo('maria'));
+await mustPass('tutora entra na lista do Plus', () => setDoc(doc(db, 'interessePlanos', maria), { plano: 'plus_mensal', criadoEm: serverTimestamp() }));
+await mustPass('tutora sai da lista', () => deleteDoc(doc(db, 'interessePlanos', maria)));
+await logout();
+
 // ---------- Termos e exclusão de conta ----------
 const negado = (msg) => Object.assign(new Error(msg), { code: 'permission-denied' });
 await login(demo('maria'));
