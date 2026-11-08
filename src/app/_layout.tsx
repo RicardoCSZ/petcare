@@ -89,6 +89,7 @@ function Navegacao() {
           <Stack.Screen name="respostas-rapidas" options={{ title: 'Respostas rápidas' }} />
           <Stack.Screen name="meus-problemas" options={{ title: 'Meus relatos' }} />
           <Stack.Screen name="acessos-pet" options={{ title: 'Quem viu a ficha' }} />
+          <Stack.Screen name="boas-vindas" options={{ headerShown: false }} />
           <Stack.Screen name="historico-pet/[id]" options={{ title: 'Histórico do pet' }} />
           <Stack.Screen name="relatorio-pet/[id]" options={{ title: 'Relatório do mês' }} />
           <Stack.Screen name="chat/[id]" options={{ title: '' }} />

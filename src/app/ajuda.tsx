@@ -79,6 +79,14 @@ export default function Ajuda() {
 
   return (
     <Tela>
+      <Pressable
+        onPress={() => router.push({ pathname: '/boas-vindas', params: { rever: '1' } })}
+        accessibilityRole="button"
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: cores.primariaClara, borderRadius: 14, padding: 12 }}>
+        <Ionicons name="play-circle-outline" size={22} color={cores.primaria} />
+        <Text style={{ flex: 1, color: cores.primaria, fontWeight: '700' }}>Ver a apresentação do app</Text>
+        <Ionicons name="chevron-forward" size={18} color={cores.primaria} />
+      </Pressable>
       <View>
         {perguntas.map((item, i) => (
           <Pressable

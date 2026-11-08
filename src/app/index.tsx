@@ -35,6 +35,7 @@ export default function Inicio() {
     else if (!perfil?.papel) destino = '/papel';
     else if (perfil.papel === 'petshop') destino = '/loja';
     else if (!perfil.onboarded) destino = '/meus-dados';
+    else if (!perfil.apresentacaoVista) destino = '/boas-vindas';
     else destino = perfil.papel === 'tutor' ? '/tutor' : '/prestador';
     return <Redirect href={destino} />;
   }

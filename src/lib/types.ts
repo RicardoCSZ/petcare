@@ -21,6 +21,8 @@ export interface Perfil {
   /** JPEG reduzido em data URI (sem Storage no plano Spark). */
   foto?: string | null;
   onboarded?: boolean;
+  /** Já viu a apresentação inicial (src/app/boas-vindas.tsx). */
+  apresentacaoVista?: boolean;
   bairro?: string;
   cidade?: string;
   uf?: string;

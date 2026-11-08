@@ -70,6 +70,9 @@ export function criarPerfil(uid: string, dados: Pick<Perfil, 'papel' | 'nome'>) 
   });
 }
 
+/** Apresentação inicial vista (src/app/boas-vindas.tsx): não aparece de novo, em nenhum aparelho. */
+export const marcarApresentacaoVista = (uid: string) => updateDoc(doc(db, 'users', uid), { apresentacaoVista: true });
+
 /** O dono só pode abrir mão do selo (verificado: false), nunca se dar (regras). */
 type CamposEditaveis = Omit<Perfil, 'id' | 'papel' | 'verificado' | 'avaliacao' | 'avaliacoes'> & { verificado?: false };
 
