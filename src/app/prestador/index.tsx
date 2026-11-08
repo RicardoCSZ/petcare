@@ -1,17 +1,17 @@
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { router, type Href } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { CabecalhoInicio } from '@/components/cabecalho-inicio';
 import { CartaoAcontecendo } from '@/components/cartao-acontecendo';
+import { CartaoGanhos } from '@/components/cartao-ganhos';
 import { CartaoPedido, tituloPedido } from '@/components/cartao-pedido';
 import { Carregando, Tela, cores, raio, type NomeIcone } from '@/components/ui';
 import { SeloStatus } from '@/components/visual';
 import { useAuth } from '@/context/AuthContext';
 import { watchPedidosPrestador } from '@/lib/api';
-import { ativo, brl, hora } from '@/lib/format';
+import { ativo, hora } from '@/lib/format';
 import { useWatch } from '@/lib/hooks';
 
 const mesmoDia = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
@@ -161,21 +161,7 @@ export default function InicioPrestador() {
           </Secao>
         )}
 
-        {/* Ganhos */}
-        <LinearGradient colors={['#A06B38', '#8B5A2B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: raio.xg, padding: 18, flexDirection: 'row', overflow: 'hidden' }}>
-          <Ionicons name="paw" size={120} color="rgba(255,255,255,0.08)" style={{ position: 'absolute', left: '42%', bottom: -34, transform: [{ rotate: '-20deg' }] }} />
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 13 }}>Ganhos neste mês</Text>
-            <Text style={{ color: '#fff', fontSize: 26, fontWeight: '800' }}>{brl(ganhoMes)}</Text>
-          </View>
-          <View style={{ alignItems: 'flex-end', justifyContent: 'flex-end', gap: 2 }}>
-            <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 12 }}>Total recebido</Text>
-            <Text style={{ color: '#fff', fontSize: 16, fontWeight: '700' }}>{brl(ganhoTotal)}</Text>
-            <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 12 }}>
-              {concluidos.length} {concluidos.length === 1 ? 'serviço' : 'serviços'}
-            </Text>
-          </View>
-        </LinearGradient>
+        <CartaoGanhos mes={ganhoMes} total={ganhoTotal} servicos={concluidos.length} />
 
         {/* Atalhos */}
         <View style={{ flexDirection: 'row', gap: 10 }}>
