@@ -260,8 +260,13 @@ Se você já está no endereço, continue. O tutor verá essa distância.`,
   async function concluirComCheckOut() {
     // Hospedagem em que o tutor busca: a entrega é na casa do cuidador, sem conferir o GPS com o endereço do tutor.
     const tutorBusca = pedido!.tipo === 'petsitter' && pedido!.entrega === 'tutor';
-    const pergunta = tutorBusca ? `${pedido!.tutorNome.split(' ')[0]} já buscou ${pedido!.pet.nome}?` : `Devolveu ${pedido!.pet.nome} em casa? Vamos registrar o check-out.`;
-    if (!(await confirm('Concluir', pergunta, 'Concluir'))) return;
+    const tutor = pedido!.tutorNome.split(' ')[0];
+    const pet = pedido!.pet.nome;
+    const titulo = { passeio: 'Concluir o passeio?', transporte: 'Concluir o transporte?', petsitter: 'Concluir a hospedagem?' }[pedido!.tipo];
+    const texto = tutorBusca
+      ? `Confirme que ${tutor} já buscou ${pet}.`
+      : `Confirme que ${pet} foi entregue em casa. Sua localização será registrada como check-out e o serviço será encerrado.`;
+    if (!(await confirm(titulo, texto, 'Concluir'))) return;
     setOcupado(true);
     try {
       const v = tutorBusca ? { distanciaM: null, precisaoM: null } : await conferirLocal('Check-out');
