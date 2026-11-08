@@ -53,6 +53,12 @@
           "isIosBackgroundLocationEnabled": false
         }
       ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "O PetCare usa o Face ID para proteger o acesso ao app."
+        }
+      ],
       "@react-native-google-signin/google-signin",
       [
         "expo-notifications",

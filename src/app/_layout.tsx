@@ -9,6 +9,7 @@ import { GerenciadorPush } from '@/components/gerenciador-push';
 import { DialogosWeb } from '@/components/dialogos-web';
 import { MenuInferior, useMostrarMenu } from '@/components/menu-inferior';
 import { PortaTermos } from '@/components/termos';
+import { TravaBiometria } from '@/components/trava-biometria';
 import { cores } from '@/components/ui';
 import { AuthProvider } from '@/context/AuthContext';
 import { comMonitoramento, iniciarMonitoramento } from '@/lib/monitoramento';
@@ -33,9 +34,11 @@ function RootLayout() {
                 ? { flex: 1, width: '100%', maxWidth: WEB_MAX_WIDTH, alignSelf: 'center', backgroundColor: cores.fundo }
                 : { flex: 1 }
             }>
-            <PortaTermos>
-              <Navegacao />
-            </PortaTermos>
+            <TravaBiometria>
+              <PortaTermos>
+                <Navegacao />
+              </PortaTermos>
+            </TravaBiometria>
           </View>
         </View>
       </AuthProvider>

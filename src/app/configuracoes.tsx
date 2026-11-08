@@ -4,10 +4,11 @@ import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
 import { sendPasswordResetEmail } from 'firebase/auth';
 import { useEffect, useState } from 'react';
-import { Linking, Platform, Text, View } from 'react-native';
+import { Linking, Platform, Switch, Text, View } from 'react-native';
 
 import { Botao, Cartao, Subtitulo, Tela, Texto, cores } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
+import { autenticarBiometria, biometriaAtiva, biometriaDisponivel, definirBiometria } from '@/lib/biometria';
 import { entrouComSenha } from '@/lib/conta';
 import { auth } from '@/lib/firebase';
 import { notify } from '@/lib/notify';
@@ -17,6 +18,8 @@ export default function Configuracoes() {
   const { user } = useAuth();
   const [notificacoes, setNotificacoes] = useState<'ativas' | 'bloqueadas' | 'web' | null>(null);
   const [enviando, setEnviando] = useState(false);
+  // null = celular sem biometria (ou web): a opção não aparece.
+  const [biometria, setBiometria] = useState<boolean | null>(null);
 
   useEffect(() => {
     if (Platform.OS === 'web') return setNotificacoes('web');
@@ -24,6 +27,12 @@ export default function Configuracoes() {
       .then((p) => setNotificacoes(p.granted ? 'ativas' : 'bloqueadas'))
       .catch(() => setNotificacoes('bloqueadas'));
   }, []);
+
+  const uid = user?.uid;
+  useEffect(() => {
+    if (!uid) return;
+    biometriaDisponivel().then(async (ok) => setBiometria(ok ? await biometriaAtiva(uid) : null));
+  }, [uid]);
 
   if (!user) return null;
   const comSenha = entrouComSenha(user);
@@ -39,6 +48,13 @@ export default function Configuracoes() {
     } finally {
       setEnviando(false);
     }
+  }
+
+  async function trocarBiometria(ativa: boolean) {
+    // Confirma antes: quem pega o celular desbloqueado não liga nem desliga sozinho.
+    if (!(await autenticarBiometria(ativa ? 'Ativar entrada com biometria' : 'Desativar entrada com biometria'))) return;
+    await definirBiometria(user!.uid, ativa);
+    setBiometria(ativa);
   }
 
   return (
@@ -59,6 +75,22 @@ export default function Configuracoes() {
         <Texto suave tamanho={13}>
           A senha é a da sua conta Google; para trocá-la, use as configurações do Google.
         </Texto>
+      )}
+
+      {biometria !== null && (
+        <>
+          <Subtitulo>Segurança</Subtitulo>
+          <Cartao style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Ionicons name="finger-print" size={22} color={cores.primaria} />
+            <View style={{ flex: 1 }}>
+              <Texto negrito>Entrar com biometria</Texto>
+              <Texto suave tamanho={13}>
+                Pede a digital ou o rosto ao abrir o app. A biometria fica só no seu celular.
+              </Texto>
+            </View>
+            <Switch value={biometria} onValueChange={trocarBiometria} trackColor={{ true: cores.primaria }} accessibilityLabel="Entrar com biometria" />
+          </Cartao>
+        </>
       )}
 
       <Subtitulo>Notificações</Subtitulo>
