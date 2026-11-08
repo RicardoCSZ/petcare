@@ -11,7 +11,7 @@ import { watchFavoritos } from '@/lib/favoritos';
 import { ativo } from '@/lib/format';
 import { useWatch } from '@/lib/hooks';
 import { confirm } from '@/lib/notify';
-import { watchProblemasPendentes } from '@/lib/problemas';
+import { watchMeusProblemas, watchProblemasPendentes } from '@/lib/problemas';
 import { watchLojasPendentes } from '@/lib/lojas';
 import { watchChamadosAbertos, watchMeusChamados } from '@/lib/suporte';
 import type { Pedido } from '@/lib/types';
@@ -34,6 +34,8 @@ export function MenuPerfil() {
   const docs = useWatch(watchMeusDocs, uid && prestador ? [uid] : null) ?? [];
   const docsPendentes = useWatch(watchDocsPendentes, isAdmin ? [] : null) ?? [];
   const problemas = useWatch(watchProblemasPendentes, isAdmin ? [] : null) ?? [];
+  const meusProblemas = useWatch(watchMeusProblemas, uid ? [uid] : null) ?? [];
+  const problemasAbertos = meusProblemas.filter((p) => p.status !== 'resolvido').length;
   const chamadosAbertos = useWatch(watchChamadosAbertos, isAdmin ? [] : null) ?? [];
   const lojasPendentes = useWatch(watchLojasPendentes, isAdmin ? [] : null) ?? [];
   const respondidos = (useWatch(watchMeusChamados, uid ? [uid] : null) ?? []).filter((c) => c.status === 'respondido').length;
@@ -196,6 +198,17 @@ export function MenuPerfil() {
       cor: cores.azul,
       badge: respondidos,
     },
+    ...(meusProblemas.length
+      ? ([
+          {
+            icone: 'flag-outline',
+            titulo: 'Meus relatos de problema',
+            sub: problemasAbertos ? `${problemasAbertos} em andamento` : `${meusProblemas.length} resolvido(s)`,
+            rota: '/meus-problemas',
+            cor: cores.perigo,
+          },
+        ] satisfies Item[])
+      : []),
     { icone: 'chatbubbles-outline', titulo: 'Conversas', sub: 'Chat com tutores e prestadores', rota: '/conversas', cor: cores.roxo },
     { icone: 'document-lock-outline', titulo: 'Termos e privacidade', sub: 'Regras de uso e como tratamos seus dados', rota: '/termos' },
     { icone: 'settings-outline', titulo: 'Configurações', sub: 'Senha, notificações e conta', rota: '/configuracoes', cor: cores.textoSuave },

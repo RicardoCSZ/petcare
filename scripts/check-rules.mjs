@@ -983,6 +983,8 @@ await login(demo('joao'));
 await mustFail('prestador lê o relato da tutora', () => getDoc(relatoRef(maria)));
 await mustFail('prestador lista relatos', () => getDocs(query(collection(db, 'problemas'), where('status', '==', 'aberto'))));
 await mustPass('prestador relata problema no mesmo pedido', () => setDoc(relatoRef(joao), relato(joao)));
+await mustPass('prestador lista os próprios relatos (minhas denúncias)', () => getDocs(query(collection(db, 'problemas'), where('autorId', '==', joao))));
+await mustFail('prestador lista os relatos da tutora', () => getDocs(query(collection(db, 'problemas'), where('autorId', '==', maria))));
 await logout();
 await login(demo('admin'));
 await mustPass('admin lista relatos pendentes', () => getDocs(query(collection(db, 'problemas'), where('status', 'in', ['aberto', 'em_analise']))));

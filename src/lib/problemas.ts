@@ -81,6 +81,27 @@ export function watchMeuProblema(pedidoId: string, uid: string, cb: (p: Problema
   );
 }
 
+/** Os relatos que eu fiz, mais novos primeiro. */
+export function watchMeusProblemas(uid: string, cb: (lista: Problema[]) => void) {
+  return onSnapshot(
+    query(collection(db, 'problemas'), where('autorId', '==', uid)),
+    (snap) =>
+      cb(
+        snap.docs
+          .map((d) => ({ id: d.id, ...d.data() }) as Problema)
+          .sort((a, b) => (b.criadoEm?.toMillis() ?? 0) - (a.criadoEm?.toMillis() ?? 0)),
+      ),
+    () => cb([]),
+  );
+}
+
+/** Protocolo curto para citar no suporte: início do pedido + data do relato (ex.: K3F9QA-261104). */
+export function protocolo(p: Pick<Problema, 'pedidoId' | 'criadoEm'>) {
+  const d = p.criadoEm?.toDate();
+  const data = d ? `${String(d.getFullYear()).slice(2)}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}` : '';
+  return `${p.pedidoId.slice(0, 6).toUpperCase()}${data ? `-${data}` : ''}`;
+}
+
 /** Admin: abertos e em análise, mais antigos primeiro. */
 export function watchProblemasPendentes(cb: (lista: Problema[]) => void) {
   const q = query(collection(db, 'problemas'), where('status', 'in', ['aberto', 'em_analise']));
