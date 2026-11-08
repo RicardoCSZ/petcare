@@ -5,7 +5,8 @@ import type { ReactNode } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { CabecalhoInicio } from '@/components/cabecalho-inicio';
-import { CartaoPedido, tituloPedido } from '@/components/cartao-pedido';
+import { CartaoAcontecendo } from '@/components/cartao-acontecendo';
+import { tituloPedido } from '@/components/cartao-pedido';
 import { IconePasseioAnimado } from '@/components/icone-passeio';
 import { IconePetSitterAnimado } from '@/components/icone-petsitter';
 import { IconeTransporteAnimado } from '@/components/icone-transporte';
@@ -63,7 +64,7 @@ export default function InicioTutor() {
         {ativos.length > 0 && (
           <Secao titulo="Acontecendo agora" acao={ativos.length > 2 ? { texto: `Ver todos (${ativos.length})`, onPress: () => router.push('/tutor/servicos') } : undefined}>
             {ativos.slice(0, 2).map((p) => (
-              <CartaoPedido key={p.id} pedido={p} visao="tutor" />
+              <CartaoAcontecendo key={p.id} pedido={p} />
             ))}
           </Secao>
         )}
@@ -126,7 +127,7 @@ function FamiliaQueAcompanho() {
         {ativos.length === 0 ? (
           <Text style={{ color: cores.textoSuave, fontSize: 13 }}>Nenhum serviço em andamento. Você recebe os avisos quando houver.</Text>
         ) : (
-          ativos.map((p) => <CartaoPedido key={p.id} pedido={p} visao="tutor" />)
+          ativos.map((p) => <CartaoAcontecendo key={p.id} pedido={p} somenteLeitura />)
         )}
       </View>
     </Secao>
