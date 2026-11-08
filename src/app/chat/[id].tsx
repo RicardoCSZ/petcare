@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useMenuVisivel } from '@/components/contexto-menu';
 import { tituloPedido } from '@/components/cartao-pedido';
-import { Avatar, Carregando, Texto, cores, raio } from '@/components/ui';
+import { Avatar, Carregando, Texto, cores, raio, useOffsetTeclado } from '@/components/ui';
 import { FotoPet, SeloStatus } from '@/components/visual';
 import { useAuth } from '@/context/AuthContext';
 import { watchPedido, watchPerfil } from '@/lib/api';
@@ -39,6 +39,7 @@ export default function Chat() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user, perfil } = useAuth();
   const menu = useMenuVisivel();
+  const offsetTeclado = useOffsetTeclado();
   const conversa = useWatch(watchConversa, [id]);
   const mensagens = useWatch(watchMensagens, conversa ? [id] : null);
   const outroId = conversa && user ? outroParticipante(conversa, user.uid) : '';
@@ -157,7 +158,7 @@ export default function Chat() {
         </Pressable>
       )}
 
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={90}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" keyboardVerticalOffset={offsetTeclado}>
         <ScrollView
           ref={rolagem}
           contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 12, flexGrow: 1, justifyContent: 'flex-end' }}

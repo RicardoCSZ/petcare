@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { ActivityIndicator, Image, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, KeyboardAvoidingView, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { IMAGEM_SERVICO, MAX_FOTO, STATUS_COM_FOTO, enviarFoto, excluirFoto, watchFotos, type FotoServico } from '@/lib/fotos';
@@ -161,7 +161,7 @@ export function FotosServico({ pedido, uid }: { pedido: Pedido; uid: string }) {
 
       {/* Prévia antes de enviar */}
       <Modal visible={!!previa} transparent animationType="slide" onRequestClose={() => setPrevia(null)}>
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' }}>
+        <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' }}>
           <View style={{ backgroundColor: '#fff', borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, gap: 12, maxWidth: 520, width: '100%', alignSelf: 'center' }}>
             <Subtitulo>Enviar para {pedido.tutorNome.split(' ')[0]}</Subtitulo>
             {previa && <Image source={{ uri: previa }} style={{ width: '100%', height: 280, borderRadius: 14 }} resizeMode="cover" />}
@@ -177,7 +177,7 @@ export function FotosServico({ pedido, uid }: { pedido: Pedido; uid: string }) {
             <Botao titulo="Enviar foto" carregando={ocupado} onPress={enviar} />
             <Botao titulo="Cancelar" variante="claro" onPress={() => setPrevia(null)} />
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </Cartao>
   );

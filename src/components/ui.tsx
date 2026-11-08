@@ -1,11 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useState, type ComponentProps, type ReactNode } from 'react';
+import { HeaderHeightContext } from 'expo-router/react-navigation';
+import { useContext, useState, type ComponentProps, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Image,
   KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -51,6 +51,14 @@ export function Icone({ nome, tamanho = 20, cor = cores.texto }: { nome: NomeIco
   return <Ionicons name={nome} size={tamanho} color={cor} />;
 }
 
+/**
+ * Para o KeyboardAvoidingView: altura do cabeçalho da tela (0 se não tiver). No Android o app é
+ * edge-to-edge, a janela não encolhe com o teclado; sem behavior="padding" o campo fica por baixo dele.
+ */
+export function useOffsetTeclado() {
+  return useContext(HeaderHeightContext) ?? 0;
+}
+
 export function Tela({
   children,
   edges,
@@ -66,9 +74,10 @@ export function Tela({
   semPadding?: boolean;
 }) {
   const menu = useMenuVisivel();
+  const offsetTeclado = useOffsetTeclado();
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: fundo }} edges={(edges ?? ['bottom']).filter((e) => !(menu && e === 'bottom'))}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" keyboardVerticalOffset={offsetTeclado}>
         <ScrollView
           contentContainerStyle={semPadding ? { paddingBottom: 24 } : { padding: 20, gap: 16, paddingBottom: 32 }}
           keyboardShouldPersistTaps="handled"
