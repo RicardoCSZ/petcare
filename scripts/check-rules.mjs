@@ -1305,7 +1305,7 @@ await mustFail('fora da família registra acesso de co-tutor', () =>
 await logout();
 await login(demo('maria'));
 await mustPass('tutora vê quem viu a ficha', () => getDocs(collection(db, 'acessosPet', maria, 'registros')));
-await mustPass('tutora apaga o registro (exclusão de conta)', () => deleteDoc(acessoRef));
+await mustPass('tutora apaga o registro (exclusão de conta)', () => deleteDoc(doc(db, 'acessosPet', maria, 'registros', acessoRef.id)));
 await logout();
 
 // ---------- Planos (lista de interesse) ----------
