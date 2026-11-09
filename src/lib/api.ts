@@ -18,7 +18,7 @@ import {
   type WriteBatch,
 } from 'firebase/firestore';
 
-import { db } from './firebase';
+import { db, erroListener } from './firebase';
 import { fimDoServico } from './agenda';
 import { avisarAvaliacao, avisarNovoPedido, avisarStatus } from './avisos';
 import { abrirConversa } from './chat';
@@ -50,7 +50,7 @@ const maisRecente = (a: Pedido, b: Pedido) =>
 // ---------- Perfis ----------
 
 export function watchPerfil(uid: string, cb: (p: Perfil | null) => void) {
-  return onSnapshot(doc(db, 'users', uid), (snap) => cb(snap.exists() ? ({ id: snap.id, ...snap.data() } as Perfil) : null));
+  return onSnapshot(doc(db, 'users', uid), (snap) => cb(snap.exists() ? ({ id: snap.id, ...snap.data() } as Perfil) : null), erroListener);
 }
 
 export async function getPerfil(uid: string) {
@@ -118,12 +118,13 @@ export function watchPrestadores(tipo: TipoServico, cb: (lista: Perfil[]) => voi
             (b.avaliacao ?? 0) - (a.avaliacao ?? 0),
         ),
     ),
+    erroListener,
   );
 }
 
 export function watchTodosPrestadores(cb: (lista: Perfil[]) => void) {
   const q = query(collection(db, 'users'), where('papel', '==', 'prestador'));
-  return onSnapshot(q, (snap) => cb(docs<Perfil>(snap).sort((a, b) => a.nome.localeCompare(b.nome))));
+  return onSnapshot(q, (snap) => cb(docs<Perfil>(snap).sort((a, b) => a.nome.localeCompare(b.nome))), erroListener);
 }
 
 // ---------- Admin ----------
@@ -141,7 +142,7 @@ export function watchIsAdmin(uid: string, cb: (isAdmin: boolean) => void) {
 
 export function watchMeusPets(uid: string, cb: (pets: Pet[]) => void) {
   const q = query(collection(db, 'pets'), where('donoId', '==', uid));
-  return onSnapshot(q, (snap) => cb(docs<Pet>(snap).sort((a, b) => a.nome.localeCompare(b.nome))));
+  return onSnapshot(q, (snap) => cb(docs<Pet>(snap).sort((a, b) => a.nome.localeCompare(b.nome))), erroListener);
 }
 
 export function watchPet(id: string, cb: (pet: Pet | null) => void) {
@@ -204,6 +205,7 @@ export function watchPetShops(cb: (lista: PetShop[]) => void) {
         .filter((s) => (s.status ?? 'aprovado') === 'aprovado')
         .sort((a, b) => b.avaliacao - a.avaliacao),
     ),
+    erroListener,
   );
 }
 
@@ -327,12 +329,12 @@ export async function criarPedido(n: NovoPedido) {
 
 export function watchPedidosTutor(uid: string, cb: (lista: Pedido[]) => void) {
   const q = query(collection(db, 'pedidos'), where('tutorId', '==', uid));
-  return onSnapshot(q, (snap) => cb(expirarVencidos(docs<Pedido>(snap).sort(maisRecente))));
+  return onSnapshot(q, (snap) => cb(expirarVencidos(docs<Pedido>(snap).sort(maisRecente))), erroListener);
 }
 
 export function watchPedidosPrestador(uid: string, cb: (lista: Pedido[]) => void) {
   const q = query(collection(db, 'pedidos'), where('prestadorId', '==', uid));
-  return onSnapshot(q, (snap) => cb(expirarVencidos(docs<Pedido>(snap).sort(maisRecente))));
+  return onSnapshot(q, (snap) => cb(expirarVencidos(docs<Pedido>(snap).sort(maisRecente))), erroListener);
 }
 
 /** Painel do pet shop: transportes que têm a loja como destino (sem expirar: a loja não decide prazos). */
@@ -460,5 +462,6 @@ export function watchReviews(prestadorId: string, cb: (lista: Review[]) => void)
   const q = query(collection(db, 'reviews'), where('prestadorId', '==', prestadorId));
   return onSnapshot(q, (snap) =>
     cb(docs<Review>(snap).sort((a, b) => (b.criadoEm?.toMillis() ?? 0) - (a.criadoEm?.toMillis() ?? 0))),
+    erroListener,
   );
 }

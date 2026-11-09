@@ -1,6 +1,6 @@
 import { collection, onSnapshot, query, Timestamp, where } from 'firebase/firestore';
 
-import { db } from './firebase';
+import { db, erroListener } from './firebase';
 import type { Agenda, Ocupacao } from './types';
 
 export const DIAS_SEMANA = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
@@ -100,12 +100,12 @@ export function verificarDisponibilidade(
 /** Ocupações futuras de todos os prestadores (só prestador, início e fim — nada do tutor). */
 export function watchOcupacoesFuturas(cb: (lista: Ocupacao[]) => void) {
   const q = query(collection(db, 'ocupacoes'), where('fim', '>', Timestamp.now()));
-  return onSnapshot(q, (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Ocupacao)));
+  return onSnapshot(q, (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Ocupacao)), erroListener);
 }
 
 export function watchOcupacoesDo(prestadorId: string, cb: (lista: Ocupacao[]) => void) {
   const q = query(collection(db, 'ocupacoes'), where('prestadorId', '==', prestadorId));
-  return onSnapshot(q, (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Ocupacao)));
+  return onSnapshot(q, (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Ocupacao)), erroListener);
 }
 
 /** Fim do serviço: início + duração (pet sitter e transporte contam 1 h na agenda). */

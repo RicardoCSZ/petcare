@@ -13,7 +13,7 @@ import {
 } from 'firebase/firestore';
 
 import { avisarDocumento } from './avisos';
-import { db } from './firebase';
+import { db, erroListener } from './firebase';
 import type { Perfil, Veiculo } from './types';
 
 /**
@@ -113,7 +113,7 @@ export function formatarCpf(cpf: string) {
 
 export function watchMeusDocs(uid: string, cb: (docs: DocVerificacao[]) => void) {
   const q = query(collection(db, 'verificacaoDocs'), where('uid', '==', uid));
-  return onSnapshot(q, (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as DocVerificacao)));
+  return onSnapshot(q, (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as DocVerificacao)), erroListener);
 }
 
 export async function enviarDoc(uid: string, nome: string, tipo: TipoDoc, imagem: string, cpf?: string, veiculo?: Veiculo) {
@@ -158,6 +158,7 @@ export function watchDocsPendentes(cb: (docs: DocVerificacao[]) => void) {
         .map((d) => ({ id: d.id, ...d.data() }) as DocVerificacao)
         .sort((a, b) => (a.enviadoEm?.toMillis() ?? 0) - (b.enviadoEm?.toMillis() ?? 0)),
     ),
+    erroListener,
   );
 }
 

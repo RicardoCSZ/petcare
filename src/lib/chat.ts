@@ -14,7 +14,7 @@ import {
 } from 'firebase/firestore';
 
 import { avisarMensagem } from './avisos';
-import { db } from './firebase';
+import { db, erroListener } from './firebase';
 import type { Pedido } from './types';
 
 /**
@@ -74,6 +74,7 @@ export function watchConversas(uid: string, cb: (lista: Conversa[]) => void) {
         .map((d) => ({ id: d.id, ...d.data() }) as Conversa)
         .sort((a, b) => (b.atualizadoEm?.toMillis() ?? 0) - (a.atualizadoEm?.toMillis() ?? 0)),
     ),
+    erroListener,
   );
 }
 

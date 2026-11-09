@@ -45,3 +45,11 @@ export const auth = createAuth();
 export const db = getFirestore(app);
 /** Cloud Functions na mesma região do Firestore (São Paulo): pagamentos. */
 export const functions = getFunctions(app, 'southamerica-east1');
+
+/**
+ * Erro de um listener do Firestore sem dado alternativo: mantém o que já está na tela. Ao sair da
+ * conta, os listeners abertos perdem a permissão, o que é esperado; com alguém logado, avisa.
+ */
+export function erroListener(e: Error) {
+  if (auth.currentUser) console.warn('[firestore] listener', e.message);
+}
