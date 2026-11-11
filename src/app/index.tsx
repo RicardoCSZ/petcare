@@ -1,4 +1,5 @@
 import { useEventListener } from 'expo';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Redirect, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -61,7 +62,25 @@ export default function Inicio() {
       accessibilityLabel="Pular a abertura"
       style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF', paddingVertical: 32 }}>
       {/* Fundo branco como o do vídeo, para ele não aparecer recortado. */}
-      <VideoView player={player} nativeControls={false} contentFit="contain" playsInline style={{ width: '100%', aspectRatio: 16 / 9 }} />
+      <View style={{ width: '100%', aspectRatio: 16 / 9 }}>
+        <VideoView player={player} nativeControls={false} contentFit="contain" playsInline style={{ width: '100%', height: '100%' }} />
+        {/* O fundo do vídeo é levemente bege em cima: degradês brancos nas bordas apagam o retângulo. */}
+        <LinearGradient pointerEvents="none" colors={['#FFFFFF', 'rgba(255,255,255,0)']} style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '22%' }} />
+        <LinearGradient
+          pointerEvents="none"
+          colors={['#FFFFFF', 'rgba(255,255,255,0)']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 0 }}
+          style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: '8%' }}
+        />
+        <LinearGradient
+          pointerEvents="none"
+          colors={['rgba(255,255,255,0)', '#FFFFFF']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 0 }}
+          style={{ position: 'absolute', top: 0, bottom: 0, right: 0, width: '8%' }}
+        />
+      </View>
       <Text style={{ fontSize: 40, fontWeight: '800', color: cores.primaria, marginTop: 20, letterSpacing: -0.5 }}>PetCare</Text>
       <Text style={{ fontSize: 16, color: cores.textoSuave, textAlign: 'center', marginTop: 12, lineHeight: 24 }}>
         Cuidado e carinho para{'\n'}quem é da família.
