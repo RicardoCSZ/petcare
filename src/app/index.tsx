@@ -60,8 +60,8 @@ export default function Inicio() {
       accessibilityRole="button"
       accessibilityLabel="Pular a abertura"
       style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF', paddingVertical: 32 }}>
-      {/* Fundo branco como o do vídeo (e o da tela de carregamento): o vídeo pequeno no meio parece o ícone ganhando vida. */}
-      <VideoView player={player} nativeControls={false} contentFit="contain" playsInline style={{ width: 280, aspectRatio: 16 / 9 }} />
+      {/* Fundo branco como o do vídeo, para ele não aparecer recortado. */}
+      <VideoView player={player} nativeControls={false} contentFit="contain" playsInline style={{ width: '100%', aspectRatio: 16 / 9 }} />
       <Text style={{ fontSize: 40, fontWeight: '800', color: cores.primaria, marginTop: 20, letterSpacing: -0.5 }}>PetCare</Text>
       <Text style={{ fontSize: 16, color: cores.textoSuave, textAlign: 'center', marginTop: 12, lineHeight: 24 }}>
         Cuidado e carinho para{'\n'}quem é da família.
