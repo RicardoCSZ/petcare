@@ -93,4 +93,3 @@ silhueta.putalpha(arte.getchannel('A'))
 salvar(centralizar(silhueta, 432, 0.56), 'android-icon-monochrome.png')
 
 salvar(centralizar(arte, 48, 0.96, BRANCO), 'favicon.png')
-salvar(centralizar(arte, 512, 1), 'splash-icon.png')
