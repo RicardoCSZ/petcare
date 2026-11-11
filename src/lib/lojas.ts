@@ -5,7 +5,7 @@ import { enderecoTexto, type Endereco } from './cep';
 import { db } from './firebase';
 import { localizarEndereco } from './geo';
 import { notificar } from './notificacoes';
-import type { Agenda, AjusteFoto, AvaliacaoLoja, Pedido, PetShop, ServicoPetShop } from './types';
+import type { Agenda, AjusteFoto, AvaliacaoLoja, Pedido, PetShop, ServicoFixo, ServicoPetShop, ServicoProprio } from './types';
 
 /**
  * Pet shop que se cadastra sozinho: petShops/{uid do dono}. Entra "pendente"; o admin aprova
@@ -13,7 +13,14 @@ import type { Agenda, AjusteFoto, AvaliacaoLoja, Pedido, PetShop, ServicoPetShop
  * volta para análise; serviços, preços, horário e descrição mudam na hora. Espelho em firestore.rules.
  */
 
-export const SERVICOS_LOJA: ServicoPetShop[] = ['banho', 'tosa', 'banho_tosa', 'unhas', 'higiene', 'veterinario'];
+export const SERVICOS_LOJA: ServicoFixo[] = ['banho', 'tosa', 'banho_tosa', 'unhas', 'higiene', 'veterinario'];
+/** Serviços que a loja cria com nome e preço (espelho de firestore.rules, match /petShops). */
+export const IDS_PROPRIOS: ServicoProprio[] = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8'];
+export const NOME_PROPRIO_MAX = 40;
+
+/** Os serviços que a loja oferece: os fixos na ordem do app, depois os próprios. */
+export const servicosDaLoja = (loja: Pick<PetShop, 'servicos'>): ServicoPetShop[] =>
+  [...SERVICOS_LOJA, ...IDS_PROPRIOS].filter((s) => loja.servicos[s] != null);
 /** Teto por serviço (centavos), espelho das regras. */
 export const PRECO_MAX = 1_000_000;
 
@@ -51,6 +58,7 @@ export interface DadosLoja {
   semana: Agenda['semana'];
   foto: string | null;
   servicos: Partial<Record<ServicoPetShop, number>>;
+  nomesProprios: Partial<Record<ServicoProprio, string>>;
 }
 
 /** Cria ou atualiza a loja do dono. Mudou nome/endereço/CNPJ (ou estava recusada): volta para análise. */
@@ -79,6 +87,7 @@ export async function salvarLoja(uid: string, d: DadosLoja, atual: PetShop | nul
     ...(d.foto !== (atual?.foto ?? null) && { fotoAjuste: null }),
     horario: resumoAgenda({ semana: d.semana, bloqueios: [] }),
     servicos: d.servicos,
+    nomesProprios: d.nomesProprios,
     atualizadoEm: serverTimestamp(),
   };
   if (!atual) {

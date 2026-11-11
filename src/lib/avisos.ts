@@ -7,9 +7,9 @@ import type { Pedido, StatusPedido } from './types';
 
 const primeiro = (nome: string) => nome.split(' ')[0];
 
-function descricao(p: Pick<Pedido, 'tipo' | 'pet' | 'outrosPets' | 'duracaoMin' | 'servicoPetShop' | 'servicosExtras' | 'diarias'>) {
+function descricao(p: Pick<Pedido, 'tipo' | 'pet' | 'outrosPets' | 'duracaoMin' | 'servicoPetShop' | 'servicosExtras' | 'nomesServicos' | 'diarias'>) {
   if (p.tipo === 'passeio') return `Passeio${p.duracaoMin ? ` de ${textoDuracao(p.duracaoMin)}` : ''} com ${nomesPets(p)}`;
-  if (p.tipo === 'transporte') return `${p.servicoPetShop ? textoServicosPetShop(servicosDoPedido(p)) : 'Transporte'} de ${p.pet.nome}`;
+  if (p.tipo === 'transporte') return `${p.servicoPetShop ? textoServicosPetShop(servicosDoPedido(p), p.nomesServicos) : 'Transporte'} de ${p.pet.nome}`;
   return `Hospedagem${p.diarias ? ` de ${textoDiarias(p.diarias)}` : ''} para ${nomesPets(p)}`;
 }
 
@@ -107,7 +107,7 @@ export function avisarDocumento(prestadorId: string, titulo: string, aprovado: b
  */
 function avisarLoja(p: Pedido, para: StatusPedido) {
   if (p.tipo !== 'transporte') return Promise.resolve();
-  const servico = `${p.servicoPetShop ? textoServicosPetShop(servicosDoPedido(p)) : 'Serviço'} de ${p.pet.nome}`;
+  const servico = `${p.servicoPetShop ? textoServicosPetShop(servicosDoPedido(p), p.nomesServicos) : 'Serviço'} de ${p.pet.nome}`;
   if (p.petShopDonoId && para === 'aceito') {
     return notificar(
       p.petShopDonoId,

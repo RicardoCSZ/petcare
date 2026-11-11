@@ -23,7 +23,7 @@ import { FotoPet, SeloStatus, visualServico } from './visual';
 export function tituloPedido(p: Pedido) {
   const pets = nomesPets(p);
   if (p.tipo === 'transporte') {
-    return p.servicoPetShop ? `${textoServicosPetShop(servicosDoPedido(p))} · ${p.pet.nome}` : `Transporte com ${p.pet.nome}`;
+    return p.servicoPetShop ? `${textoServicosPetShop(servicosDoPedido(p), p.nomesServicos)} · ${p.pet.nome}` : `Transporte com ${p.pet.nome}`;
   }
   if (p.tipo === 'passeio') return `Passeio${p.duracaoMin ? ` de ${textoDuracao(p.duracaoMin)}` : ''} com ${pets}`;
   return `Hospedagem${p.diarias ? ` de ${textoDiarias(p.diarias)}` : ''} com ${pets}`;

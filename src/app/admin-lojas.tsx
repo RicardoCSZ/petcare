@@ -6,9 +6,9 @@ import { Text, View } from 'react-native';
 import { FotoAjustada } from '@/components/foto-ajustavel';
 import { Botao, Campo, Carregando, Linha, Tela, Texto, cores, raio } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
-import { brl, dataHora, servicoPetShopLabel } from '@/lib/format';
+import { brl, dataHora, nomeServico } from '@/lib/format';
 import { useWatch } from '@/lib/hooks';
-import { SERVICOS_LOJA, analisarLoja, formatarCnpj, watchLojasPendentes } from '@/lib/lojas';
+import { analisarLoja, formatarCnpj, servicosDaLoja, watchLojasPendentes } from '@/lib/lojas';
 import { notify } from '@/lib/notify';
 import type { PetShop } from '@/lib/types';
 
@@ -68,8 +68,8 @@ function CartaoLoja({ loja }: { loja: PetShop }) {
       {loja.horario ? <Texto suave tamanho={13}>Horário: {loja.horario}</Texto> : null}
       {loja.descricao ? <Texto tamanho={13}>{loja.descricao}</Texto> : null}
       <Texto suave tamanho={13}>
-        {SERVICOS_LOJA.filter((s) => loja.servicos[s] != null)
-          .map((s) => `${servicoPetShopLabel[s].titulo} ${brl(loja.servicos[s]!)}`)
+        {servicosDaLoja(loja)
+          .map((s) => `${nomeServico(s, loja.nomesProprios)} ${brl(loja.servicos[s]!)}`)
           .join(' · ')}
       </Texto>
       <Campo rotulo="Motivo (se recusar)" value={motivo} onChangeText={setMotivo} placeholder="Ex.: endereço incompleto" />

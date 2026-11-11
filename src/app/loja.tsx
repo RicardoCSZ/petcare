@@ -12,13 +12,26 @@ import { useAuth } from '@/context/AuthContext';
 import { agendaPadrao } from '@/lib/agenda';
 import { salvarPerfil, watchPedidosLoja } from '@/lib/api';
 import { enderecoVazio, validarEndereco, type Endereco } from '@/lib/cep';
-import { brl, mascaraTelefone, servicoPetShopLabel, statusFinais } from '@/lib/format';
+import { brl, ehProprio, mascaraTelefone, nomeServico, servicoPetShopLabel, statusFinais } from '@/lib/format';
 import { useWatch } from '@/lib/hooks';
-import { PRECO_MAX, SERVICOS_LOJA, STATUS_LOJA, ajustarFotoLoja, completarGeoLoja, cnpjValido, formatarCnpj, salvarLoja, watchMinhaLoja } from '@/lib/lojas';
+import {
+  IDS_PROPRIOS,
+  NOME_PROPRIO_MAX,
+  PRECO_MAX,
+  SERVICOS_LOJA,
+  STATUS_LOJA,
+  ajustarFotoLoja,
+  completarGeoLoja,
+  cnpjValido,
+  formatarCnpj,
+  salvarLoja,
+  servicosDaLoja,
+  watchMinhaLoja,
+} from '@/lib/lojas';
 import { confirm, notify } from '@/lib/notify';
-import type { PetShop, ServicoPetShop } from '@/lib/types';
+import type { PetShop, ServicoFixo, ServicoPetShop, ServicoProprio } from '@/lib/types';
 
-const ICONE: Record<ServicoPetShop, NomeIcone> = {
+const ICONE: Record<ServicoFixo, NomeIcone> = {
   banho: 'water-outline',
   tosa: 'cut-outline',
   banho_tosa: 'sparkles-outline',
@@ -55,7 +68,7 @@ export default function MinhaLoja() {
   }
 
   const st = STATUS_LOJA[loja.status ?? 'aprovado'];
-  const servicos = SERVICOS_LOJA.filter((s) => loja.servicos[s] != null);
+  const servicos = servicosDaLoja(loja);
   const ativos = (pedidos ?? []).filter((p) => !statusFinais.includes(p.status));
   const naLoja = ativos.filter((p) => p.status === 'no_petshop' || p.status === 'servico_iniciado').length;
 
@@ -114,8 +127,8 @@ export default function MinhaLoja() {
         <Text style={{ fontWeight: '800', color: cores.texto, padding: 14, paddingBottom: 6 }}>Serviços e preços</Text>
         {servicos.map((s) => (
           <View key={s} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 11, borderTopWidth: 1, borderTopColor: cores.borda }}>
-            <Ionicons name={ICONE[s]} size={20} color={cores.primaria} />
-            <Text style={{ flex: 1, color: cores.texto }}>{servicoPetShopLabel[s].titulo}</Text>
+            <Ionicons name={ehProprio(s) ? 'star-outline' : ICONE[s]} size={20} color={cores.primaria} />
+            <Text style={{ flex: 1, color: cores.texto }}>{nomeServico(s, loja.nomesProprios)}</Text>
             <Text style={{ fontWeight: '800', color: cores.texto }}>{brl(loja.servicos[s]!)}</Text>
           </View>
         ))}
@@ -176,6 +189,16 @@ function FormLoja({ uid, loja, onFim }: { uid: string; loja: PetShop | null; onF
   const [precos, setPrecos] = useState<Partial<Record<ServicoPetShop, string>>>(() =>
     Object.fromEntries(SERVICOS_LOJA.filter((s) => loja?.servicos[s] != null).map((s) => [s, centavosParaTexto(loja!.servicos[s])])),
   );
+  // Serviços criados pela loja (nome + preço), além dos fixos.
+  const [proprios, setProprios] = useState<{ id: ServicoProprio; nome: string; preco: string }[]>(() =>
+    IDS_PROPRIOS.filter((s) => loja?.servicos[s] != null).map((s) => ({ id: s, nome: loja?.nomesProprios?.[s] ?? '', preco: centavosParaTexto(loja!.servicos[s]) })),
+  );
+  const mudarProprio = (id: ServicoProprio, campo: 'nome' | 'preco', valor: string) =>
+    setProprios((l) => l.map((p) => (p.id === id ? { ...p, [campo]: valor } : p)));
+  function novoProprio() {
+    const livre = IDS_PROPRIOS.find((s) => !proprios.some((p) => p.id === s));
+    if (livre) setProprios((l) => [...l, { id: livre, nome: '', preco: '' }]);
+  }
   const [erro, setErro] = useState('');
   const [salvando, setSalvando] = useState(false);
 
@@ -193,11 +216,20 @@ function FormLoja({ uid, loja, onFim }: { uid: string; loja: PetShop | null; onF
       if (!Number.isFinite(v) || v <= 0 || v > PRECO_MAX) return setErro(`Preço inválido em ${servicoPetShopLabel[s].titulo}.`);
       servicos[s] = v;
     }
+    const nomesProprios: Partial<Record<ServicoProprio, string>> = {};
+    for (const p of proprios) {
+      const n = p.nome.trim();
+      if (n.length < 2) return setErro('Dê um nome a cada serviço da loja (ou apague o que não usar).');
+      const v = textoParaCentavos(p.preco);
+      if (!Number.isFinite(v) || v <= 0 || v > PRECO_MAX) return setErro(`Preço inválido em ${n}.`);
+      servicos[p.id] = v;
+      nomesProprios[p.id] = n;
+    }
     if (!Object.keys(servicos).length) return setErro('Marque ao menos um serviço com preço.');
     if (!Object.values(semana).some(Boolean)) return setErro('Ligue ao menos um dia de funcionamento.');
     setSalvando(true);
     try {
-      const status = await salvarLoja(uid, { nome, endereco: end, telefone, cnpj, descricao, semana, foto, servicos }, loja);
+      const status = await salvarLoja(uid, { nome, endereco: end, telefone, cnpj, descricao, semana, foto, servicos, nomesProprios }, loja);
       // Primeira vez: a conta fica pronta (bairro e cidade aparecem como região).
       if (!loja) await salvarPerfil(uid, { onboarded: true, bairro: end.bairro, cidade: end.cidade, uf: end.uf }, { telefone: telefone.trim() });
       notify(status === 'pendente' ? 'Enviado para análise' : 'Loja atualizada', status === 'pendente' ? 'Avisamos você assim que a loja for aprovada.' : 'As mudanças já aparecem para os tutores.');
@@ -290,6 +322,51 @@ function FormLoja({ uid, loja, onFim }: { uid: string; loja: PetShop | null; onF
           );
         })}
       </View>
+
+      <View style={{ gap: 4 }}>
+        <Text style={{ fontWeight: '800', color: cores.texto }}>Serviços da sua loja</Text>
+        <Texto suave tamanho={13}>
+          Tem algo que não está na lista? Crie com nome e preço (ex.: hidratação, spa, tosa higiênica). Até {IDS_PROPRIOS.length}.
+        </Texto>
+      </View>
+      {proprios.map((p) => (
+        <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#fff', borderRadius: raio.g, borderWidth: 1, borderColor: cores.borda, padding: 10 }}>
+          <Ionicons name="star-outline" size={18} color={cores.primaria} />
+          <TextInput
+            value={p.nome}
+            onChangeText={(v) => mudarProprio(p.id, 'nome', v)}
+            maxLength={NOME_PROPRIO_MAX}
+            placeholder="Nome do serviço"
+            placeholderTextColor={cores.textoSuave}
+            accessibilityLabel="Nome do serviço"
+            style={{ flex: 1, paddingVertical: 8, color: cores.texto, fontWeight: '600' }}
+          />
+          <View style={{ flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: cores.borda, borderRadius: 10, paddingHorizontal: 8, width: 100 }}>
+            <Text style={{ color: cores.textoSuave }}>R$ </Text>
+            <TextInput
+              value={p.preco}
+              onChangeText={(v) => mudarProprio(p.id, 'preco', v.replace(/[^\d,]/g, ''))}
+              keyboardType="decimal-pad"
+              placeholder="0,00"
+              placeholderTextColor={cores.textoSuave}
+              accessibilityLabel={`Preço de ${p.nome || 'serviço'}`}
+              style={{ flex: 1, paddingVertical: 8, color: cores.texto, fontWeight: '700' }}
+            />
+          </View>
+          <Pressable onPress={() => setProprios((l) => l.filter((x) => x.id !== p.id))} accessibilityRole="button" accessibilityLabel={`Apagar ${p.nome || 'serviço'}`} hitSlop={8}>
+            <Ionicons name="trash-outline" size={20} color={cores.perigo} />
+          </Pressable>
+        </View>
+      ))}
+      {proprios.length < IDS_PROPRIOS.length && (
+        <Pressable
+          onPress={novoProprio}
+          accessibilityRole="button"
+          style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderWidth: 1.5, borderStyle: 'dashed', borderColor: cores.borda, borderRadius: raio.g, padding: 12 }}>
+          <Ionicons name="add" size={20} color={cores.primaria} />
+          <Text style={{ color: cores.primaria, fontWeight: '700' }}>Adicionar serviço</Text>
+        </Pressable>
+      )}
 
       {reanalise ? (
         <Texto suave tamanho={12}>

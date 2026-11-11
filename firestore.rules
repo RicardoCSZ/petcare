@@ -528,13 +528,19 @@ service cloud.firestore {
       function precoOk(s, k) {
         return !(k in s) || (s[k] is int && s[k] > 0 && s[k] <= 1000000);
       }
+      // Serviço próprio da loja (p1..p8): preço em `servicos` e nome em `nomesProprios` (src/lib/lojas.ts).
+      function proprioOk(d, k) {
+        return precoOk(d.servicos, k)
+          && (!(k in d.servicos) || (d.get('nomesProprios', {}).get(k, '') is string
+              && d.get('nomesProprios', {}).get(k, '').size() >= 2 && d.get('nomesProprios', {}).get(k, '').size() <= 40));
+      }
       function texto(d, campo, max) {
         return d.get(campo, '') is string && d.get(campo, '').size() <= max;
       }
       function lojaOk(d) {
         return d.keys().hasOnly(['donoId', 'nome', 'endereco', 'cep', 'rua', 'numero', 'complemento', 'bairro', 'cidade', 'uf',
                                  'telefone', 'cnpj', 'descricao', 'horario', 'semana', 'foto', 'fotoAjuste', 'servicos', 'status', 'motivo', 'avaliacao',
-                                 'avaliacoes', 'ultimaReview', 'geo', 'criadoEm', 'atualizadoEm'])
+                                 'avaliacoes', 'ultimaReview', 'geo', 'criadoEm', 'atualizadoEm', 'nomesProprios'])
           && d.nome is string && d.nome.size() >= 3 && d.nome.size() <= 80
           && d.endereco is string && d.endereco.size() >= 5 && d.endereco.size() <= 200
           && texto(d, 'cep', 9) && texto(d, 'rua', 120) && texto(d, 'numero', 20) && texto(d, 'complemento', 60)
@@ -553,9 +559,14 @@ service cloud.firestore {
           && (!('semana' in d) || (d.semana is map && d.semana.keys().hasOnly(['0', '1', '2', '3', '4', '5', '6'])))
           && (d.get('cnpj', '') == '' || (d.cnpj is string && d.cnpj.matches('[0-9]{14}')))
           && d.servicos is map && d.servicos.size() >= 1
-          && d.servicos.keys().hasOnly(['banho', 'tosa', 'banho_tosa', 'veterinario', 'unhas', 'higiene'])
+          && d.servicos.keys().hasOnly(['banho', 'tosa', 'banho_tosa', 'veterinario', 'unhas', 'higiene',
+                                        'p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8'])
           && precoOk(d.servicos, 'banho') && precoOk(d.servicos, 'tosa') && precoOk(d.servicos, 'banho_tosa')
-          && precoOk(d.servicos, 'veterinario') && precoOk(d.servicos, 'unhas') && precoOk(d.servicos, 'higiene');
+          && precoOk(d.servicos, 'veterinario') && precoOk(d.servicos, 'unhas') && precoOk(d.servicos, 'higiene')
+          && (!('nomesProprios' in d) || (d.nomesProprios is map
+              && d.nomesProprios.keys().hasOnly(['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8'])))
+          && proprioOk(d, 'p1') && proprioOk(d, 'p2') && proprioOk(d, 'p3') && proprioOk(d, 'p4')
+          && proprioOk(d, 'p5') && proprioOk(d, 'p6') && proprioOk(d, 'p7') && proprioOk(d, 'p8');
       }
 
       allow read: if signedIn();
@@ -667,8 +678,17 @@ service cloud.firestore {
       function precoExtra(tabela, ex, i) {
         return ex.size() > i ? tabela.get(ex[i], -100000000) : 0;
       }
+      // Serviço próprio da loja no pedido: o nome guardado é o da loja agora.
+      function nomeServicoOk(shop, d, id) {
+        return !id.matches('p[1-8]') || d.get('nomesServicos', {}).get(id, '') == shop.get('nomesProprios', {}).get(id, '#');
+      }
       function servicosShopOk(shop, d, ex) {
         return shop.get('status', 'aprovado') == 'aprovado'
+          && nomeServicoOk(shop, d, d.servicoPetShop)
+          && (ex.size() < 1 || nomeServicoOk(shop, d, ex[0]))
+          && (ex.size() < 2 || nomeServicoOk(shop, d, ex[1]))
+          && (ex.size() < 3 || nomeServicoOk(shop, d, ex[2]))
+          && (!('nomesServicos' in d) || (d.nomesServicos is map && d.nomesServicos.size() <= 4))
           && d.valorPetShop == shop.servicos.get(d.servicoPetShop, -100000000)
                  + precoExtra(shop.servicos, ex, 0) + precoExtra(shop.servicos, ex, 1) + precoExtra(shop.servicos, ex, 2)
           && d.petShopNome == shop.nome
@@ -682,7 +702,7 @@ service cloud.firestore {
              && ex is list && ex.size() <= 3 && ex.toSet().size() == ex.size() && !(d.servicoPetShop in ex)
              && servicosShopOk(get(doc_('petShops', d.petShopId)).data, d, ex))
           : (d.petShopId == null && d.servicoPetShop == null && d.valorPetShop == null && d.petShopNome == null
-             && !('servicosExtras' in d) && !('petShopDonoId' in d));
+             && !('servicosExtras' in d) && !('petShopDonoId' in d) && !('nomesServicos' in d));
       }
 
       // Outro pet do mesmo tutor que o prestador atende (espécie e porte).
@@ -709,7 +729,7 @@ service cloud.firestore {
         let pet = get(doc_('pets', d.petId)).data;
         return d.keys().hasOnly(['tipo', 'tutorId', 'tutorNome', 'prestadorId', 'prestadorNome', 'petId', 'pet', 'bairro',
                                  'agendadoPara', 'duracaoMin', 'chavePreco', 'valor', 'petShopId', 'petShopNome',
-                                 'servicoPetShop', 'servicosExtras', 'valorPetShop', 'petShopDonoId', 'diarias', 'entrega', 'rotina', 'substituiDe', 'status', 'tempos', 'avaliado', 'observacoes',
+                                 'servicoPetShop', 'servicosExtras', 'nomesServicos', 'valorPetShop', 'petShopDonoId', 'diarias', 'entrega', 'rotina', 'substituiDe', 'status', 'tempos', 'avaliado', 'observacoes',
                                  'horas', 'meias', 'serieId', 'outrosPetIds', 'outrosPets'])
           && outrosOk(d, prest)
           && rotinaOk(d)

@@ -93,7 +93,7 @@ export async function enviarRascunho(tutor: Perfil, contato: Contato | null, pre
       } para ${nomesPets({ pet, outrosPets })} com ${prestador.nome}: ${brl(valor)}` +
       `, pagos direto ao prestador.` +
       (petShop && r.servicoPetShop
-        ? `\nNo pet shop (pago no local): ${textoServicosPetShop(servicosDoPedido(r))}, ${brl(precoServicos(petShop.servicos, servicosDoPedido(r)) ?? 0)}.`
+        ? `\nNo pet shop (pago no local): ${textoServicosPetShop(servicosDoPedido(r), petShop.nomesProprios)}, ${brl(precoServicos(petShop.servicos, servicosDoPedido(r)) ?? 0)}.`
         : '') +
       (r.tipo === 'petsitter' && r.entrega === 'tutor'
         ? '\n\nO endereço do cuidador é liberado para você depois que ele aceitar.'

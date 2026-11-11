@@ -500,7 +500,7 @@ Se você já está no endereço, continue. O tutor verá essa distância.`,
             </View>
             {pedido.servicoPetShop && (
               <Texto tamanho={14}>
-                {textoServicosPetShop(servicosDoPedido(pedido))}
+                {textoServicosPetShop(servicosDoPedido(pedido), pedido.nomesServicos)}
                 {pedido.valorPetShop != null ? ` · ${brl(pedido.valorPetShop)} (pago no local)` : ''}
               </Texto>
             )}

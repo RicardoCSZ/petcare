@@ -1,6 +1,6 @@
 import type { Timestamp } from 'firebase/firestore';
 
-import type { ChavePreco, Entrega, Pedido, Precos, ServicoPetShop, StatusPedido, TipoServico } from './types';
+import type { ChavePreco, Entrega, Pedido, Precos, ServicoFixo, ServicoPetShop, ServicoProprio, StatusPedido, TipoServico } from './types';
 
 export function brl(centavos: number) {
   return (centavos / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -108,7 +108,7 @@ export function orcamento(precos: Precos | undefined, tipo: TipoServico, duracao
   return { valor: horas * (p60 ?? 0) + meias * (p30 ?? 0), horas, meias };
 }
 
-export const servicoPetShopLabel: Record<ServicoPetShop, { emoji: string; titulo: string }> = {
+export const servicoPetShopLabel: Record<ServicoFixo, { emoji: string; titulo: string }> = {
   banho: { emoji: '🛁', titulo: 'Banho' },
   tosa: { emoji: '✂️', titulo: 'Tosa' },
   banho_tosa: { emoji: '✂️', titulo: 'Banho + Tosa' },
@@ -116,6 +116,15 @@ export const servicoPetShopLabel: Record<ServicoPetShop, { emoji: string; titulo
   unhas: { emoji: '💅', titulo: 'Corte de unhas' },
   higiene: { emoji: '🦷', titulo: 'Higiene' },
 };
+
+/** Serviço criado pela loja (p1 a p8), com nome próprio. */
+export const ehProprio = (s: string): s is ServicoProprio => /^p[1-8]$/.test(s);
+
+type Nomes = Partial<Record<ServicoProprio, string>> | undefined;
+
+/** Nome do serviço: o fixo pelo rótulo do app; o próprio pelo nome que a loja deu. */
+export const nomeServico = (s: ServicoPetShop, nomes?: Nomes) => (ehProprio(s) ? (nomes?.[s] ?? 'Serviço da loja') : servicoPetShopLabel[s].titulo);
+export const emojiServico = (s: ServicoPetShop) => (ehProprio(s) ? '⭐' : servicoPetShopLabel[s].emoji);
 
 /** Serviços de pet shop num mesmo transporte (o principal + até 3). */
 export const MAX_SERVICOS_PETSHOP = 4;
@@ -130,7 +139,7 @@ export function servicosDoPedido(p: { servicoPetShop?: ServicoPetShop | null; se
   return p.servicoPetShop ? [p.servicoPetShop, ...(p.servicosExtras ?? [])] : [];
 }
 
-export const textoServicosPetShop = (s: ServicoPetShop[]) => s.map((x) => servicoPetShopLabel[x].titulo).join(', ');
+export const textoServicosPetShop = (s: ServicoPetShop[], nomes?: Nomes) => s.map((x) => nomeServico(x, nomes)).join(', ');
 
 /** Soma dos preços na tabela do pet shop (null se algum não existe mais). */
 export function precoServicos(tabela: Partial<Record<ServicoPetShop, number>>, s: ServicoPetShop[]) {
@@ -145,7 +154,7 @@ export function precoServicos(tabela: Partial<Record<ServicoPetShop, number>>, s
 
 /** Parâmetro de rota "banho,unhas" → lista válida, sem repetidos. */
 export function lerServicosParam(v: string | undefined): ServicoPetShop[] {
-  return [...new Set((v ?? '').split(','))].filter((x): x is ServicoPetShop => x in servicoPetShopLabel).slice(0, MAX_SERVICOS_PETSHOP);
+  return [...new Set((v ?? '').split(','))].filter((x): x is ServicoPetShop => x in servicoPetShopLabel || ehProprio(x)).slice(0, MAX_SERVICOS_PETSHOP);
 }
 
 export function statusLabel(status: StatusPedido, tipo: TipoServico) {

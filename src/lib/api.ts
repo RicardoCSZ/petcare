@@ -24,7 +24,7 @@ import { avisarAvaliacao, avisarNovoPedido, avisarStatus } from './avisos';
 import { abrirConversa } from './chat';
 import { localizarBairro, localizarEndereco, type LocalServico } from './geo';
 import { emDestaque } from './indicacao';
-import { diariasDe, orcamento, precoServicos, statusDesfeitos, valorComPets, vencido } from './format';
+import { diariasDe, ehProprio, orcamento, precoServicos, statusDesfeitos, valorComPets, vencido } from './format';
 import { meuVeiculo } from './verificacao';
 import type {
   AjusteFoto,
@@ -256,6 +256,9 @@ export async function criarPedido(n: NovoPedido) {
   if (valor == null) throw new Error('Prestador não atende mais de um pet.');
   const extras = n.servicoPetShop ? (n.servicosExtras ?? []) : [];
   const valorPetShop = n.petShop && n.servicoPetShop ? precoServicos(n.petShop.servicos, [n.servicoPetShop, ...extras]) : null;
+  // Serviços próprios da loja: o pedido guarda o nome do momento (as regras conferem com a loja).
+  const proprios = n.servicoPetShop ? [n.servicoPetShop, ...extras].filter(ehProprio) : [];
+  const nomesServicos = Object.fromEntries(proprios.map((s) => [s, n.petShop?.nomesProprios?.[s] ?? '']));
 
   const bairro = [n.tutor.bairro, n.tutor.cidade].filter(Boolean).join(', ');
   // Coordenada do endereço para o check-in do prestador (não bloqueia o pedido se o mapa falhar).
@@ -284,6 +287,7 @@ export async function criarPedido(n: NovoPedido) {
     servicoPetShop: n.servicoPetShop,
     ...(n.petShop?.donoId && { petShopDonoId: n.petShop.donoId }),
     ...(extras.length && { servicosExtras: extras }),
+    ...(proprios.length && { nomesServicos }),
     ...(n.tipo === 'petsitter' && n.rotina?.length && { rotina: n.rotina }),
     ...(n.substituiDe && { substituiDe: n.substituiDe }),
     valorPetShop,

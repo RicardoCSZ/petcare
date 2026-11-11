@@ -139,7 +139,10 @@ export type PetResumo = Pick<
   'nome' | 'foto' | 'especie' | 'raca' | 'porte' | 'pesoKg' | 'temperamento' | 'vacinas' | 'castrado' | 'observacoes' | 'necessidadesEspeciais'
 >;
 
-export type ServicoPetShop = 'banho' | 'tosa' | 'banho_tosa' | 'veterinario' | 'unhas' | 'higiene';
+export type ServicoFixo = 'banho' | 'tosa' | 'banho_tosa' | 'veterinario' | 'unhas' | 'higiene';
+/** Serviço criado pela própria loja (nome em PetShop.nomesProprios): p1 a p8. */
+export type ServicoProprio = `p${number}`;
+export type ServicoPetShop = ServicoFixo | ServicoProprio;
 
 /** petShops/{id} — escrita só por admin. Preços em centavos. */
 export interface PetShop {
@@ -153,6 +156,8 @@ export interface PetShop {
   avaliacoes?: number;
   ultimaReview?: string;
   servicos: Partial<Record<ServicoPetShop, number>>;
+  /** Nome de cada serviço próprio da loja (os preços ficam em `servicos`). */
+  nomesProprios?: Partial<Record<ServicoProprio, string>>;
   /** Foto/logo da loja: JPEG reduzido em data URI (≤ 200 KB, como a foto de perfil). */
   foto?: string | null;
   /** Enquadramento da foto (arrastar/zoom), como o da foto do pet. */
@@ -220,6 +225,8 @@ export interface Pedido {
   servicoPetShop: ServicoPetShop | null;
   /** Serviços a mais no mesmo pet shop (além de servicoPetShop); valorPetShop é a soma de todos. */
   servicosExtras?: ServicoPetShop[];
+  /** Nome dos serviços próprios da loja no pedido (a loja pode renomear depois). */
+  nomesServicos?: Partial<Record<ServicoProprio, string>>;
   valorPetShop: number | null;
   /** Transporte para loja cadastrada pelo dono: o dono vê o pedido no painel da loja (loja-agenda). */
   petShopDonoId?: string;

@@ -766,6 +766,10 @@ await mustFail('enquadramento fora do limite', () => updateDoc(lojaRef, { fotoAj
 await mustPass('dono grava a coordenada da loja', () => updateDoc(lojaRef, { geo: { lat: -23.56, lng: -46.69 } }));
 await mustFail('coordenada da loja fora do mapa', () => updateDoc(lojaRef, { geo: { lat: 200, lng: 0 } }));
 await mustFail('coordenada da loja com campo extra', () => updateDoc(lojaRef, { geo: { lat: -23.5, lng: -46.6, rua: 'x' } }));
+await mustFail('serviço próprio sem nome', () => updateDoc(lojaRef, { servicos: { banho: 5500, unhas: 2000, p2: 1000 }, nomesProprios: {} }));
+await mustFail('serviço próprio com id fora da lista', () => updateDoc(lojaRef, { servicos: { banho: 5500, p9: 1000 }, nomesProprios: { p9: 'Spa' } }));
+await mustFail('nome de serviço próprio longo demais', () => updateDoc(lojaRef, { servicos: { banho: 5500, p1: 3000 }, nomesProprios: { p1: 'x'.repeat(41) } }));
+await mustPass('dono cria um serviço próprio', () => updateDoc(lojaRef, { servicos: { banho: 5500, unhas: 2000, p1: 3000 }, nomesProprios: { p1: 'Hidratação' } }));
 await logout();
 
 // Painel da loja: o dono vê os transportes para a loja e marca início e fim do serviço.
@@ -779,6 +783,13 @@ await mustFail('passeio com dono de loja', () => criar({ petShopDonoId: lojaUid 
 let idLoja;
 await mustPass('transporte para loja com dono', async () => {
   idLoja = await criar({ ...paraLoja, petShopDonoId: lojaUid });
+});
+const comProprio = { ...paraLoja, petShopDonoId: lojaUid, servicosExtras: ['p1'], valorPetShop: 8500 };
+await mustFail('serviço próprio com nome trocado no pedido', () => criar({ ...comProprio, nomesServicos: { p1: 'Outro nome' } }));
+await mustFail('serviço próprio sem o nome no pedido', () => criar(comProprio));
+await mustPass('transporte com serviço próprio da loja', async () => {
+  const idProprio = await criar({ ...comProprio, nomesServicos: { p1: 'Hidratação' } });
+  await ir('cancelado', undefined, { pedidoId: idProprio });
 });
 await logout();
 if (idLoja) {

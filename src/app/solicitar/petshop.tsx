@@ -10,10 +10,10 @@ import { Campo, Carregando, Cartao, Linha, Tela, Texto, cores, raio } from '@/co
 import { useAuth } from '@/context/AuthContext';
 import { abertoAgora } from '@/lib/agenda';
 import { watchPetShops } from '@/lib/api';
-import { brl, lerServicosParam, precoServicos, servicoPetShopLabel, textoServicosPetShop } from '@/lib/format';
+import { brl, emojiServico, lerServicosParam, nomeServico, precoServicos, servicoPetShopLabel, textoServicosPetShop } from '@/lib/format';
 import { distanciaKm, formatarDistancia } from '@/lib/geo';
 import { useWatch } from '@/lib/hooks';
-import { SERVICOS_LOJA } from '@/lib/lojas';
+import { SERVICOS_LOJA, servicosDaLoja } from '@/lib/lojas';
 import type { PetShop, ServicoPetShop } from '@/lib/types';
 
 type Ordem = 'perto' | 'nota' | 'preco';
@@ -51,7 +51,7 @@ export default function SolicitarPetShop() {
               <View style={{ flex: 1 }}>
                 <Texto negrito>{escolhido.nome}</Texto>
                 <Texto suave tamanho={13}>
-                  {textoServicosPetShop(servicos)} · {brl(preco)} (pago no local)
+                  {textoServicosPetShop(servicos, escolhido.nomesProprios)} · {brl(preco)} (pago no local)
                 </Texto>
               </View>
               <Texto cor={cores.primaria} negrito>
@@ -190,7 +190,7 @@ function local(s: PetShop) {
 
 function CartaoPetShop({ loja: s, agora, km, servicosFiltro }: { loja: PetShop; agora: Date; km: number | null; servicosFiltro: ServicoPetShop[] }) {
   // Serviços filtrados primeiro (o tutor vê logo o que procurou).
-  const oferecidos = SERVICOS_LOJA.filter((x) => s.servicos[x] != null).sort(
+  const oferecidos = servicosDaLoja(s).sort(
     (a, b) => Number(servicosFiltro.includes(b)) - Number(servicosFiltro.includes(a)),
   );
   const menor = oferecidos.length ? Math.min(...oferecidos.map((x) => s.servicos[x]!)) : null;
@@ -282,7 +282,7 @@ function CartaoPetShop({ loja: s, agora, km, servicosFiltro }: { loja: PetShop; 
             {visiveis.map((x) => (
               <View key={x} style={{ backgroundColor: cores.fundo, borderWidth: 1, borderColor: cores.borda, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 }}>
                 <Text style={{ fontSize: 12, color: cores.texto }}>
-                  {servicoPetShopLabel[x].emoji} {servicoPetShopLabel[x].titulo}
+                  {emojiServico(x)} {nomeServico(x, s.nomesProprios)}
                 </Text>
               </View>
             ))}

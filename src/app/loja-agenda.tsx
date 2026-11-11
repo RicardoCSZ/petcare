@@ -6,7 +6,7 @@ import { Text, View } from 'react-native';
 import { Abas, Avatar, Botao, Carregando, Selo, Tela, Texto, cores, raio } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
 import { mudarStatus, watchPedidosLoja } from '@/lib/api';
-import { brl, hora, servicoPetShopLabel, servicosDoPedido, statusFinais, statusLabel } from '@/lib/format';
+import { brl, emojiServico, hora, nomeServico, servicosDoPedido, statusFinais, statusLabel } from '@/lib/format';
 import { useWatch } from '@/lib/hooks';
 import { notify } from '@/lib/notify';
 import { formatarPlaca } from '@/lib/verificacao';
@@ -182,7 +182,7 @@ function CartaoAgendamento({ pedido: p }: { pedido: Pedido }) {
           {servicosDoPedido(p).map((s) => (
             <View key={s} style={{ backgroundColor: cores.fundo, borderWidth: 1, borderColor: cores.borda, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 }}>
               <Text style={{ fontSize: 12, color: cores.texto }}>
-                {servicoPetShopLabel[s].emoji} {servicoPetShopLabel[s].titulo}
+                {emojiServico(s)} {nomeServico(s, p.nomesServicos)}
               </Text>
             </View>
           ))}

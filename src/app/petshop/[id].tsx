@@ -10,12 +10,12 @@ import { ItemAvaliacao, ResumoAvaliacoes } from '@/components/lista-avaliacoes';
 import { Botao, Carregando, Nota, Subtitulo, Tela, Texto, cores, type NomeIcone } from '@/components/ui';
 import { notify } from '@/lib/notify';
 import { watchPetShops } from '@/lib/api';
-import { MAX_SERVICOS_PETSHOP, brl, lerServicosParam, precoServicos, servicoPetShopLabel, servicosQueExcluem } from '@/lib/format';
+import { MAX_SERVICOS_PETSHOP, brl, ehProprio, lerServicosParam, nomeServico, precoServicos, servicosQueExcluem } from '@/lib/format';
 import { useWatch } from '@/lib/hooks';
-import { watchAvaliacoesLoja } from '@/lib/lojas';
-import type { ServicoPetShop } from '@/lib/types';
+import { servicosDaLoja, watchAvaliacoesLoja } from '@/lib/lojas';
+import type { ServicoFixo, ServicoPetShop } from '@/lib/types';
 
-const iconeServico: Record<ServicoPetShop, NomeIcone> = {
+const iconeServico: Record<ServicoFixo, NomeIcone> = {
   banho: 'water-outline',
   tosa: 'cut-outline',
   banho_tosa: 'cut-outline',
@@ -37,7 +37,7 @@ export default function DetalhePetShop() {
   const shop = petShops.find((s) => s.id === id);
   if (!shop) return <Tela><Texto>Pet shop não encontrado.</Texto></Tela>;
 
-  const servicos = Object.entries(shop.servicos) as [ServicoPetShop, number][];
+  const servicos = servicosDaLoja(shop).map((s) => [s, shop.servicos[s]!] as const);
   const marcados = escolhidos.filter((s) => shop.servicos[s] != null);
   const total = precoServicos(shop.servicos, marcados) ?? 0;
 
@@ -121,8 +121,8 @@ export default function DetalhePetShop() {
                 backgroundColor: ativo ? cores.primariaClara : undefined,
                 borderRadius: ativo ? 12 : 0,
               }}>
-              <Ionicons name={iconeServico[tipo]} size={22} color={cores.primaria} />
-              <Text style={{ flex: 1, fontSize: 15, color: cores.texto, fontWeight: ativo ? '700' : '500' }}>{servicoPetShopLabel[tipo].titulo}</Text>
+              <Ionicons name={ehProprio(tipo) ? 'star-outline' : iconeServico[tipo]} size={22} color={cores.primaria} />
+              <Text style={{ flex: 1, fontSize: 15, color: cores.texto, fontWeight: ativo ? '700' : '500' }}>{nomeServico(tipo, shop.nomesProprios)}</Text>
               <Text style={{ fontWeight: '700', color: cores.texto }}>{brl(preco)}</Text>
               <Ionicons name={ativo ? 'checkbox' : 'square-outline'} size={22} color={ativo ? cores.primaria : cores.textoSuave} />
             </Pressable>
