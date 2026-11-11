@@ -1,4 +1,4 @@
-"""Gera o ícone do app, o ícone adaptável do Android, e o favicon a partir
+"""Gera o ícone do app, o ícone adaptável do Android, o favicon e a imagem da splash a partir
 da arte da marca (cachorro e gato com o coração vermelho), em assets/images/marca.png.
 
 Para trocar a arte por um SVG exportado do Photoshop (camadas como PNG embutidas), passe o
@@ -93,3 +93,4 @@ silhueta.putalpha(arte.getchannel('A'))
 salvar(centralizar(silhueta, 432, 0.56), 'android-icon-monochrome.png')
 
 salvar(centralizar(arte, 48, 0.96, BRANCO), 'favicon.png')
+salvar(centralizar(arte, 512, 1), 'splash-icon.png')
