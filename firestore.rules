@@ -409,6 +409,26 @@ service cloud.firestore {
       allow create: if signedIn() && criacaoOk(request.resource.data);
       allow update: if signedIn()
         && ((resource.data.tutorId == me() && mudancaOk('tutor')) || (resource.data.petShopDonoId == me() && mudancaOk('loja')));
+
+      // Fotos do serviço que a loja manda ao tutor (ex.: pet pronto), com o pet na loja
+      // (espelho de STATUS_FOTO_LOJA em src/lib/fotos.ts).
+      match /fotos/{fotoId} {
+        function ag() {
+          return get(doc_('agendamentosLoja', id)).data;
+        }
+        function lojaComPet() {
+          return me() == ag().petShopDonoId && ag().status in ['no_petshop', 'servico_iniciado', 'pronto_retorno'];
+        }
+
+        allow read: if signedIn() && (me() == ag().tutorId || me() == ag().petShopDonoId);
+        allow create: if signedIn() && lojaComPet()
+          && request.resource.data.keys().hasOnly(['autorId', 'imagem', 'legenda', 'criadoEm'])
+          && request.resource.data.autorId == me()
+          && request.resource.data.imagem is string && request.resource.data.imagem.size() <= 400000
+          && request.resource.data.legenda is string && request.resource.data.legenda.size() <= 200
+          && request.resource.data.criadoEm == request.time;
+        allow delete: if signedIn() && me() == resource.data.autorId && lojaComPet();
+      }
     }
 
     // ---------- Indique e ganhe ----------
@@ -947,26 +967,32 @@ service cloud.firestore {
                  && (!(request.resource.data.tipo in ['ocorrencia', 'observacao']) || request.resource.data.nota.size() > 0)));
       }
 
-      // Fotos durante o serviço: as partes e os co-tutores veem; só o prestador envia, com o pet sob seus cuidados
-      // (espelho de STATUS_COM_FOTO em src/lib/fotos.ts).
+      // Fotos durante o serviço: as partes e os co-tutores veem; o prestador envia com o pet sob seus cuidados
+      // e o pet shop (transporte) envia enquanto o pet está na loja
+      // (espelho de STATUS_COM_FOTO e STATUS_FOTO_LOJA em src/lib/fotos.ts).
       match /fotos/{fotoId} {
         function pedido() {
           return get(doc_('pedidos', id)).data;
         }
+        function souLoja() {
+          return me() == pedido().get('petShopDonoId', '#');
+        }
+        function podeFotografar() {
+          return (me() == pedido().prestadorId && pedido().status in ['em_andamento', 'no_petshop', 'servico_iniciado', 'pronto_retorno', 'retornando'])
+            || (souLoja() && pedido().status in ['no_petshop', 'servico_iniciado', 'pronto_retorno']);
+        }
 
-        allow read: if signedIn() && (me() == pedido().tutorId || me() == pedido().prestadorId || ehFamilia(pedido().tutorId));
+        allow read: if signedIn() && (me() == pedido().tutorId || me() == pedido().prestadorId || souLoja() || ehFamilia(pedido().tutorId));
 
-        allow create: if signedIn() && me() == pedido().prestadorId
-          && pedido().status in ['em_andamento', 'no_petshop', 'servico_iniciado', 'pronto_retorno', 'retornando']
+        allow create: if signedIn() && podeFotografar()
           && request.resource.data.keys().hasOnly(['autorId', 'imagem', 'legenda', 'criadoEm'])
           && request.resource.data.autorId == me()
           && request.resource.data.imagem is string && request.resource.data.imagem.size() <= 400000
           && request.resource.data.legenda is string && request.resource.data.legenda.size() <= 200
           && request.resource.data.criadoEm == request.time;
 
-        // O prestador pode apagar uma foto enviada por engano enquanto o serviço está ativo.
-        allow delete: if signedIn() && me() == resource.data.autorId
-          && pedido().status in ['em_andamento', 'no_petshop', 'servico_iniciado', 'pronto_retorno', 'retornando'];
+        // Quem enviou pode apagar uma foto mandada por engano enquanto ainda pode fotografar.
+        allow delete: if signedIn() && me() == resource.data.autorId && podeFotografar();
       }
 
       // Check-in (chegou para buscar o pet) e check-out (devolveu): só o prestador, uma vez cada,
@@ -1187,12 +1213,16 @@ service cloud.firestore {
         let p = get(doc_('pedidos', d.pedidoId)).data;
         return [p.tutorId, p.prestadorId, p.get('petShopDonoId', '')].hasAll([me(), d.paraUid]);
       }
+      function partesDoAgendamento(d) {
+        let a = get(doc_('agendamentosLoja', d.agendamentoId)).data;
+        return [a.tutorId, a.petShopDonoId].hasAll([me(), d.paraUid]);
+      }
       // conversas/{uidA_uidB}: o id já diz quem participa.
       function partesDaConversa(d) {
         return d.conversaId.split('_').hasAll([me(), d.paraUid]);
       }
       function notificacaoOk(d) {
-        return d.keys().hasOnly(['paraUid', 'deUid', 'tipo', 'titulo', 'corpo', 'url', 'lida', 'criadoEm', 'pedidoId', 'conversaId'])
+        return d.keys().hasOnly(['paraUid', 'deUid', 'tipo', 'titulo', 'corpo', 'url', 'lida', 'criadoEm', 'pedidoId', 'conversaId', 'agendamentoId'])
           && d.deUid == me() && d.paraUid is string && d.paraUid != me()
           && d.tipo in ['novo_pedido', 'status', 'cancelado', 'mensagem', 'foto', 'checkin', 'diario', 'avaliacao', 'documento', 'problema', 'pagamento', 'suporte']
           && d.titulo is string && d.titulo.size() > 0 && d.titulo.size() <= 80
@@ -1200,11 +1230,13 @@ service cloud.firestore {
           && d.url is string && d.url.matches('/.*') && d.url.size() <= 100
           && d.lida == false && d.criadoEm == request.time
           && ('pedidoId' in d
-              ? (!('conversaId' in d) && d.pedidoId is string && partesDoPedido(d))
-              : ('conversaId' in d
-                  ? (d.tipo == 'mensagem' && d.conversaId is string && partesDaConversa(d)
-                     && nid == 'msg_' + d.conversaId + '_' + d.paraUid)
-                  : isAdmin()));
+              ? (!d.keys().hasAny(['conversaId', 'agendamentoId']) && d.pedidoId is string && partesDoPedido(d))
+              : ('agendamentoId' in d
+                  ? (!('conversaId' in d) && d.agendamentoId is string && partesDoAgendamento(d))
+                  : ('conversaId' in d
+                      ? (d.tipo == 'mensagem' && d.conversaId is string && partesDaConversa(d)
+                         && nid == 'msg_' + d.conversaId + '_' + d.paraUid)
+                      : isAdmin())));
       }
 
       allow get: if signedIn() && resource.data.paraUid == me();

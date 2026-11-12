@@ -820,9 +820,26 @@ await mustPass('loja lê o agendamento', () => getDoc(agLoja));
 await mustFail('loja pula para concluído', () => updateDoc(agLoja, agEtapa('concluido')));
 await mustPass('loja marca que o pet chegou', () => updateDoc(agLoja, agEtapa('no_petshop')));
 await mustPass('loja inicia o serviço', () => updateDoc(agLoja, agEtapa('servico_iniciado')));
+await mustPass('loja manda foto do serviço (agendamento)', () => addDoc(collection(db, 'agendamentosLoja', agRef.id, 'fotos'), foto(lojaUid)));
+await mustFail('loja manda foto em nome de outro (agendamento)', () => addDoc(collection(db, 'agendamentosLoja', agRef.id, 'fotos'), foto(maria)));
+let avisoAg;
+await mustPass('loja avisa a tutora pelo agendamento', async () => {
+  avisoAg = await addDoc(collection(db, 'notificacoes'), {
+    paraUid: maria, deUid: lojaUid, tipo: 'foto', titulo: 'Foto', corpo: 'Teste', url: '/agendamento-loja/x', lida: false,
+    criadoEm: serverTimestamp(), agendamentoId: agRef.id,
+  });
+});
+await mustFail('aviso com agendamento e pedido juntos', () =>
+  addDoc(collection(db, 'notificacoes'), {
+    paraUid: maria, deUid: lojaUid, tipo: 'foto', titulo: 'x', corpo: 'x', url: '/', lida: false, criadoEm: serverTimestamp(), agendamentoId: agRef.id, pedidoId: 'x',
+  }),
+);
 await logout();
 await login(demo('maria'));
 await mustFail('tutora cancela com o pet já na loja', () => updateDoc(doc(db, 'agendamentosLoja', agRef.id), agEtapa('cancelado', { canceladoPor: 'tutor' })));
+await mustPass('tutora vê as fotos da loja (agendamento)', () => getDocs(collection(db, 'agendamentosLoja', agRef.id, 'fotos')));
+await mustFail('tutora manda foto no agendamento', () => addDoc(collection(db, 'agendamentosLoja', agRef.id, 'fotos'), foto(maria)));
+if (avisoAg) await deleteDoc(doc(db, 'notificacoes', avisoAg.id));
 const agCancelar = doc(collection(db, 'agendamentosLoja'));
 await mustPass('tutora agenda outro horário', () => setDoc(agCancelar, agendamento({ agendadoPara: Timestamp.fromMillis(Date.now() + 2 * 86_400_000) })));
 await mustFail('tutora cancela em nome da loja', () => updateDoc(agCancelar, agEtapa('cancelado', { canceladoPor: 'loja' })));
@@ -840,6 +857,7 @@ if (idLoja) {
   await mustFail('loja lista pedidos da tutora', () => getDocs(query(collection(db, 'pedidos'), where('tutorId', '==', maria))));
   await mustFail('loja lê endereço da tutora', () => getDoc(doc(db, 'pedidoPrivado', idLoja)));
   await mustFail('loja inicia serviço antes do pet chegar', () => irLoja('servico_iniciado'));
+  await mustFail('loja manda foto antes do pet chegar', () => addDoc(collection(db, 'pedidos', idLoja, 'fotos'), foto(lojaUid)));
   await mustFail('loja marca motorista a caminho', () => irLoja('a_caminho'));
   await logout();
   await login(demo('joao'));
@@ -852,6 +870,8 @@ if (idLoja) {
   await login(demo('loja'));
   await mustFail('loja muda o valor do pedido', () => updateDoc(doc(db, 'pedidos', idLoja), { valorPetShop: 1 }));
   await mustPass('loja: serviço iniciado', () => irLoja('servico_iniciado'));
+  await mustPass('loja manda foto do pet no transporte', () => addDoc(collection(db, 'pedidos', idLoja, 'fotos'), foto(lojaUid)));
+  await mustPass('loja vê as fotos do transporte', () => getDocs(collection(db, 'pedidos', idLoja, 'fotos')));
   await mustPass('loja: pet pronto', () => irLoja('pronto_retorno'));
   await mustFail('loja marca retorno (é do motorista)', () => irLoja('retornando'));
   let avisoLoja;

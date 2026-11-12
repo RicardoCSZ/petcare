@@ -1,9 +1,10 @@
-import { collection, deleteDoc, doc, getDoc, onSnapshot, orderBy, query, serverTimestamp, writeBatch, type Timestamp } from 'firebase/firestore';
+import { addDoc, collection, deleteDoc, doc, getDoc, onSnapshot, orderBy, query, serverTimestamp, writeBatch, type Timestamp } from 'firebase/firestore';
 
 import { avisarFoto } from './avisos';
 import { idConversa } from './chat';
 import { db } from './firebase';
-import type { Pedido, StatusPedido } from './types';
+import { notificar, type Ref } from './notificacoes';
+import type { Pedido, StatusAgendamento, StatusPedido } from './types';
 
 /**
  * Fotos que o prestador manda durante o serviço: pedidos/{id}/fotos/{fotoId}.
@@ -66,4 +67,50 @@ export async function enviarFoto(pedido: Pedido, uid: string, imagem: string, le
 
 export function excluirFoto(pedidoId: string, fotoId: string) {
   return deleteDoc(doc(db, 'pedidos', pedidoId, 'fotos', fotoId));
+}
+
+// ---------- Fotos do pet shop ----------
+
+/** Status em que a loja pode mandar foto: com o pet na loja (espelhado em firestore.rules). */
+export const STATUS_FOTO_LOJA: (StatusPedido & StatusAgendamento)[] = ['no_petshop', 'servico_iniciado', 'pronto_retorno'];
+
+/** Onde ficam as fotos: no transporte (pedidos/{id}/fotos, junto com as do motorista) ou no agendamento direto. */
+export interface AlvoFotoLoja {
+  colecao: 'pedidos' | 'agendamentosLoja';
+  id: string;
+  tutorId: string;
+  petNome: string;
+  lojaNome: string;
+}
+
+export function watchFotosLoja(colecao: AlvoFotoLoja['colecao'], id: string, cb: (fotos: FotoServico[]) => void) {
+  const q = query(collection(db, colecao, id, 'fotos'), orderBy('criadoEm', 'asc'));
+  return onSnapshot(
+    q,
+    (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as FotoServico)),
+    () => cb([]),
+  );
+}
+
+/** Loja manda foto do pet (ex.: banho pronto) e avisa o tutor e os co-tutores. */
+export async function enviarFotoLoja(alvo: AlvoFotoLoja, uid: string, imagem: string, legenda: string) {
+  if (imagem.length > MAX_FOTO) throw new Error('muito-grande');
+  const texto = legenda.trim().slice(0, 200);
+  await addDoc(collection(db, alvo.colecao, alvo.id, 'fotos'), { autorId: uid, imagem, legenda: texto, criadoEm: serverTimestamp() });
+  const ref: Ref = alvo.colecao === 'pedidos' ? { pedidoId: alvo.id } : { agendamentoId: alvo.id };
+  void notificar(
+    alvo.tutorId,
+    'foto',
+    {
+      titulo: `📷 Foto de ${alvo.petNome}`,
+      corpo: texto || `${alvo.lojaNome} mandou uma foto de ${alvo.petNome}.`,
+      url: alvo.colecao === 'pedidos' ? `/pedido/${alvo.id}` : `/agendamento-loja/${alvo.id}`,
+    },
+    ref,
+    { familia: true },
+  );
+}
+
+export function excluirFotoLoja(colecao: AlvoFotoLoja['colecao'], id: string, fotoId: string) {
+  return deleteDoc(doc(db, colecao, id, 'fotos', fotoId));
 }

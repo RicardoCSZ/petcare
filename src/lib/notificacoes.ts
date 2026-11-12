@@ -68,11 +68,12 @@ export interface Notificacao {
   lida: boolean;
   pedidoId?: string;
   conversaId?: string;
+  agendamentoId?: string;
   criadoEm?: Timestamp;
 }
 
-/** Ligação que autoriza a gravação (regras): pedido, conversa ou nenhuma (admin). */
-export type Ref = { pedidoId: string } | { conversaId: string } | Record<string, never>;
+/** Ligação que autoriza a gravação (regras): pedido, conversa, agendamento na loja ou nenhuma (admin). */
+export type Ref = { pedidoId: string } | { conversaId: string } | { agendamentoId: string } | Record<string, never>;
 
 /** Espelho dos limites em firestore.rules. */
 const corta = (t: string, n: number) => (t.length > n ? t.slice(0, n - 1) + '…' : t);

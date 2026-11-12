@@ -5,6 +5,7 @@ import { Text, View } from 'react-native';
 
 import { ESPECIE, PORTE } from '@/components/agendamento-loja';
 import { Expansivel } from '@/components/expansivel';
+import { FotosLoja } from '@/components/fotos-loja';
 import { Botao, Carregando, Cartao, Link, Selo, Subtitulo, Tela, Texto, cores } from '@/components/ui';
 import { FotoPet } from '@/components/visual';
 import { useAuth } from '@/context/AuthContext';
@@ -147,6 +148,16 @@ export default function DetalheAgendamentoLoja() {
           <Texto>{a.observacoes}</Texto>
         </Cartao>
       ) : null}
+
+      {!cancelado && (
+        <FotosLoja
+          alvo={{ colecao: 'agendamentosLoja', id: a.id, tutorId: a.tutorId, petNome: pet.nome, lojaNome: a.petShopNome }}
+          uid={user.uid}
+          souLoja={souLoja}
+          status={a.status}
+          tutorNome={a.tutorNome}
+        />
+      )}
 
       <Cartao style={{ gap: 8 }}>
         <Subtitulo>Andamento</Subtitulo>

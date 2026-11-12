@@ -5,6 +5,7 @@ import { Text, View } from 'react-native';
 
 import { Expansivel } from '@/components/expansivel';
 import { FotoVeiculo } from '@/components/foto-veiculo';
+import { FotosLoja } from '@/components/fotos-loja';
 import { ACAO_LOJA, ESPECIE, ETAPAS_LOJA, PORTE, seloLoja } from '@/components/agendamento-loja';
 import { Avatar, Botao, Carregando, Cartao, Selo, Subtitulo, Tela, Texto, cores } from '@/components/ui';
 import { FotoPet } from '@/components/visual';
@@ -136,6 +137,16 @@ export default function DetalheAgendamentoLoja() {
           </Texto>
         )}
       </Cartao>
+
+      {!desfeito && (
+        <FotosLoja
+          alvo={{ colecao: 'pedidos', id: p.id, tutorId: p.tutorId, petNome: pet.nome, lojaNome: p.petShopNome ?? 'O pet shop' }}
+          uid={user.uid}
+          souLoja
+          status={p.status}
+          tutorNome={p.tutorNome}
+        />
+      )}
 
       {/* Etapas */}
       <Cartao style={{ gap: 8 }}>
