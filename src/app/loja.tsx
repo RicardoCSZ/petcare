@@ -13,6 +13,7 @@ import { Botao, Campo, Cartao, Carregando, Erro, Nota, Subtitulo, Tela, Texto, c
 import { useAuth } from '@/context/AuthContext';
 import { abertoAgora, agendaPadrao } from '@/lib/agenda';
 import { agendamentoAtivo, watchAgendamentosLoja } from '@/lib/agendamentos';
+import { ehNovo, useAgendaVistaEm } from '@/lib/novidades-loja';
 import { salvarPerfil, watchPedidosLoja } from '@/lib/api';
 import { enderecoVazio, validarEndereco, type Endereco } from '@/lib/cep';
 import { brl, ehProprio, mascaraTelefone, nomeServico, servicoPetShopLabel, statusFinais } from '@/lib/format';
@@ -50,6 +51,7 @@ export default function MinhaLoja() {
   const loja = useWatch(watchMinhaLoja, user ? [user.uid] : null);
   const pedidos = useWatch(watchPedidosLoja, user ? [user.uid] : null);
   const levados = useWatch(watchAgendamentosLoja, user ? [user.uid] : null);
+  const vistaEm = useAgendaVistaEm(user?.uid);
   const [editando, setEditando] = useState(false);
   // Loja antiga sem coordenada: completa uma vez (a distância aparece na lista do tutor).
   const semGeo = !!loja && !loja.geo;
@@ -77,6 +79,10 @@ export default function MinhaLoja() {
   const servicos = servicosDaLoja(loja);
   const menorPreco = Math.min(...servicos.map((sv) => loja.servicos[sv] ?? Infinity));
   // Transportes com motorista + agendamentos em que o tutor leva o pet.
+  // Agendamentos que chegaram depois da última visita à agenda: bolinha vermelha.
+  const novos =
+    (pedidos ?? []).filter((p) => !statusFinais.includes(p.status) && ehNovo(p.tempos.aguardando, vistaEm)).length +
+    (levados ?? []).filter((a) => agendamentoAtivo(a) && ehNovo(a.criadoEm, vistaEm)).length;
   const emAberto = [
     ...(pedidos ?? []).filter((p) => !statusFinais.includes(p.status)).map((p) => p.status as string),
     ...(levados ?? []).filter(agendamentoAtivo).map((a) => a.status as string),
@@ -137,11 +143,19 @@ export default function MinhaLoja() {
         <Cartao style={{ gap: 12 }}>
           <Subtitulo>Movimento</Subtitulo>
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Numero valor={proximos} rotulo="Agendados" icone="calendar-outline" cor={cores.primaria} />
+            <Numero valor={proximos} rotulo="Agendados" icone="calendar-outline" cor={cores.primaria} novos={novos} />
             <Numero valor={naLoja} rotulo="Na loja agora" icone="paw-outline" cor={cores.azul} />
             <Numero valor={prontos} rotulo="Prontos" icone="checkmark-done-outline" cor={cores.aviso} />
           </View>
-          <Botao titulo="Abrir agenda" icone={<Ionicons name="calendar" size={18} color="#fff" />} onPress={() => router.push('/loja-agenda')} />
+          {novos > 0 && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: cores.perigoClaro, borderRadius: 12, padding: 10 }}>
+              <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: cores.perigo }} />
+              <Text style={{ flex: 1, color: cores.perigo, fontWeight: '800' }}>
+                {novos === 1 ? 'Você tem 1 agendamento novo' : `Você tem ${novos} agendamentos novos`}
+              </Text>
+            </View>
+          )}
+          <Botao titulo={novos ? 'Ver agendamentos novos' : 'Abrir agenda'} icone={<Ionicons name="calendar" size={18} color="#fff" />} onPress={() => router.push('/loja-agenda')} />
         </Cartao>
       )}
 
@@ -208,7 +222,7 @@ function Pilula({ icone, texto, cor, fundo }: { icone: NomeIcone; texto: string;
   );
 }
 
-function Numero({ valor, rotulo, icone, cor }: { valor: number; rotulo: string; icone: NomeIcone; cor: string }) {
+function Numero({ valor, rotulo, icone, cor, novos = 0 }: { valor: number; rotulo: string; icone: NomeIcone; cor: string; novos?: number }) {
   return (
     <Pressable
       onPress={() => router.push('/loja-agenda')}
@@ -218,6 +232,13 @@ function Numero({ valor, rotulo, icone, cor }: { valor: number; rotulo: string; 
       <Ionicons name={icone} size={18} color={cor} />
       <Text style={{ fontSize: 22, fontWeight: '800', color: valor ? cores.texto : cores.textoSuave }}>{valor}</Text>
       <Text style={{ fontSize: 12, color: cores.textoSuave, textAlign: 'center' }}>{rotulo}</Text>
+      {novos > 0 && (
+        <View
+          accessibilityLabel={`${novos} novo(s)`}
+          style={{ position: 'absolute', top: -6, right: -6, minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: cores.perigo, borderWidth: 2, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ color: '#fff', fontSize: 11, fontWeight: '800' }}>{novos}</Text>
+        </View>
+      )}
     </Pressable>
   );
 }

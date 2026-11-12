@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Redirect, router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { ACAO_LOJA, ESPECIE, PORTE, seloLoja } from '@/components/agendamento-loja';
@@ -10,6 +10,7 @@ import { PROXIMA_ETAPA_LOJA, agendamentoAtivo, mudarAgendamento, servicosDoAgend
 import { mudarStatus, watchPedidosLoja } from '@/lib/api';
 import { brl, emojiServico, hora, nomeServico, servicosDoPedido, statusFinais } from '@/lib/format';
 import { useWatch } from '@/lib/hooks';
+import { ehNovo, marcarAgendaVista, useAgendaVistaEm } from '@/lib/novidades-loja';
 import { notify } from '@/lib/notify';
 import { formatarPlaca } from '@/lib/verificacao';
 import type { AgendamentoLoja, Pedido } from '@/lib/types';
@@ -39,6 +40,11 @@ export default function AgendaLoja() {
   const levados = useWatch(watchAgendamentosLoja, user ? [user.uid] : null);
   const [aba, setAba] = useState<Aba>('proximos');
   const [hoje] = useState(() => inicioDoDia(Date.now()));
+  // Enquanto a agenda está aberta, os que chegaram desde a última visita aparecem como novos;
+  // ao sair, tudo conta como visto (some a bolinha vermelha do painel).
+  const vistaEm = useAgendaVistaEm(user?.uid);
+  const uid = user?.uid;
+  useEffect(() => () => void (uid && marcarAgendaVista(uid)), [uid]);
 
   if (loading) return <Carregando />;
   if (!user) return <Redirect href="/login" />;
@@ -93,7 +99,13 @@ export default function AgendaLoja() {
       {grupos.map((g) => (
         <View key={g.dia} style={{ gap: 10 }}>
           <Text style={{ fontSize: 13, fontWeight: '800', color: cores.textoSuave, textTransform: 'uppercase', letterSpacing: 0.5 }}>{g.dia}</Text>
-          {g.itens.map((i) => (i.tipo === 'pedido' ? <CartaoAgendamento key={i.p.id} pedido={i.p} /> : <CartaoLevado key={i.a.id} agendamento={i.a} />))}
+          {g.itens.map((i) =>
+            i.tipo === 'pedido' ? (
+              <CartaoAgendamento key={i.p.id} pedido={i.p} novo={aba === 'proximos' && ehNovo(i.p.tempos.aguardando, vistaEm)} />
+            ) : (
+              <CartaoLevado key={i.a.id} agendamento={i.a} novo={aba === 'proximos' && ehNovo(i.a.criadoEm, vistaEm)} />
+            ),
+          )}
         </View>
       ))}
     </Tela>
@@ -114,7 +126,7 @@ function Resumo({ numero, texto, icone }: { numero: number; texto: string; icone
   );
 }
 
-function CartaoAgendamento({ pedido: p }: { pedido: Pedido }) {
+function CartaoAgendamento({ pedido: p, novo }: { pedido: Pedido; novo?: boolean }) {
   const [ocupado, setOcupado] = useState(false);
   const selo = seloLoja(p);
   const acao = ACAO_LOJA[p.status];
@@ -137,7 +149,8 @@ function CartaoAgendamento({ pedido: p }: { pedido: Pedido }) {
   const cuidados = [pet.necessidadesEspeciais, pet.observacoes].filter((x): x is string => !!x && !!x.trim());
 
   return (
-    <View style={{ backgroundColor: '#fff', borderRadius: raio.g, borderWidth: 1, borderColor: cores.borda, overflow: 'hidden', opacity: encerrado ? 0.75 : 1 }}>
+    <View style={{ backgroundColor: '#fff', borderRadius: raio.g, borderWidth: novo ? 2 : 1, borderColor: novo ? cores.perigo : cores.borda, overflow: 'hidden', opacity: encerrado ? 0.75 : 1 }}>
+      {novo && <FaixaNovo />}
       {/* Topo abre os detalhes (o botão da etapa fica fora: botão dentro de botão não vale). */}
       <Pressable
         onPress={() => router.push({ pathname: '/loja-pedido/[id]', params: { id: p.id } })}
@@ -204,7 +217,7 @@ function CartaoAgendamento({ pedido: p }: { pedido: Pedido }) {
 }
 
 /** Agendamento em que o próprio tutor traz o pet: etapas marcadas pela loja. */
-function CartaoLevado({ agendamento: a }: { agendamento: AgendamentoLoja }) {
+function CartaoLevado({ agendamento: a, novo }: { agendamento: AgendamentoLoja; novo?: boolean }) {
   const [ocupado, setOcupado] = useState(false);
   const proxima = PROXIMA_ETAPA_LOJA[a.status];
   const encerrado = !agendamentoAtivo(a);
@@ -224,7 +237,8 @@ function CartaoLevado({ agendamento: a }: { agendamento: AgendamentoLoja }) {
   }
 
   return (
-    <View style={{ backgroundColor: '#fff', borderRadius: raio.g, borderWidth: 1, borderColor: cores.borda, overflow: 'hidden', opacity: encerrado ? 0.75 : 1 }}>
+    <View style={{ backgroundColor: '#fff', borderRadius: raio.g, borderWidth: novo ? 2 : 1, borderColor: novo ? cores.perigo : cores.borda, overflow: 'hidden', opacity: encerrado ? 0.75 : 1 }}>
+      {novo && <FaixaNovo />}
       <Pressable onPress={abrir} accessibilityRole="button" accessibilityLabel={`Detalhes de ${pet.nome}`} style={({ pressed }) => ({ flexDirection: 'row', gap: 12, padding: 14, opacity: pressed ? 0.7 : 1 })}>
         <View style={{ alignItems: 'center', gap: 8 }}>
           <Text style={{ fontSize: 17, fontWeight: '800', color: cores.texto }}>{hora(a.agendadoPara)}</Text>
@@ -270,6 +284,16 @@ function Info({ icone, texto }: { icone: keyof typeof Ionicons.glyphMap; texto: 
     <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
       <Ionicons name={icone} size={15} color={cores.textoSuave} style={{ marginTop: 2 }} />
       <Text style={{ flex: 1, fontSize: 13, color: cores.texto, lineHeight: 19 }}>{texto}</Text>
+    </View>
+  );
+}
+
+/** Faixa vermelha no topo do cartão de um agendamento que chegou desde a última visita. */
+function FaixaNovo() {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: cores.perigoClaro, paddingHorizontal: 14, paddingVertical: 6 }}>
+      <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: cores.perigo }} />
+      <Text style={{ color: cores.perigo, fontWeight: '800', fontSize: 12 }}>NOVO AGENDAMENTO</Text>
     </View>
   );
 }
