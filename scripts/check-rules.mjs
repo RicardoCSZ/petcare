@@ -845,6 +845,8 @@ if (idLoja) {
   await login(demo('joao'));
   await ir('a_caminho', undefined, { pedidoId: idLoja });
   await checkIn(idLoja);
+  await mustFail('motorista volta etapa (levando → a caminho)', () => updateDoc(doc(db, 'pedidos', idLoja), { status: 'aceito', 'tempos.aceito': serverTimestamp() }));
+  await ir('em_andamento', undefined, { pedidoId: idLoja });
   await ir('no_petshop', undefined, { pedidoId: idLoja });
   await logout();
   await login(demo('loja'));

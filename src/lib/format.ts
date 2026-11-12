@@ -164,7 +164,7 @@ export function statusLabel(status: StatusPedido, tipo: TipoServico) {
     recusado: 'Recusado',
     expirado: 'Sem resposta',
     a_caminho: tipo === 'petsitter' ? 'Indo buscar o pet' : 'Prestador a caminho',
-    em_andamento: tipo === 'petsitter' ? 'Hospedado com o cuidador' : 'Passeio em andamento',
+    em_andamento: tipo === 'petsitter' ? 'Hospedado com o cuidador' : tipo === 'transporte' ? 'Levando ao pet shop' : 'Passeio em andamento',
     no_petshop: 'Chegou ao Pet Shop',
     servico_iniciado: 'Serviço iniciado',
     pronto_retorno: 'Pronto para retornar',
@@ -193,7 +193,7 @@ export const acaoPrestador: Partial<Record<StatusPedido, string>> = {
 export const fluxoStatus: Record<TipoServico, StatusPedido[]> = {
   passeio: ['aguardando', 'aceito', 'a_caminho', 'em_andamento', 'concluido'],
   petsitter: ['aguardando', 'aceito', 'a_caminho', 'em_andamento', 'concluido'],
-  transporte: ['aguardando', 'aceito', 'a_caminho', 'no_petshop', 'servico_iniciado', 'pronto_retorno', 'retornando', 'concluido'],
+  transporte: ['aguardando', 'aceito', 'a_caminho', 'em_andamento', 'no_petshop', 'servico_iniciado', 'pronto_retorno', 'retornando', 'concluido'],
 };
 
 /** Etapas deste pedido: na hospedagem em que o tutor leva o pet, não há "indo buscar". */

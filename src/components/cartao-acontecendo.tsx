@@ -43,7 +43,9 @@ function situacaoPrestador(p: Pedido, minutos: number | null, fim: Date, fezChec
     a_caminho: fezCheckin ? [`Você chegou para buscar ${pet}`, 'Comece o serviço quando estiver com o pet'] : [`Indo buscar ${pet}`, 'Faça o check-in ao chegar no endereço'],
     em_andamento: hospedagem
       ? [`${pet} está hospedado com você`, 'Marque a rotina no diário']
-      : [`Em serviço com ${pet}`, `${minutos != null ? `Há ${textoDuracao(Math.max(1, minutos))} · ` : ''}termina por volta de ${hhmm}`],
+      : p.tipo === 'transporte'
+        ? [`Levando ${pet} ao pet shop`, 'Toque em "Cheguei ao Pet Shop" ao chegar']
+        : [`Em serviço com ${pet}`, `${minutos != null ? `Há ${textoDuracao(Math.max(1, minutos))} · ` : ''}termina por volta de ${hhmm}`],
   };
   return m[p.status] ?? [statusLabel(p.status, p.tipo), `Com ${pet}`];
 }
@@ -61,7 +63,9 @@ function situacao(p: Pedido, minutos: number | null, fim: Date) {
     a_caminho: [`${nome} está indo buscar ${pet}`, 'Avisamos quando chegar no endereço'],
     em_andamento: hospedagem
       ? [`${pet} está hospedado com ${nome}`, 'Acompanhe a rotina no diário']
-      : [`${pet} está passeando com ${nome}`, `${minutos != null ? `Há ${textoDuracao(Math.max(1, minutos))} · ` : ''}termina por volta de ${hhmm}`],
+      : p.tipo === 'transporte'
+        ? [`${nome} está levando ${pet} ao pet shop`, 'Acompanhe pelo mapa']
+        : [`${pet} está passeando com ${nome}`, `${minutos != null ? `Há ${textoDuracao(Math.max(1, minutos))} · ` : ''}termina por volta de ${hhmm}`],
   };
   return m[p.status] ?? [statusLabel(p.status, p.tipo), `Com ${nome}`];
 }

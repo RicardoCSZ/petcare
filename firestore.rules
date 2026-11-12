@@ -697,7 +697,9 @@ service cloud.firestore {
           'petsitter': d.get('entrega', 'cuidador') == 'tutor' ? tutorLeva : simples,
           'transporte': {
             'aceito': 'a_caminho',
-            'a_caminho': 'no_petshop',
+            // Pegou o pet na casa do tutor (depois do check-in) e está levando ao pet shop.
+            'a_caminho': 'em_andamento',
+            'em_andamento': 'no_petshop',
             'no_petshop': 'servico_iniciado',
             'servico_iniciado': 'pronto_retorno',
             'pronto_retorno': 'retornando',
@@ -825,6 +827,8 @@ service cloud.firestore {
               && (request.time >= resource.data.tempos.aguardando + duration.value(48, 'h')
                   || request.time >= resource.data.agendadoPara))
           || (ehPrestador && proximo(resource.data, de) == para)
+          // APKs anteriores à etapa "levando ao pet shop" vão direto de a caminho para o pet shop.
+          || (ehPrestador && resource.data.tipo == 'transporte' && de == 'a_caminho' && para == 'no_petshop')
           || (ehLoja(resource.data) && de in ['no_petshop', 'servico_iniciado'] && proximo(resource.data, de) == para)
           // Aceito: até 30 min antes do horário, ou 1 h depois se o serviço não começou
           // (espelho de podeCancelar em format.ts).

@@ -40,7 +40,11 @@ const textoParaTutor: Partial<Record<StatusPedido, (p: Pedido) => string>> = {
   expirado: (p) => `${primeiro(p.prestadorNome)} não respondeu a tempo: ${descricao(p).toLowerCase()}. Toque para ver outros prestadores livres.`,
   a_caminho: (p) => `${primeiro(p.prestadorNome)} está a caminho para buscar ${p.pet.nome}.`,
   em_andamento: (p) =>
-    p.tipo === 'petsitter' ? `${p.pet.nome} chegou na casa de ${primeiro(p.prestadorNome)}. Hospedagem começou 🏡` : `${p.pet.nome} saiu para passear! 🐕`,
+    p.tipo === 'petsitter'
+      ? `${p.pet.nome} chegou na casa de ${primeiro(p.prestadorNome)}. Hospedagem começou 🏡`
+      : p.tipo === 'transporte'
+        ? `${primeiro(p.prestadorNome)} pegou ${p.pet.nome} e está levando ao ${p.petShopNome ?? 'pet shop'} 🚗`
+        : `${p.pet.nome} saiu para passear! 🐕`,
   no_petshop: (p) => `${p.pet.nome} chegou ao ${p.petShopNome ?? 'pet shop'}.`,
   servico_iniciado: (p) => `O serviço de ${p.pet.nome} começou no pet shop.`,
   pronto_retorno: (p) => `${p.pet.nome} está pronto para voltar.`,

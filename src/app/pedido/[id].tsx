@@ -62,7 +62,7 @@ function mensagem(p: Pedido) {
     aguardando: 'Aguardando o prestador aceitar',
     aceito: 'Pedido aceito!',
     a_caminho: `Indo buscar ${pet}`,
-    em_andamento: p.tipo === 'petsitter' ? `${pet} está hospedado` : `${pet} está passeando!`,
+    em_andamento: p.tipo === 'petsitter' ? `${pet} está hospedado` : p.tipo === 'transporte' ? `${pet} está indo para o pet shop` : `${pet} está passeando!`,
     no_petshop: `${pet} chegou ao Pet Shop`,
     servico_iniciado: 'Serviço em andamento',
     pronto_retorno: `${pet} está pronto para voltar`,
@@ -349,7 +349,9 @@ Se você já está no endereço, continue. O tutor verá essa distância.`,
                 ? pedido.entrega === 'tutor'
                   ? `Recebi ${pedido.pet.nome}: começar hospedagem`
                   : `Peguei ${pedido.pet.nome}: começar hospedagem`
-                : (acaoPrestador[prox] ?? statusLabel(prox, pedido.tipo))
+                : pedido.tipo === 'transporte' && prox === 'em_andamento'
+                  ? `Peguei ${pedido.pet.nome}: levar ao pet shop`
+                  : (acaoPrestador[prox] ?? statusLabel(prox, pedido.tipo))
             }
             carregando={ocupado}
             onPress={() => ir(prox)}

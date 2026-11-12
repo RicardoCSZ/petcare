@@ -25,6 +25,8 @@ export function seloLoja(p: Pedido): { texto: string; cor: string; fundo: string
       return { texto: 'Confirmado', cor: cores.primaria, fundo: cores.primariaClara };
     case 'a_caminho':
       return { texto: 'Motorista buscando o pet', cor: cores.azul, fundo: cores.azulClaro };
+    case 'em_andamento':
+      return { texto: 'A caminho da loja', cor: cores.azul, fundo: cores.azulClaro };
     case 'no_petshop':
       return { texto: 'Pet chegou na loja', cor: cores.azul, fundo: cores.azulClaro };
     case 'servico_iniciado':
@@ -45,6 +47,7 @@ export const ETAPAS_LOJA: { status: StatusPedido; titulo: string }[] = [
   { status: 'aguardando', titulo: 'Agendamento feito' },
   { status: 'aceito', titulo: 'Motorista confirmou' },
   { status: 'a_caminho', titulo: 'Motorista foi buscar o pet' },
+  { status: 'em_andamento', titulo: 'Motorista pegou o pet' },
   { status: 'no_petshop', titulo: 'Pet chegou na loja' },
   { status: 'servico_iniciado', titulo: 'Serviço iniciado' },
   { status: 'pronto_retorno', titulo: 'Pet pronto para buscar' },
