@@ -268,7 +268,14 @@ Se você já está no endereço, continue. O tutor verá essa distância.`,
     const texto = tutorBusca
       ? `Confirme que ${tutor} já buscou ${pet}.`
       : `Confirme que ${pet} foi entregue em casa. Sua localização será registrada como check-out e o serviço será encerrado.`;
-    if (!(await confirm(titulo, texto, 'Concluir'))) return;
+    // Concluir bem antes do combinado (ex.: hospedagem de 2 dias encerrada em 2 horas): avisa antes.
+    const previsto = fimDoServico(pedido!.agendadoPara.toDate(), pedido!.duracaoMin);
+    const antes = Date.now() < previsto.getTime() - 15 * 60_000;
+    const combinado = { passeio: 'O passeio estava combinado', transporte: 'O transporte estava previsto', petsitter: 'A hospedagem estava combinada' }[pedido!.tipo];
+    const aviso = antes
+      ? `\n\n⚠️ Antes do horário: ${combinado.toLowerCase()} até ${dataHora(previsto)}. Só conclua se ${pet} já voltou para ${tutor} de verdade. Depois de concluído, o serviço não pode ser retomado.`
+      : '';
+    if (!(await confirm(titulo, texto + aviso, antes ? 'Concluir mesmo assim' : 'Concluir'))) return;
     setOcupado(true);
     try {
       const v = tutorBusca ? { distanciaM: null, precisaoM: null } : await conferirLocal('Check-out');
