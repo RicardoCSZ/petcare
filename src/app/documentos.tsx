@@ -4,7 +4,9 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { Botao, Campo, Carregando, Cartao, Erro, Subtitulo, Tela, Texto, cores, type NomeIcone } from '@/components/ui';
+import { EditorFotoVeiculo } from '@/components/foto-veiculo';
 import { useAuth } from '@/context/AuthContext';
+import { salvarPerfil } from '@/lib/api';
 import { useWatch } from '@/lib/hooks';
 import { escolherImagem, perguntarOrigem } from '@/lib/imagens';
 import { confirm, notify } from '@/lib/notify';
@@ -92,6 +94,13 @@ export default function Documentos() {
               ? `Você recebe pedidos de transporte${perfil.veiculo ? ` com o ${textoVeiculo(perfil.veiculo)}` : ''}.`
               : 'Para aparecer para os tutores e receber pedidos de transporte, envie a CNH e o documento do carro (CRLV) e aguarde a aprovação.'}
           </Texto>
+          <Texto negrito tamanho={14}>
+            Foto do carro
+          </Texto>
+          <Texto suave tamanho={13}>
+            Aparece para o tutor e para o pet shop reconhecerem o carro na hora de entregar o pet. Fotografe de lado, com o carro inteiro.
+          </Texto>
+          <EditorFotoVeiculo foto={perfil.fotoVeiculo} onChange={(foto) => salvarPerfil(perfil.id, { fotoVeiculo: foto })} />
         </Cartao>
       )}
 

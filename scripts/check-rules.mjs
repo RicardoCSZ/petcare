@@ -67,6 +67,9 @@ const prestJoao = (await getDoc(doc(db, 'users', joao))).data();
 await mustFail('prestador muda o próprio papel', () => updateDoc(doc(db, 'users', joao), { papel: 'tutor' }));
 await mustFail('prestador se dá nota 5', () => updateDoc(doc(db, 'users', joao), { avaliacao: 5, avaliacoes: 99 }));
 await mustPass('prestador edita a bio', () => updateDoc(doc(db, 'users', joao), { bio: prestJoao.bio ?? '' }));
+await mustPass('prestador envia a foto do carro', () => updateDoc(doc(db, 'users', joao), { fotoVeiculo: 'data:image/jpeg;base64,AAAA' }));
+await mustFail('foto do carro grande demais', () => updateDoc(doc(db, 'users', joao), { fotoVeiculo: 'x'.repeat(200001) }));
+await mustPass('prestador tira a foto do carro', () => updateDoc(doc(db, 'users', joao), { fotoVeiculo: prestJoao.fotoVeiculo ?? null }));
 await logout();
 
 const carlos = await login(demo('carlos'));

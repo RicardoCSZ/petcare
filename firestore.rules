@@ -44,6 +44,10 @@ service cloud.firestore {
       let f = d.get('foto', null);
       return f == null || (f is string && f.size() <= 200000);
     }
+    function fotoVeiculoOk(d) {
+      let f = d.get('fotoVeiculo', null);
+      return f == null || (f is string && f.size() <= 200000);
+    }
 
     // ---------- Perfis ----------
     // Públicos para usuários logados (tutor navega pelos prestadores).
@@ -168,7 +172,7 @@ service cloud.firestore {
                                                  'transporteOk', 'veiculo', 'recebimentoOk', 'destaqueAte', 'indicacaoResgate'])
         // Data de cadastro do servidor: conta o prazo para usar um código de indicação.
         && request.resource.data.criadoEm == request.time
-        && fotoOk(request.resource.data)
+        && fotoOk(request.resource.data) && fotoVeiculoOk(request.resource.data)
         && precosOk(request.resource.data) && servicosOk(request.resource.data) && agendaOk(request.resource.data)
         && atendimentoOk(request.resource.data) && geoOk(request.resource.data);
 
@@ -178,7 +182,7 @@ service cloud.firestore {
         && !changed().hasAny(['papel', 'avaliacao', 'avaliacoes', 'ultimaReview', 'criadoEm',
                               'aceitos', 'concluidos', 'cancelados', 'semResposta', 'statsPedido', 'veiculo', 'recebimentoOk',
                               'destaqueAte', 'indicacaoResgate'])
-        && fotoOk(request.resource.data)
+        && fotoOk(request.resource.data) && fotoVeiculoOk(request.resource.data)
         && (!changed().hasAny(['verificado']) || request.resource.data.verificado == false)
         // Transporte: o dono só pausa (ex.: trocou de carro); liberar é do admin.
         && (!changed().hasAny(['transporteOk']) || request.resource.data.transporteOk == false)

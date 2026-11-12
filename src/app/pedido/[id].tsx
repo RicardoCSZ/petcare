@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Linking, Pressable, Text, View } from 'react-native';
+import { Image, Linking, Pressable, Text, View } from 'react-native';
 
 import { tituloPedido } from '@/components/cartao-pedido';
 import { FichaPet } from '@/components/ficha-pet';
@@ -396,7 +396,11 @@ Se você já está no endereço, continue. O tutor verá essa distância.`,
         {/* Transporte aceito: carro do motorista, para conferir na hora da busca. */}
         {pedido.veiculo && (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: cores.azulClaro, borderRadius: 12, padding: 10, marginTop: 6 }}>
-            <Ionicons name="car-sport" size={22} color={cores.azul} />
+            {prestador?.fotoVeiculo ? (
+              <Image source={{ uri: prestador.fotoVeiculo }} style={{ width: 64, height: 44, borderRadius: 8 }} accessibilityLabel="Foto do carro" />
+            ) : (
+              <Ionicons name="car-sport" size={22} color={cores.azul} />
+            )}
             <View style={{ flex: 1 }}>
               <Texto negrito tamanho={14}>
                 {textoVeiculo(pedido.veiculo)}

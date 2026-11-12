@@ -6,6 +6,7 @@ import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BotaoFavorito } from '@/components/botao-favorito';
+import { FotoVeiculo } from '@/components/foto-veiculo';
 import { Avatar, Botao, Carregando, Erro, Tela, Texto, cores, raio, type NomeIcone } from '@/components/ui';
 import { SelosServicos } from '@/components/visual';
 import { useAuth } from '@/context/AuthContext';
@@ -231,6 +232,7 @@ export default function PerfilPrestador() {
             )}
           </Bloco>
 
+          {p.servicos?.includes('transporte') && p.transporteOk && p.veiculo && p.fotoVeiculo ? <FotoVeiculo foto={p.fotoVeiculo} altura={170} /> : null}
           {p.servicos?.includes('transporte') && p.transporteOk && p.veiculo ? (
             <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center', backgroundColor: cores.azulClaro, borderRadius: 14, padding: 12 }}>
               <Ionicons name="car-sport" size={24} color={cores.azul} />

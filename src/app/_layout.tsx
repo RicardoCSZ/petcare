@@ -108,6 +108,7 @@ function Navegacao() {
           <Stack.Screen name="admin-suporte" options={{ title: 'Fila do suporte' }} />
           <Stack.Screen name="loja" options={{ title: 'Minha loja' }} />
           <Stack.Screen name="loja-agenda" options={{ title: 'Agenda da loja' }} />
+          <Stack.Screen name="loja-pedido/[id]" options={{ title: 'Agendamento' }} />
           <Stack.Screen name="admin-lojas" options={{ title: 'Lojas para aprovar' }} />
           <Stack.Screen name="admin-problemas" options={{ title: 'Problemas relatados' }} />
           <Stack.Screen name="ajuda" options={{ title: 'Central de ajuda' }} />

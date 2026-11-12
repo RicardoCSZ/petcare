@@ -47,6 +47,8 @@ export interface Perfil {
   transporteOk?: boolean;
   /** Carro do transporte, copiado do CRLV aprovado (placa fica só no documento e no pedido aceito). */
   veiculo?: VeiculoPublico;
+  /** Foto do carro, enviada pelo motorista (JPEG em data URI, como as outras fotos). */
+  fotoVeiculo?: string | null;
   avaliacao?: number;
   avaliacoes?: number;
   /** Estatísticas: só mudam junto com a transição de um pedido (regras). */

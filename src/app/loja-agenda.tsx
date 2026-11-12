@@ -1,51 +1,19 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Redirect } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
+import { ACAO_LOJA, ESPECIE, PORTE, seloLoja } from '@/components/agendamento-loja';
 import { Abas, Avatar, Botao, Carregando, Selo, Tela, Texto, cores, raio } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
 import { mudarStatus, watchPedidosLoja } from '@/lib/api';
-import { brl, emojiServico, hora, nomeServico, servicosDoPedido, statusFinais, statusLabel } from '@/lib/format';
+import { brl, emojiServico, hora, nomeServico, servicosDoPedido, statusFinais } from '@/lib/format';
 import { useWatch } from '@/lib/hooks';
 import { notify } from '@/lib/notify';
 import { formatarPlaca } from '@/lib/verificacao';
-import type { Pedido, StatusPedido } from '@/lib/types';
+import type { Pedido } from '@/lib/types';
 
 type Aba = 'proximos' | 'historico';
-
-const PORTE = { pequeno: 'Pequeno', medio: 'Médio', grande: 'Grande' } as const;
-const ESPECIE = { cachorro: 'Cachorro', gato: 'Gato', outro: 'Pet' } as const;
-
-/** Etapas em que a loja age (espelho de ehLoja/transicaoOk em firestore.rules). */
-const ACAO_LOJA: Partial<Record<StatusPedido, { para: StatusPedido; titulo: string; icone: keyof typeof Ionicons.glyphMap }>> = {
-  no_petshop: { para: 'servico_iniciado', titulo: 'Iniciar serviço', icone: 'play' },
-  servico_iniciado: { para: 'pronto_retorno', titulo: 'Pet pronto para buscar', icone: 'checkmark-done' },
-};
-
-/** Visual do status do ponto de vista da loja. */
-function seloLoja(p: Pedido): { texto: string; cor: string; fundo: string } {
-  switch (p.status) {
-    case 'aguardando':
-      return { texto: 'Aguardando motorista', cor: cores.aviso, fundo: cores.avisoClaro };
-    case 'aceito':
-      return { texto: 'Confirmado', cor: cores.primaria, fundo: cores.primariaClara };
-    case 'a_caminho':
-      return { texto: 'Motorista buscando o pet', cor: cores.azul, fundo: cores.azulClaro };
-    case 'no_petshop':
-      return { texto: 'Pet chegou na loja', cor: cores.azul, fundo: cores.azulClaro };
-    case 'servico_iniciado':
-      return { texto: 'Em atendimento', cor: cores.azul, fundo: cores.azulClaro };
-    case 'pronto_retorno':
-      return { texto: 'Aguardando retirada', cor: cores.aviso, fundo: cores.avisoClaro };
-    case 'retornando':
-      return { texto: 'Voltando para casa', cor: cores.primaria, fundo: cores.primariaClara };
-    case 'concluido':
-      return { texto: 'Concluído', cor: cores.sucesso, fundo: cores.primariaClara };
-    default:
-      return { texto: statusLabel(p.status, p.tipo), cor: cores.perigo, fundo: cores.perigoClaro };
-  }
-}
 
 const inicioDoDia = (ms: number) => {
   const d = new Date(ms);
@@ -163,7 +131,12 @@ function CartaoAgendamento({ pedido: p }: { pedido: Pedido }) {
 
   return (
     <View style={{ backgroundColor: '#fff', borderRadius: raio.g, borderWidth: 1, borderColor: cores.borda, overflow: 'hidden', opacity: encerrado ? 0.75 : 1 }}>
-      <View style={{ flexDirection: 'row', gap: 12, padding: 14 }}>
+      {/* Topo abre os detalhes (o botão da etapa fica fora: botão dentro de botão não vale). */}
+      <Pressable
+        onPress={() => router.push({ pathname: '/loja-pedido/[id]', params: { id: p.id } })}
+        accessibilityRole="button"
+        accessibilityLabel={`Detalhes de ${pet.nome}`}
+        style={({ pressed }) => ({ flexDirection: 'row', gap: 12, padding: 14, opacity: pressed ? 0.7 : 1 })}>
         <View style={{ alignItems: 'center', gap: 8 }}>
           <Text style={{ fontSize: 17, fontWeight: '800', color: cores.texto }}>{hora(p.agendadoPara)}</Text>
           <Avatar foto={pet.foto} nome={pet.nome} tamanho={48} icone="paw" />
@@ -175,7 +148,8 @@ function CartaoAgendamento({ pedido: p }: { pedido: Pedido }) {
           <Text style={{ fontSize: 13, color: cores.textoSuave }}>{detalhes}</Text>
           <Selo texto={selo.texto} cor={selo.cor} fundo={selo.fundo} />
         </View>
-      </View>
+        <Ionicons name="chevron-forward" size={20} color={cores.textoSuave} style={{ alignSelf: 'center' }} />
+      </Pressable>
 
       <View style={{ paddingHorizontal: 14, paddingBottom: 12, gap: 8 }}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
@@ -212,6 +186,11 @@ function CartaoAgendamento({ pedido: p }: { pedido: Pedido }) {
           </View>
         )}
         {p.status === 'pronto_retorno' && <Texto suave tamanho={12}>O motorista foi avisado para buscar.</Texto>}
+        <Text
+          onPress={() => router.push({ pathname: '/loja-pedido/[id]', params: { id: p.id } })}
+          style={{ color: cores.primaria, fontWeight: '700', fontSize: 13, marginTop: 2 }}>
+          Ver detalhes do agendamento ›
+        </Text>
       </View>
     </View>
   );

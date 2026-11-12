@@ -47,6 +47,9 @@ export async function escolherImagem(
 /** Foto de perfil/pet: pequena o bastante para caber no documento (regras: 200 KB). */
 export const FOTO_PERFIL = { largura: 480, qualidade: 0.7, quadrado: true };
 
+/** Foto do carro do motorista: paisagem, sem recorte, dentro dos 200 KB. */
+export const FOTO_VEICULO = { largura: 720, qualidade: 0.6 };
+
 /** Foto de destaque do pet (topo do perfil): maior, ainda dentro dos 200 KB. */
 export const FOTO_PET = { largura: 720, qualidade: 0.7, quadrado: true };
 
