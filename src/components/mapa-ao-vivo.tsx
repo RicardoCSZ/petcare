@@ -2,12 +2,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 
+import { watchPerfil } from '@/lib/api';
 import { formatarDistancia } from '@/lib/geo';
 import { useWatch } from '@/lib/hooks';
 import { iniciarRastreio, kmPercorridos, rastreavel, watchRastro } from '@/lib/rastreio';
 import type { Pedido } from '@/lib/types';
 
-import { MapaIlustrativo } from './mapa-ilustrativo';
 import { MapaOSM } from './mapa-osm';
 import { Texto, cores } from './ui';
 
@@ -29,6 +29,8 @@ const haQuanto = (s: number) => (s < 60 ? `há ${s} s` : `há ${Math.round(s / 6
  */
 export function MapaAoVivo({ pedido, souPrestador }: { pedido: Pedido; souPrestador: boolean }) {
   const rastro = useWatch(watchRastro, [pedido.id]);
+  // Antes do primeiro sinal de GPS: mapa de verdade na região do tutor (centro do bairro, nunca o endereço exato).
+  const tutor = useWatch(watchPerfil, rastro ? null : [pedido.tutorId]);
   const [erro, setErro] = useState<'permissao' | 'falha' | null>(null);
   const ativo = rastreavel(pedido);
   const pontosRef = useRef(rastro?.pontos ?? []);
@@ -51,7 +53,18 @@ export function MapaAoVivo({ pedido, souPrestador }: { pedido: Pedido; souPresta
 
   return (
     <View style={{ gap: 8 }}>
-      {rastro ? <MapaOSM centro={rastro} pontos={rastro.pontos} /> : <MapaIlustrativo />}
+      {rastro ? (
+        <MapaOSM centro={rastro} pontos={rastro.pontos} />
+      ) : tutor?.geo ? (
+        <MapaOSM centro={tutor.geo} semPosicao />
+      ) : (
+        <View style={{ height: 140, borderRadius: 16, backgroundColor: '#EFE9E1', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+          <Ionicons name="map-outline" size={30} color={cores.textoSuave} />
+          <Texto suave tamanho={13}>
+            O mapa aparece com o primeiro sinal de GPS.
+          </Texto>
+        </View>
+      )}
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
         <Ionicons name={erro ? 'alert-circle' : 'location'} size={18} color={erro ? cores.aviso : cores.primaria} />
         <View style={{ flex: 1 }}>

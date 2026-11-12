@@ -49,7 +49,18 @@ function enquadrar(pontos: PontoGeo[], largura: number, altura: number) {
   return ZOOM_MIN;
 }
 
-export function MapaOSM({ centro, pontos = [], altura = 260 }: { centro: PontoGeo; pontos?: PontoGeo[]; altura?: number }) {
+export function MapaOSM({
+  centro,
+  pontos = [],
+  altura = 260,
+  semPosicao = false,
+}: {
+  centro: PontoGeo;
+  pontos?: PontoGeo[];
+  altura?: number;
+  /** Ainda sem GPS: o centro é só a região do tutor (casinha no lugar do marcador ao vivo). */
+  semPosicao?: boolean;
+}) {
   const [largura, setLargura] = useState(0);
   // null = automático (enquadra tudo e acompanha); número = zoom escolhido pela pessoa.
   const [zoomManual, setZoomManual] = useState<number | null>(null);
@@ -166,7 +177,14 @@ export function MapaOSM({ centro, pontos = [], altura = 260 }: { centro: PontoGe
         />
       )}
 
-      {atual && (
+      {atual && semPosicao && (
+        <View
+          pointerEvents="none"
+          style={{ position: 'absolute', left: atual.x - 18, top: atual.y - 18, width: 36, height: 36, borderRadius: 18, backgroundColor: cores.primaria, borderWidth: 3, borderColor: '#fff', alignItems: 'center', justifyContent: 'center', elevation: 4 }}>
+          <Ionicons name="home" size={17} color="#fff" />
+        </View>
+      )}
+      {atual && !semPosicao && (
         <View
           pointerEvents="none"
           style={{
