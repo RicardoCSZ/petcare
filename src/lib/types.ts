@@ -269,6 +269,31 @@ export interface PedidoPrivado {
   geo?: LocalServico | null;
 }
 
+export type StatusAgendamento = 'agendado' | 'no_petshop' | 'servico_iniciado' | 'pronto_retorno' | 'concluido' | 'cancelado';
+
+/** agendamentosLoja/{id} — o tutor leva o pet ao pet shop, sem motorista (src/lib/agendamentos.ts). */
+export interface AgendamentoLoja {
+  id: string;
+  tutorId: string;
+  tutorNome: string;
+  petShopId: string;
+  petShopDonoId: string;
+  petShopNome: string;
+  petId: string;
+  pet: PetResumo;
+  servicoPetShop: ServicoPetShop;
+  servicosExtras?: ServicoPetShop[];
+  nomesServicos?: Partial<Record<ServicoProprio, string>>;
+  /** Soma dos serviços, pago na loja. */
+  valorPetShop: number;
+  agendadoPara: Timestamp;
+  observacoes: string;
+  status: StatusAgendamento;
+  tempos: Partial<Record<StatusAgendamento, Timestamp>>;
+  canceladoPor?: 'tutor' | 'loja';
+  criadoEm?: Timestamp;
+}
+
 /** avaliacoesLoja/{pedidoId} — nota do tutor para o pet shop de um transporte concluído. */
 export interface AvaliacaoLoja {
   id: string;

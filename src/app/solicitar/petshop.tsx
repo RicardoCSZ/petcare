@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { BannerServico } from '@/components/banner-servico';
+import { FormLevarLoja } from '@/components/form-levar-loja';
 import { FormSolicitacao } from '@/components/form-solicitacao';
 import { FotoAjustada } from '@/components/foto-ajustavel';
 import { Campo, Carregando, Cartao, Linha, Tela, Texto, cores, raio } from '@/components/ui';
@@ -34,6 +35,8 @@ export default function SolicitarPetShop() {
   const [ordemEscolhida, setOrdem] = useState<Ordem | null>(null);
   const [soAbertos, setSoAbertos] = useState(false);
   const [filtroServicos, setFiltroServicos] = useState<ServicoPetShop[]>([]);
+  // Quem leva o pet ao pet shop: o próprio tutor (agenda direto na loja) ou um motorista do app.
+  const [quemLeva, setQuemLeva] = useState<'tutor' | 'motorista' | null>(null);
   if (!petShops) return <Carregando />;
 
   const escolhido = petShops.find((s) => s.id === shop);
@@ -41,25 +44,47 @@ export default function SolicitarPetShop() {
   const preco = escolhido && servicos.length ? precoServicos(escolhido.servicos, servicos) : null;
 
   if (escolhido && servicos.length && preco != null) {
+    const resumoLoja = (
+      <Cartao onPress={() => router.back()}>
+        <Linha>
+          <View style={{ flex: 1 }}>
+            <Texto negrito>{escolhido.nome}</Texto>
+            <Texto suave tamanho={13}>
+              {textoServicosPetShop(servicos, escolhido.nomesProprios)} · {brl(preco)} (pago no local)
+            </Texto>
+          </View>
+          <Texto cor={cores.primaria} negrito>
+            Trocar
+          </Texto>
+        </Linha>
+      </Cartao>
+    );
+    if (!quemLeva) {
+      return (
+        <Tela>
+          {resumoLoja}
+          <Texto negrito>Quem leva o pet até a loja?</Texto>
+          <OpcaoQuemLeva
+            icone="walk-outline"
+            titulo="Eu mesmo levo"
+            texto="Você leva e busca o pet. O agendamento vai direto para a loja e fica confirmado na hora."
+            onPress={() => setQuemLeva('tutor')}
+          />
+          <OpcaoQuemLeva
+            icone="car-outline"
+            titulo="Um motorista do PetCare leva"
+            texto="Um motorista busca o pet em casa, leva, espera o serviço e traz de volta. O transporte é pago a ele."
+            onPress={() => setQuemLeva('motorista')}
+          />
+        </Tela>
+      );
+    }
+    if (quemLeva === 'tutor') return <FormLevarLoja loja={escolhido} servicos={servicos} preco={preco} topo={resumoLoja} />;
     return (
       <FormSolicitacao
         tipo="transporte"
         petShop={{ id: escolhido.id, servicos, preco, semana: escolhido.semana, horario: escolhido.horario }}
-        topo={
-          <Cartao onPress={() => router.back()}>
-            <Linha>
-              <View style={{ flex: 1 }}>
-                <Texto negrito>{escolhido.nome}</Texto>
-                <Texto suave tamanho={13}>
-                  {textoServicosPetShop(servicos, escolhido.nomesProprios)} · {brl(preco)} (pago no local)
-                </Texto>
-              </View>
-              <Texto cor={cores.primaria} negrito>
-                Trocar
-              </Texto>
-            </Linha>
-          </Cartao>
-        }
+        topo={resumoLoja}
       />
     );
   }
@@ -94,7 +119,7 @@ export default function SolicitarPetShop() {
 
   return (
     <Tela>
-      <Texto suave>Escolha o pet shop. Um motorista pet busca seu pet, leva, espera o serviço e traz de volta.</Texto>
+      <Texto suave>Escolha o pet shop. Você mesmo leva o pet, ou um motorista do PetCare busca, leva, espera o serviço e traz de volta.</Texto>
       <BannerServico tipo="transporte" />
       {petShops.length > 0 && (
         <>
@@ -144,6 +169,33 @@ export default function SolicitarPetShop() {
         <CartaoPetShop key={l.id} loja={l} agora={agora} km={km(l)} servicosFiltro={filtroServicos} />
       ))}
     </Tela>
+  );
+}
+
+function OpcaoQuemLeva({ icone, titulo, texto, onPress }: { icone: keyof typeof Ionicons.glyphMap; titulo: string; texto: string; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      style={({ pressed }) => ({
+        flexDirection: 'row',
+        gap: 12,
+        alignItems: 'center',
+        padding: 14,
+        borderRadius: raio.g,
+        borderWidth: 1.5,
+        borderColor: cores.borda,
+        backgroundColor: pressed ? cores.primariaClara : '#fff',
+      })}>
+      <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: cores.primariaClara, alignItems: 'center', justifyContent: 'center' }}>
+        <Ionicons name={icone} size={22} color={cores.primaria} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={{ fontWeight: '800', color: cores.texto, fontSize: 15 }}>{titulo}</Text>
+        <Text style={{ color: cores.textoSuave, fontSize: 13, lineHeight: 18 }}>{texto}</Text>
+      </View>
+      <Ionicons name="chevron-forward" size={20} color={cores.textoSuave} />
+    </Pressable>
   );
 }
 

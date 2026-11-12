@@ -145,7 +145,7 @@ export default function DetalhePetShop() {
         })}
       </View>
       <Texto suave tamanho={13}>
-        O serviço do pet shop é pago no local. O transporte (ida e volta) é pago direto ao motorista.
+        O serviço do pet shop é pago no local. Você pode levar o pet ou chamar um motorista do PetCare (o transporte é pago direto a ele).
       </Texto>
 
       {avaliacoes && avaliacoes.length > 0 && (

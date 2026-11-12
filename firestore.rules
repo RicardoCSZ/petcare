@@ -357,6 +357,60 @@ service cloud.firestore {
       allow delete: if signedIn() && me() == uid;
     }
 
+    // ---------- Agendamento direto no pet shop (o tutor leva o pet, sem motorista) ----------
+    // agendamentosLoja/{id}: confirmado na hora. O tutor cancela enquanto o pet não chegou; a loja
+    // marca as etapas (chegou, iniciou, pronto, entregue) ou cancela antes da chegada.
+    // Espelho de src/lib/agendamentos.ts.
+    match /agendamentosLoja/{id} {
+      function loja() {
+        return get(doc_('petShops', request.resource.data.petShopId)).data;
+      }
+      function precoDoExtra(ex, i) {
+        return ex.size() > i ? loja().servicos.get(ex[i], -100000000) : 0;
+      }
+      function nomeDoServicoOk(d, sid) {
+        return !sid.matches('p[1-8]') || d.get('nomesServicos', {}).get(sid, '') == loja().get('nomesProprios', {}).get(sid, '#');
+      }
+      function criacaoOk(d) {
+        let ex = d.get('servicosExtras', []);
+        return d.keys().hasOnly(['tutorId', 'tutorNome', 'petShopId', 'petShopDonoId', 'petShopNome', 'petId', 'pet', 'servicoPetShop',
+                                 'servicosExtras', 'nomesServicos', 'valorPetShop', 'agendadoPara', 'observacoes', 'status', 'tempos', 'criadoEm'])
+          && d.tutorId == me() && d.tutorNome == get(doc_('users', me())).data.nome
+          && d.petId is string && get(doc_('pets', d.petId)).data.donoId == me() && d.pet is map
+          && d.petShopId is string && loja().get('status', 'aprovado') == 'aprovado'
+          && d.petShopDonoId == loja().donoId && d.petShopNome == loja().nome
+          && d.servicoPetShop is string && ex is list && ex.size() <= 3 && ex.toSet().size() == ex.size() && !(d.servicoPetShop in ex)
+          && d.valorPetShop == loja().servicos.get(d.servicoPetShop, -100000000) + precoDoExtra(ex, 0) + precoDoExtra(ex, 1) + precoDoExtra(ex, 2)
+          && nomeDoServicoOk(d, d.servicoPetShop)
+          && (ex.size() < 1 || nomeDoServicoOk(d, ex[0])) && (ex.size() < 2 || nomeDoServicoOk(d, ex[1])) && (ex.size() < 3 || nomeDoServicoOk(d, ex[2]))
+          && (!('nomesServicos' in d) || (d.nomesServicos is map && d.nomesServicos.size() <= 4))
+          && d.agendadoPara is timestamp && d.agendadoPara > request.time
+          && d.observacoes is string && d.observacoes.size() <= 500
+          && d.status == 'agendado' && d.tempos.keys().hasOnly(['agendado']) && d.tempos.agendado == request.time
+          && d.criadoEm == request.time;
+      }
+      function etapaOk(de, para, quem) {
+        return (quem == 'tutor' && de == 'agendado' && para == 'cancelado')
+          || (quem == 'loja' && ((de == 'agendado' && para in ['no_petshop', 'cancelado'])
+                                 || (de == 'no_petshop' && para == 'servico_iniciado')
+                                 || (de == 'servico_iniciado' && para == 'pronto_retorno')
+                                 || (de == 'pronto_retorno' && para == 'concluido')));
+      }
+      function mudancaOk(quem) {
+        let para = request.resource.data.status;
+        return changed().hasOnly(['status', 'tempos', 'canceladoPor'])
+          && etapaOk(resource.data.status, para, quem)
+          && request.resource.data.tempos.diff(resource.data.tempos).affectedKeys().hasOnly([para])
+          && request.resource.data.tempos[para] == request.time
+          && (para == 'cancelado' ? request.resource.data.get('canceladoPor', '') == quem : !changed().hasAny(['canceladoPor']));
+      }
+
+      allow read: if signedIn() && (resource.data.tutorId == me() || resource.data.petShopDonoId == me() || isAdmin());
+      allow create: if signedIn() && criacaoOk(request.resource.data);
+      allow update: if signedIn()
+        && ((resource.data.tutorId == me() && mudancaOk('tutor')) || (resource.data.petShopDonoId == me() && mudancaOk('loja')));
+    }
+
     // ---------- Indique e ganhe ----------
     // codigosIndicacao/{codigo}: o código de cada usuário (quem tem o código consulta).
     match /codigosIndicacao/{codigo} {

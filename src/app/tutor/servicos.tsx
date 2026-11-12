@@ -3,10 +3,12 @@ import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
+import { CartaoLevado } from '@/components/cartao-levado';
 import { CartaoPedido } from '@/components/cartao-pedido';
 import { Botao, Carregando, Tela, cores, raio, type NomeIcone } from '@/components/ui';
 import { visualServico } from '@/components/visual';
 import { useAuth } from '@/context/AuthContext';
+import { agendamentoAtivo, watchAgendamentosTutor } from '@/lib/agendamentos';
 import { watchPedidosTutor } from '@/lib/api';
 import { ativo, brl } from '@/lib/format';
 import { useWatch } from '@/lib/hooks';
@@ -44,11 +46,16 @@ function agrupar(lista: Pedido[], chave: (p: Pedido) => string) {
 export default function ServicosTutor() {
   const { user } = useAuth();
   const pedidos = useWatch(watchPedidosTutor, user ? [user.uid] : null);
+  // Pet shop em que o próprio tutor leva o pet (sem motorista).
+  const levados = useWatch(watchAgendamentosTutor, user ? [user.uid] : null) ?? [];
   const [aba, setAba] = useState<Aba>('andamento');
   const [filtro, setFiltro] = useState<Filtro>('todos');
   if (!pedidos) return <Carregando />;
 
   const andamento = pedidos.filter((p) => ativo(p.status));
+  const levadosDaAba = (aba === 'andamento' ? levados.filter(agendamentoAtivo) : levados.filter((a) => !agendamentoAtivo(a)).reverse()).filter(
+    () => filtro === 'todos' || filtro === 'transporte',
+  );
   const historico = pedidos.filter((p) => !ativo(p.status));
   const paraAvaliar = historico.filter((p) => p.status === 'concluido' && !p.avaliado).length;
   const gasto = historico.filter((p) => p.status === 'concluido').reduce((s, p) => s + p.valor, 0);
@@ -127,7 +134,15 @@ export default function ServicosTutor() {
         })}
       </ScrollView>
 
-      {grupos.length === 0 ? (
+      {levadosDaAba.length > 0 && (
+        <Grupo titulo="Pet shop · você leva" n={levadosDaAba.length}>
+          {levadosDaAba.map((a) => (
+            <CartaoLevado key={a.id} agendamento={a} />
+          ))}
+        </Grupo>
+      )}
+
+      {grupos.length === 0 && levadosDaAba.length === 0 ? (
         <Vazio aba={aba} filtrado={filtro !== 'todos'} />
       ) : (
         grupos.map((g) => (

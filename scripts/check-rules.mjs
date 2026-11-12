@@ -794,6 +794,39 @@ await mustPass('transporte com serviço próprio da loja', async () => {
   const idProprio = await criar({ ...comProprio, nomesServicos: { p1: 'Hidratação' } });
   await ir('cancelado', undefined, { pedidoId: idProprio });
 });
+
+// Agendamento direto na loja (o tutor leva o pet, sem motorista).
+const amanha = Timestamp.fromMillis(Date.now() + 86_400_000);
+const agendamento = (extra = {}) => ({
+  tutorId: maria, tutorNome: tutor.nome, petShopId: lojaUid, petShopDonoId: lojaUid, petShopNome: 'Loja Teste das Regras',
+  petId: pet.id, pet: { nome: pet.nome, especie: pet.especie }, servicoPetShop: 'banho', servicosExtras: ['p1'], nomesServicos: { p1: 'Hidratação' },
+  valorPetShop: 8500, agendadoPara: amanha, observacoes: '', status: 'agendado', tempos: { agendado: serverTimestamp() }, criadoEm: serverTimestamp(), ...extra,
+});
+const agRef = doc(collection(db, 'agendamentosLoja'));
+await mustFail('agendamento na loja com preço errado', () => setDoc(doc(collection(db, 'agendamentosLoja')), agendamento({ valorPetShop: 100 })));
+await mustFail('agendamento na loja no passado', () => setDoc(doc(collection(db, 'agendamentosLoja')), agendamento({ agendadoPara: Timestamp.fromMillis(Date.now() - 3600_000) })));
+await mustFail('agendamento já em andamento', () => setDoc(doc(collection(db, 'agendamentosLoja')), agendamento({ status: 'no_petshop' })));
+await mustFail('agendamento com nome de serviço trocado', () => setDoc(doc(collection(db, 'agendamentosLoja')), agendamento({ nomesServicos: { p1: 'Spa' } })));
+await mustPass('tutora agenda direto na loja (leva o pet)', () => setDoc(agRef, agendamento()));
+const agEtapa = (status, extra = {}) => ({ status, [`tempos.${status}`]: serverTimestamp(), ...extra });
+await mustFail('tutora marca que o pet chegou', () => updateDoc(agRef, agEtapa('no_petshop')));
+await logout();
+await login(demo('joao'));
+await mustFail('outro usuário lê o agendamento', () => getDoc(doc(db, 'agendamentosLoja', agRef.id)));
+await logout();
+await login(demo('loja'));
+const agLoja = doc(db, 'agendamentosLoja', agRef.id);
+await mustPass('loja lê o agendamento', () => getDoc(agLoja));
+await mustFail('loja pula para concluído', () => updateDoc(agLoja, agEtapa('concluido')));
+await mustPass('loja marca que o pet chegou', () => updateDoc(agLoja, agEtapa('no_petshop')));
+await mustPass('loja inicia o serviço', () => updateDoc(agLoja, agEtapa('servico_iniciado')));
+await logout();
+await login(demo('maria'));
+await mustFail('tutora cancela com o pet já na loja', () => updateDoc(doc(db, 'agendamentosLoja', agRef.id), agEtapa('cancelado', { canceladoPor: 'tutor' })));
+const agCancelar = doc(collection(db, 'agendamentosLoja'));
+await mustPass('tutora agenda outro horário', () => setDoc(agCancelar, agendamento({ agendadoPara: Timestamp.fromMillis(Date.now() + 2 * 86_400_000) })));
+await mustFail('tutora cancela em nome da loja', () => updateDoc(agCancelar, agEtapa('cancelado', { canceladoPor: 'loja' })));
+await mustPass('tutora cancela antes de levar', () => updateDoc(agCancelar, agEtapa('cancelado', { canceladoPor: 'tutor' })));
 await logout();
 if (idLoja) {
   await login(demo('joao'));

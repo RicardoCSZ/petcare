@@ -6,12 +6,13 @@ import { Pressable, Text, View } from 'react-native';
 import { ACAO_LOJA, ESPECIE, PORTE, seloLoja } from '@/components/agendamento-loja';
 import { Abas, Avatar, Botao, Carregando, Selo, Tela, Texto, cores, raio } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
+import { PROXIMA_ETAPA_LOJA, agendamentoAtivo, mudarAgendamento, servicosDoAgendamento, statusAgendamentoLabel, watchAgendamentosLoja } from '@/lib/agendamentos';
 import { mudarStatus, watchPedidosLoja } from '@/lib/api';
 import { brl, emojiServico, hora, nomeServico, servicosDoPedido, statusFinais } from '@/lib/format';
 import { useWatch } from '@/lib/hooks';
 import { notify } from '@/lib/notify';
 import { formatarPlaca } from '@/lib/verificacao';
-import type { Pedido } from '@/lib/types';
+import type { AgendamentoLoja, Pedido } from '@/lib/types';
 
 type Aba = 'proximos' | 'historico';
 
@@ -34,27 +35,35 @@ function rotuloDia(ms: number, hoje: number) {
 export default function AgendaLoja() {
   const { user, perfil, loading } = useAuth();
   const pedidos = useWatch(watchPedidosLoja, user ? [user.uid] : null);
+  // Agendamentos em que o próprio tutor traz o pet (sem motorista).
+  const levados = useWatch(watchAgendamentosLoja, user ? [user.uid] : null);
   const [aba, setAba] = useState<Aba>('proximos');
   const [hoje] = useState(() => inicioDoDia(Date.now()));
 
   if (loading) return <Carregando />;
   if (!user) return <Redirect href="/login" />;
   if (perfil?.papel !== 'petshop') return <Redirect href="/" />;
-  if (!pedidos) return <Carregando />;
+  if (!pedidos || !levados) return <Carregando />;
 
-  const ativos = pedidos.filter((p) => !statusFinais.includes(p.status));
-  const historico = pedidos.filter((p) => statusFinais.includes(p.status)).reverse();
+  // Transportes (motorista) e agendamentos em que o tutor traz o pet, juntos por horário.
+  type Item = { tipo: 'pedido'; p: Pedido } | { tipo: 'levado'; a: AgendamentoLoja };
+  const itens: Item[] = [...pedidos.map((p) => ({ tipo: 'pedido' as const, p })), ...levados.map((a) => ({ tipo: 'levado' as const, a }))];
+  const quando = (i: Item) => (i.tipo === 'pedido' ? i.p.agendadoPara : i.a.agendadoPara).toMillis();
+  const emAberto = (i: Item) => (i.tipo === 'pedido' ? !statusFinais.includes(i.p.status) : agendamentoAtivo(i.a));
+  const naLojaAgora = (i: Item) => ['no_petshop', 'servico_iniciado', 'pronto_retorno'].includes(i.tipo === 'pedido' ? i.p.status : i.a.status);
+  const ativos = itens.filter(emAberto).sort((x, y) => quando(x) - quando(y));
+  const historico = itens.filter((i) => !emAberto(i)).sort((x, y) => quando(y) - quando(x));
   const lista = aba === 'proximos' ? ativos : historico;
-  const naLoja = ativos.filter((p) => p.status === 'no_petshop' || p.status === 'servico_iniciado' || p.status === 'pronto_retorno').length;
-  const deHoje = ativos.filter((p) => inicioDoDia(p.agendadoPara.toMillis()) === hoje).length;
+  const naLoja = ativos.filter(naLojaAgora).length;
+  const deHoje = ativos.filter((i) => inicioDoDia(quando(i)) === hoje).length;
 
   // Agrupa por dia, na ordem da lista.
-  const grupos: { dia: string; itens: Pedido[] }[] = [];
-  for (const p of lista) {
-    const dia = rotuloDia(p.agendadoPara.toMillis(), hoje);
+  const grupos: { dia: string; itens: Item[] }[] = [];
+  for (const i of lista) {
+    const dia = rotuloDia(quando(i), hoje);
     const ult = grupos[grupos.length - 1];
-    if (ult?.dia === dia) ult.itens.push(p);
-    else grupos.push({ dia, itens: [p] });
+    if (ult?.dia === dia) ult.itens.push(i);
+    else grupos.push({ dia, itens: [i] });
   }
 
   return (
@@ -76,7 +85,7 @@ export default function AgendaLoja() {
           <Ionicons name={aba === 'proximos' ? 'calendar-outline' : 'time-outline'} size={40} color={cores.textoSuave} />
           <Texto suave centro>
             {aba === 'proximos'
-              ? 'Nenhum pet agendado. Quando um tutor pedir transporte para sua loja, o agendamento aparece aqui.'
+              ? 'Nenhum pet agendado. Quando um tutor agendar na sua loja (levando o pet ou com motorista), aparece aqui.'
               : 'Os atendimentos encerrados aparecem aqui.'}
           </Texto>
         </View>
@@ -84,9 +93,7 @@ export default function AgendaLoja() {
       {grupos.map((g) => (
         <View key={g.dia} style={{ gap: 10 }}>
           <Text style={{ fontSize: 13, fontWeight: '800', color: cores.textoSuave, textTransform: 'uppercase', letterSpacing: 0.5 }}>{g.dia}</Text>
-          {g.itens.map((p) => (
-            <CartaoAgendamento key={p.id} pedido={p} />
-          ))}
+          {g.itens.map((i) => (i.tipo === 'pedido' ? <CartaoAgendamento key={i.p.id} pedido={i.p} /> : <CartaoLevado key={i.a.id} agendamento={i.a} />))}
         </View>
       ))}
     </Tela>
@@ -191,6 +198,68 @@ function CartaoAgendamento({ pedido: p }: { pedido: Pedido }) {
           style={{ color: cores.primaria, fontWeight: '700', fontSize: 13, marginTop: 2 }}>
           Ver detalhes do agendamento ›
         </Text>
+      </View>
+    </View>
+  );
+}
+
+/** Agendamento em que o próprio tutor traz o pet: etapas marcadas pela loja. */
+function CartaoLevado({ agendamento: a }: { agendamento: AgendamentoLoja }) {
+  const [ocupado, setOcupado] = useState(false);
+  const proxima = PROXIMA_ETAPA_LOJA[a.status];
+  const encerrado = !agendamentoAtivo(a);
+  const pet = a.pet;
+  const abrir = () => router.push({ pathname: '/agendamento-loja/[id]', params: { id: a.id } });
+
+  async function avancar() {
+    if (!proxima) return;
+    setOcupado(true);
+    try {
+      await mudarAgendamento(a, proxima.para, 'loja');
+    } catch {
+      notify('Erro', 'Não foi possível atualizar. Tente de novo.');
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  return (
+    <View style={{ backgroundColor: '#fff', borderRadius: raio.g, borderWidth: 1, borderColor: cores.borda, overflow: 'hidden', opacity: encerrado ? 0.75 : 1 }}>
+      <Pressable onPress={abrir} accessibilityRole="button" accessibilityLabel={`Detalhes de ${pet.nome}`} style={({ pressed }) => ({ flexDirection: 'row', gap: 12, padding: 14, opacity: pressed ? 0.7 : 1 })}>
+        <View style={{ alignItems: 'center', gap: 8 }}>
+          <Text style={{ fontSize: 17, fontWeight: '800', color: cores.texto }}>{hora(a.agendadoPara)}</Text>
+          <Avatar foto={pet.foto} nome={pet.nome} tamanho={48} icone="paw" />
+        </View>
+        <View style={{ flex: 1, gap: 4, alignItems: 'flex-start' }}>
+          <Text style={{ fontSize: 17, fontWeight: '800', color: cores.texto }} numberOfLines={1}>
+            {pet.nome}
+          </Text>
+          <Text style={{ fontSize: 13, color: cores.textoSuave }}>{[ESPECIE[pet.especie], pet.raca, pet.porte ? PORTE[pet.porte] : null].filter(Boolean).join(' · ')}</Text>
+          <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
+            <Selo texto={statusAgendamentoLabel[a.status]} cor={a.status === 'cancelado' ? cores.perigo : cores.primaria} fundo={a.status === 'cancelado' ? cores.perigoClaro : cores.primariaClara} />
+            <Selo texto="Tutor traz o pet" icone="walk-outline" cor={cores.roxo} fundo={cores.roxoClaro} />
+          </View>
+        </View>
+        <Ionicons name="chevron-forward" size={20} color={cores.textoSuave} style={{ alignSelf: 'center' }} />
+      </Pressable>
+      <View style={{ paddingHorizontal: 14, paddingBottom: 12, gap: 8 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          {servicosDoAgendamento(a).map((s) => (
+            <View key={s} style={{ backgroundColor: cores.fundo, borderWidth: 1, borderColor: cores.borda, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 }}>
+              <Text style={{ fontSize: 12, color: cores.texto }}>
+                {emojiServico(s)} {nomeServico(s, a.nomesServicos)}
+              </Text>
+            </View>
+          ))}
+          <Text style={{ fontSize: 13, fontWeight: '800', color: cores.texto, alignSelf: 'center', marginLeft: 'auto' }}>{brl(a.valorPetShop)}</Text>
+        </View>
+        <Info icone="person-outline" texto={`Tutor: ${a.tutorNome.split(' ')[0]}`} />
+        {a.observacoes ? <Info icone="chatbox-ellipses-outline" texto={a.observacoes} /> : null}
+        {proxima && (
+          <View style={{ marginTop: 4 }}>
+            <Botao titulo={proxima.titulo} carregando={ocupado} onPress={avancar} />
+          </View>
+        )}
       </View>
     </View>
   );
