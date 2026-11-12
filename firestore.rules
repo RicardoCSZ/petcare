@@ -1017,7 +1017,7 @@ service cloud.firestore {
       }
 
       // GPS ao vivo (src/lib/rastreio.ts): posição atual + trajeto, gravados pelo prestador só durante
-      // o serviço (passeio e transporte); as partes e os co-tutores leem.
+      // o serviço (passeio e transporte; na hospedagem, só indo buscar o pet); as partes e os co-tutores leem.
       match /rastro/{rid} {
         function pedido() {
           return get(doc_('pedidos', id)).data;
@@ -1026,8 +1026,9 @@ service cloud.firestore {
         allow read: if signedIn() && (me() == pedido().tutorId || me() == pedido().prestadorId || ehFamilia(pedido().tutorId));
 
         allow create, update: if signedIn() && rid == 'atual' && me() == pedido().prestadorId
-          && pedido().tipo in ['passeio', 'transporte']
-          && pedido().status in ['a_caminho', 'em_andamento', 'no_petshop', 'servico_iniciado', 'pronto_retorno', 'retornando']
+          && ((pedido().tipo in ['passeio', 'transporte']
+               && pedido().status in ['a_caminho', 'em_andamento', 'no_petshop', 'servico_iniciado', 'pronto_retorno', 'retornando'])
+              || (pedido().tipo == 'petsitter' && pedido().status == 'a_caminho'))
           && request.resource.data.keys().hasOnly(['lat', 'lng', 'precisao', 'em', 'pontos'])
           && request.resource.data.lat is number && request.resource.data.lng is number
           && (request.resource.data.precisao == null || request.resource.data.precisao is int)

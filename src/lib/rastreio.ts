@@ -24,7 +24,8 @@ export interface Rastro {
 export const STATUS_RASTREADOS: StatusPedido[] = ['a_caminho', 'em_andamento', 'no_petshop', 'servico_iniciado', 'pronto_retorno', 'retornando'];
 export const PONTOS_MAX = 400;
 
-export const rastreavel = (p: Pedido) => p.tipo !== 'petsitter' && STATUS_RASTREADOS.includes(p.status);
+/** Hospedagem: só o trajeto de ida para buscar o pet (depois ele fica na casa do cuidador, que não é rastreada). */
+export const rastreavel = (p: Pedido) => (p.tipo === 'petsitter' ? p.status === 'a_caminho' : STATUS_RASTREADOS.includes(p.status));
 
 export function watchRastro(pedidoId: string, cb: (r: Rastro | null) => void) {
   return onSnapshot(
