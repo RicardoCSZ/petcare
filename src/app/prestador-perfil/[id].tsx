@@ -232,7 +232,7 @@ export default function PerfilPrestador() {
             )}
           </Bloco>
 
-          {p.servicos?.includes('transporte') && p.transporteOk && p.veiculo && p.fotoVeiculo ? <FotoVeiculo foto={p.fotoVeiculo} altura={170} /> : null}
+          {p.servicos?.includes('transporte') && p.transporteOk && p.veiculo && p.fotoVeiculo ? <FotoVeiculo foto={p.fotoVeiculo} /> : null}
           {p.servicos?.includes('transporte') && p.transporteOk && p.veiculo ? (
             <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center', backgroundColor: cores.azulClaro, borderRadius: 14, padding: 12 }}>
               <Ionicons name="car-sport" size={24} color={cores.azul} />

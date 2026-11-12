@@ -7,9 +7,14 @@ import { confirm, notify } from '@/lib/notify';
 
 import { cores, raio } from './ui';
 
-/** Foto do carro do motorista (perfil.fotoVeiculo), em formato paisagem. */
-export function FotoVeiculo({ foto, altura = 150 }: { foto: string; altura?: number }) {
-  return <Image source={{ uri: foto }} style={{ width: '100%', height: altura, borderRadius: raio.m }} resizeMode="cover" accessibilityLabel="Foto do carro" />;
+/** Formato da foto do carro (o mesmo do recorte em FOTO_VEICULO). */
+const PROPORCAO = 16 / 10;
+
+/** Foto do carro do motorista (perfil.fotoVeiculo), no formato em que foi recortada. */
+export function FotoVeiculo({ foto }: { foto: string }) {
+  return (
+    <Image source={{ uri: foto }} style={{ width: '100%', aspectRatio: PROPORCAO, borderRadius: raio.m }} resizeMode="cover" accessibilityLabel="Foto do carro" />
+  );
 }
 
 /** Motorista envia ou troca a foto do carro (ajuda o tutor e a loja a reconhecerem na hora da busca). */
@@ -45,7 +50,7 @@ export function EditorFotoVeiculo({ foto, onChange }: { foto?: string | null; on
         ) : (
           <View
             style={{
-              height: 150,
+              aspectRatio: PROPORCAO,
               borderRadius: raio.m,
               borderWidth: 1.5,
               borderStyle: 'dashed',

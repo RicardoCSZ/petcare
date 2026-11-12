@@ -9,7 +9,19 @@ export type OrigemImagem = 'camera' | 'galeria';
 /** Câmera ou galeria → JPEG reduzido em data URI. Null se cancelado ou sem permissão. */
 export async function escolherImagem(
   origem: OrigemImagem,
-  { largura, qualidade, quadrado }: { largura: number; qualidade: number; /** Recorte 1:1 (fotos de perfil). */ quadrado?: boolean },
+  {
+    largura,
+    qualidade,
+    quadrado,
+    aspecto,
+  }: {
+    largura: number;
+    qualidade: number;
+    /** Recorte 1:1 (fotos de perfil). */
+    quadrado?: boolean;
+    /** Recorte em outro formato, [largura, altura] (ex.: [16, 10] na foto do carro). */
+    aspecto?: [number, number];
+  },
 ) {
   const permissao =
     origem === 'camera'
@@ -24,18 +36,22 @@ export async function escolherImagem(
     );
     return null;
   }
-  const opcoes: ImagePicker.ImagePickerOptions = { mediaTypes: 'images', quality: 1, allowsEditing: !!quadrado, aspect: [1, 1] };
+  // Com recorte, o editor do celular deixa a pessoa ajustar o enquadramento antes de usar a foto.
+  const formato: [number, number] | null = quadrado ? [1, 1] : (aspecto ?? null);
+  const opcoes: ImagePicker.ImagePickerOptions = { mediaTypes: 'images', quality: 1, allowsEditing: !!formato, aspect: formato ?? [1, 1] };
   const r = origem === 'camera' ? await ImagePicker.launchCameraAsync(opcoes) : await ImagePicker.launchImageLibraryAsync(opcoes);
   const asset = r.canceled ? null : r.assets?.[0];
   if (!asset) return null;
 
   let ctx = ImageManipulator.manipulate(asset.uri);
-  if (quadrado) {
-    // O editor nativo já recorta 1:1, mas o seletor da web não tem editor.
-    const lado = Math.min(asset.width, asset.height);
+  if (formato) {
+    // O editor nativo já recorta no formato, mas o seletor da web não tem editor: corta no centro.
+    const [fl, fa] = formato;
+    const w = Math.min(asset.width, (asset.height * fl) / fa);
+    const h = (w * fa) / fl;
     ctx = ctx
-      .crop({ originX: (asset.width - lado) / 2, originY: (asset.height - lado) / 2, width: lado, height: lado })
-      .resize({ width: largura, height: largura });
+      .crop({ originX: (asset.width - w) / 2, originY: (asset.height - h) / 2, width: w, height: h })
+      .resize({ width: largura, height: Math.round((largura * fa) / fl) });
   } else if (asset.width > largura) {
     ctx = ctx.resize({ width: largura });
   }
@@ -47,8 +63,8 @@ export async function escolherImagem(
 /** Foto de perfil/pet: pequena o bastante para caber no documento (regras: 200 KB). */
 export const FOTO_PERFIL = { largura: 480, qualidade: 0.7, quadrado: true };
 
-/** Foto do carro do motorista: paisagem, sem recorte, dentro dos 200 KB. */
-export const FOTO_VEICULO = { largura: 720, qualidade: 0.6 };
+/** Foto do carro do motorista: paisagem 16:10, com recorte ajustável, dentro dos 200 KB. */
+export const FOTO_VEICULO = { largura: 720, qualidade: 0.6, aspecto: [16, 10] as [number, number] };
 
 /** Foto de destaque do pet (topo do perfil): maior, ainda dentro dos 200 KB. */
 export const FOTO_PET = { largura: 720, qualidade: 0.7, quadrado: true };
