@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { ESPECIE, PORTE } from '@/components/agendamento-loja';
+import { Expansivel } from '@/components/expansivel';
 import { Botao, Carregando, Cartao, Link, Selo, Subtitulo, Tela, Texto, cores } from '@/components/ui';
 import { FotoPet } from '@/components/visual';
 import { useAuth } from '@/context/AuthContext';
@@ -103,33 +104,42 @@ export default function DetalheAgendamentoLoja() {
         </Cartao>
       )}
 
-      <Cartao style={{ gap: 8 }}>
-        <Subtitulo>Serviços</Subtitulo>
-        {servicosDoAgendamento(a).map((s) => (
-          <View key={s} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Text style={{ fontSize: 16 }}>{emojiServico(s)}</Text>
-            <Text style={{ flex: 1, color: cores.texto, fontSize: 15 }}>{nomeServico(s, a.nomesServicos)}</Text>
-          </View>
-        ))}
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: cores.borda, paddingTop: 8 }}>
-          <Text style={{ color: cores.textoSuave }}>{souLoja ? 'A cobrar na loja' : 'Pago na loja'}</Text>
-          <Text style={{ fontWeight: '800', color: cores.texto, fontSize: 16 }}>{brl(a.valorPetShop)}</Text>
-        </View>
-      </Cartao>
-
-      {souLoja && (
-        <Cartao style={{ gap: 8 }}>
-          <Subtitulo>Ficha do pet</Subtitulo>
-          {pet.necessidadesEspeciais?.trim() || pet.observacoes?.trim() ? (
-            <View style={{ flexDirection: 'row', gap: 8, backgroundColor: cores.avisoClaro, borderRadius: 12, padding: 10 }}>
-              <Ionicons name="alert-circle-outline" size={18} color={cores.aviso} />
-              <Text style={{ flex: 1, color: cores.texto, lineHeight: 19 }}>{[pet.necessidadesEspeciais, pet.observacoes].filter((x) => x?.trim()).join(' · ')}</Text>
+      {/* Serviços e (para a loja) ficha do pet num cartão só, cada um abre ao tocar. */}
+      <Cartao style={{ paddingVertical: 2 }}>
+        <Expansivel
+          primeiro
+          icone="cut-outline"
+          titulo="Serviços"
+          inicialAberto={!souLoja}
+          resumo={`${servicosDoAgendamento(a).map((s) => nomeServico(s, a.nomesServicos)).join(', ')} · ${brl(a.valorPetShop)}`}>
+          {servicosDoAgendamento(a).map((s) => (
+            <View key={s} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Text style={{ fontSize: 16 }}>{emojiServico(s)}</Text>
+              <Text style={{ flex: 1, color: cores.texto, fontSize: 15 }}>{nomeServico(s, a.nomesServicos)}</Text>
             </View>
-          ) : null}
-          <Linha icone="happy-outline" texto={`Temperamento: ${pet.temperamento || 'não informado'}`} />
-          <Linha icone="medkit-outline" texto={`Vacinas: ${pet.vacinas?.length ? pet.vacinas.join(', ') : 'nenhuma informada'}`} />
-        </Cartao>
-      )}
+          ))}
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: cores.borda, paddingTop: 8 }}>
+            <Text style={{ color: cores.textoSuave }}>{souLoja ? 'A cobrar na loja' : 'Pago na loja'}</Text>
+            <Text style={{ fontWeight: '800', color: cores.texto, fontSize: 16 }}>{brl(a.valorPetShop)}</Text>
+          </View>
+        </Expansivel>
+        {souLoja && (
+          <Expansivel
+            icone="paw-outline"
+            titulo="Ficha do pet"
+            destaque={pet.necessidadesEspeciais?.trim() || pet.observacoes?.trim() ? 'cuidados' : undefined}
+            resumo={[pet.temperamento, pet.vacinas?.length ? `${pet.vacinas.length} vacina(s)` : null].filter(Boolean).join(' · ') || 'Temperamento, vacinas e cuidados'}>
+            {pet.necessidadesEspeciais?.trim() || pet.observacoes?.trim() ? (
+              <View style={{ flexDirection: 'row', gap: 8, backgroundColor: cores.avisoClaro, borderRadius: 12, padding: 10 }}>
+                <Ionicons name="alert-circle-outline" size={18} color={cores.aviso} />
+                <Text style={{ flex: 1, color: cores.texto, lineHeight: 19 }}>{[pet.necessidadesEspeciais, pet.observacoes].filter((x) => x?.trim()).join(' · ')}</Text>
+              </View>
+            ) : null}
+            <Linha icone="happy-outline" texto={`Temperamento: ${pet.temperamento || 'não informado'}`} />
+            <Linha icone="medkit-outline" texto={`Vacinas: ${pet.vacinas?.length ? pet.vacinas.join(', ') : 'nenhuma informada'}`} />
+          </Expansivel>
+        )}
+      </Cartao>
 
       {a.observacoes ? (
         <Cartao style={{ backgroundColor: cores.avisoClaro, borderColor: cores.avisoClaro }}>

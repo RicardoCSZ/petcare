@@ -3,6 +3,7 @@ import { Redirect, useLocalSearchParams } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Text, View } from 'react-native';
 
+import { Expansivel } from '@/components/expansivel';
 import { FotoVeiculo } from '@/components/foto-veiculo';
 import { ACAO_LOJA, ESPECIE, ETAPAS_LOJA, PORTE, seloLoja } from '@/components/agendamento-loja';
 import { Avatar, Botao, Carregando, Cartao, Selo, Subtitulo, Tela, Texto, cores } from '@/components/ui';
@@ -64,38 +65,49 @@ export default function DetalheAgendamentoLoja() {
         <Linha icone="person-outline" texto={`Tutor: ${p.tutorNome.split(' ')[0]}`} />
       </Cartao>
 
-      {/* Serviços a fazer e cobrar no balcão */}
-      <Cartao style={{ gap: 8 }}>
-        <Subtitulo>Serviços</Subtitulo>
-        {servicosDoPedido(p).map((s) => (
-          <View key={s} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Text style={{ fontSize: 16 }}>{emojiServico(s)}</Text>
-            <Text style={{ flex: 1, color: cores.texto, fontSize: 15 }}>{nomeServico(s, p.nomesServicos)}</Text>
-            {precos?.[s] != null && <Text style={{ color: cores.textoSuave }}>{brl(precos[s]!)}</Text>}
-          </View>
-        ))}
-        {p.valorPetShop != null && (
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: cores.borda, paddingTop: 8 }}>
-            <Text style={{ color: cores.textoSuave }}>A cobrar na loja</Text>
-            <Text style={{ fontWeight: '800', color: cores.texto, fontSize: 16 }}>{brl(p.valorPetShop)}</Text>
-          </View>
-        )}
+      {/* Serviços e ficha do pet num cartão só, cada um abre ao tocar. */}
+      <Cartao style={{ paddingVertical: 2 }}>
+        <Expansivel
+          primeiro
+          icone="cut-outline"
+          titulo="Serviços"
+          resumo={`${servicosDoPedido(p).map((s) => nomeServico(s, p.nomesServicos)).join(', ')}${p.valorPetShop != null ? ` · ${brl(p.valorPetShop)}` : ''}`}>
+          {servicosDoPedido(p).map((s) => (
+            <View key={s} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Text style={{ fontSize: 16 }}>{emojiServico(s)}</Text>
+              <Text style={{ flex: 1, color: cores.texto, fontSize: 15 }}>{nomeServico(s, p.nomesServicos)}</Text>
+              {precos?.[s] != null && <Text style={{ color: cores.textoSuave }}>{brl(precos[s]!)}</Text>}
+            </View>
+          ))}
+          {p.valorPetShop != null && (
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: cores.borda, paddingTop: 8 }}>
+              <Text style={{ color: cores.textoSuave }}>A cobrar na loja</Text>
+              <Text style={{ fontWeight: '800', color: cores.texto, fontSize: 16 }}>{brl(p.valorPetShop)}</Text>
+            </View>
+          )}
+        </Expansivel>
+        <Expansivel
+          icone="paw-outline"
+          titulo="Ficha do pet"
+          destaque={pet.necessidadesEspeciais?.trim() || pet.observacoes?.trim() ? 'cuidados' : undefined}
+          resumo={[pet.temperamento, pet.vacinas.length ? `${pet.vacinas.length} vacina(s)` : null, pet.castrado ? 'castrado' : null].filter(Boolean).join(' · ') || 'Temperamento, vacinas e cuidados'}>
+          {pet.necessidadesEspeciais?.trim() || pet.observacoes?.trim() ? (
+            <View style={{ flexDirection: 'row', gap: 8, backgroundColor: cores.avisoClaro, borderRadius: 12, padding: 10 }}>
+              <Ionicons name="alert-circle-outline" size={18} color={cores.aviso} />
+              <Text style={{ flex: 1, color: cores.texto, lineHeight: 19 }}>{[pet.necessidadesEspeciais, pet.observacoes].filter((x) => x?.trim()).join(' · ')}</Text>
+            </View>
+          ) : null}
+          <Linha icone="happy-outline" texto={`Temperamento: ${pet.temperamento || 'não informado'}`} />
+          <Linha icone="medkit-outline" texto={`Vacinas: ${pet.vacinas.length ? pet.vacinas.join(', ') : 'nenhuma informada'}`} />
+          <Linha icone="cut-outline" texto={pet.castrado ? 'Castrado' : 'Não castrado'} />
+        </Expansivel>
       </Cartao>
-
-      {/* Ficha do pet */}
-      <Cartao style={{ gap: 8 }}>
-        <Subtitulo>Ficha do pet</Subtitulo>
-        {pet.necessidadesEspeciais?.trim() || pet.observacoes?.trim() ? (
-          <View style={{ flexDirection: 'row', gap: 8, backgroundColor: cores.avisoClaro, borderRadius: 12, padding: 10 }}>
-            <Ionicons name="alert-circle-outline" size={18} color={cores.aviso} />
-            <Text style={{ flex: 1, color: cores.texto, lineHeight: 19 }}>{[pet.necessidadesEspeciais, pet.observacoes].filter((x) => x?.trim()).join(' · ')}</Text>
-          </View>
-        ) : null}
-        <Linha icone="happy-outline" texto={`Temperamento: ${pet.temperamento || 'não informado'}`} />
-        <Linha icone="medkit-outline" texto={`Vacinas: ${pet.vacinas.length ? pet.vacinas.join(', ') : 'nenhuma informada'}`} />
-        <Linha icone="cut-outline" texto={pet.castrado ? 'Castrado' : 'Não castrado'} />
-        {p.observacoes ? <Linha icone="chatbox-ellipses-outline" texto={`Recado do tutor: ${p.observacoes}`} /> : null}
-      </Cartao>
+      {p.observacoes ? (
+        <Cartao style={{ backgroundColor: cores.avisoClaro, borderColor: cores.avisoClaro }}>
+          <Texto negrito>Recado do tutor</Texto>
+          <Texto>{p.observacoes}</Texto>
+        </Cartao>
+      ) : null}
 
       {/* Motorista */}
       <Cartao style={{ gap: 10 }}>
