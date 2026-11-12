@@ -9,6 +9,7 @@ import { Linking, Platform, Switch, Text, View } from 'react-native';
 import { TrocarEmail } from '@/components/trocar-email';
 import { Botao, Cartao, Subtitulo, Tela, Texto, cores } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
+import { definirMostrarOnline, useMostrarOnline } from '@/lib/online';
 import { autenticarBiometria, biometriaAtiva, biometriaDisponivel, definirBiometria } from '@/lib/biometria';
 import { entrouComSenha } from '@/lib/conta';
 import { auth } from '@/lib/firebase';
@@ -21,6 +22,7 @@ export default function Configuracoes() {
   const [enviando, setEnviando] = useState(false);
   // null = celular sem biometria (ou web): a opção não aparece.
   const [biometria, setBiometria] = useState<boolean | null>(null);
+  const mostrarOnline = useMostrarOnline();
 
   useEffect(() => {
     if (Platform.OS === 'web') return setNotificacoes('web');
@@ -116,6 +118,21 @@ export default function Configuracoes() {
       {notificacoes === 'bloqueadas' && <Botao titulo="Abrir ajustes do celular" variante="secundario" onPress={() => Linking.openSettings()} />}
 
       <Subtitulo>Privacidade</Subtitulo>
+      <Cartao style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: mostrarOnline ? cores.sucesso : cores.borda, marginHorizontal: 5 }} />
+        <View style={{ flex: 1 }}>
+          <Texto negrito>Mostrar quando estou online</Texto>
+          <Texto suave tamanho={13}>
+            Uma bolinha verde na sua foto avisa que você está com o app aberto. Desligado, você também não aparece online.
+          </Texto>
+        </View>
+        <Switch
+          value={mostrarOnline}
+          onValueChange={(v) => void definirMostrarOnline(user.uid, v)}
+          trackColor={{ true: cores.primaria }}
+          accessibilityLabel="Mostrar quando estou online"
+        />
+      </Cartao>
       <Botao titulo="Termos e privacidade" variante="claro" onPress={() => router.push('/termos')} />
       <Botao titulo="Excluir minha conta" variante="perigoContorno" onPress={() => router.push('/excluir-conta')} />
 

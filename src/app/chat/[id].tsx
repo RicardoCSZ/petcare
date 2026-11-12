@@ -7,8 +7,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useMenuVisivel } from '@/components/contexto-menu';
 import { tituloPedido } from '@/components/cartao-pedido';
-import { Avatar, Carregando, Texto, cores, raio, useOffsetTeclado } from '@/components/ui';
+import { Carregando, Texto, cores, raio, useOffsetTeclado } from '@/components/ui';
 import { FotoPet, SeloStatus } from '@/components/visual';
+import { AvatarOnline } from '@/components/online';
+import { useOnline } from '@/lib/online';
 import { useAuth } from '@/context/AuthContext';
 import { watchPedido, watchPerfil } from '@/lib/api';
 import { enviarMensagem, marcarLida, naoLida, outroParticipante, watchConversa, watchMensagens, type Mensagem } from '@/lib/chat';
@@ -44,6 +46,7 @@ export default function Chat() {
   const mensagens = useWatch(watchMensagens, conversa ? [id] : null);
   const outroId = conversa && user ? outroParticipante(conversa, user.uid) : '';
   const outro = useWatch(watchPerfil, outroId ? [outroId] : null);
+  const outroOnline = useOnline(outroId);
   const pedidoConversa = useWatch(watchPedido, conversa ? [conversa.pedidoId] : null);
   const minhasRespostas = useWatch(watchRespostas, user ? [user.uid] : null);
   const [texto, setTexto] = useState('');
@@ -104,14 +107,14 @@ export default function Chat() {
               onPress={() => outro?.papel === 'prestador' && router.push(`/prestador-perfil/${outroId}`)}
               style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <View style={{ borderWidth: 2, borderColor: 'rgba(255,255,255,0.7)', borderRadius: 22 }}>
-                <Avatar foto={outro?.foto} nome={nome} tamanho={38} />
+                <AvatarOnline uid={outroId} foto={outro?.foto} nome={nome} tamanho={38} />
               </View>
               <View style={{ flexShrink: 1 }}>
                 <Text numberOfLines={1} style={{ fontWeight: '800', fontSize: 17, color: '#fff' }}>
                   {nome}
                 </Text>
                 <Text style={{ fontSize: 12, color: 'rgba(255,255,255,0.85)' }}>
-                  {outro?.papel === 'prestador' ? `Prestador${outro.verificado ? ' · verificado' : ''}` : 'Tutor'}
+                  {outroOnline ? '● Online agora' : outro?.papel === 'prestador' ? `Prestador${outro.verificado ? ' · verificado' : ''}` : 'Tutor'}
                 </Text>
               </View>
             </Pressable>

@@ -16,8 +16,9 @@ import { kmPercorridos, rastreavel, watchRastro } from '@/lib/rastreio';
 import type { Pedido, PedidoPrivado, StatusPedido } from '@/lib/types';
 
 import { tituloPedido } from './cartao-pedido';
-import { Avatar, Botao, Nota, cores, raio, type NomeIcone } from './ui';
+import { Botao, Nota, cores, raio, type NomeIcone } from './ui';
 import { FotoPet, SeloStatus, visualServico } from './visual';
+import { AvatarOnline } from './online';
 
 const MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
@@ -216,7 +217,7 @@ export function CartaoAcontecendo({ pedido, visao = 'tutor', somenteLeitura = fa
 
       {/* Com quem */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <Avatar foto={outro?.foto} nome={nomeOutro} tamanho={50} />
+        <AvatarOnline uid={souPrestador ? pedido.tutorId : pedido.prestadorId} foto={outro?.foto} nome={nomeOutro} tamanho={50} />
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={{ fontWeight: '700', color: cores.texto, fontSize: 15 }} numberOfLines={1}>
             {nomeOutro} {!souPrestador && outro?.verificado ? <Ionicons name="shield-checkmark" size={14} color={cores.primaria} /> : null}

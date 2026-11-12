@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 
 import { tituloPedido } from '@/components/cartao-pedido';
-import { Avatar, Botao, Carregando, Tela, cores, raio } from '@/components/ui';
+import { Botao, Carregando, Tela, cores, raio } from '@/components/ui';
+import { AvatarOnline } from '@/components/online';
 import { useAuth } from '@/context/AuthContext';
 import { watchPedido, watchPerfil } from '@/lib/api';
 import { naoLida, outroParticipante, watchConversas, type Conversa } from '@/lib/chat';
@@ -51,7 +52,7 @@ function CartaoConversa({ c, uid }: { c: Conversa; uid: string }) {
         borderColor: nova ? cores.primaria : cores.borda,
       })}>
       <View style={{ borderWidth: 2.5, borderColor: nova ? cores.primaria : 'transparent', borderRadius: 32, padding: 2 }}>
-        <Avatar foto={outro?.foto} nome={nome} tamanho={52} />
+        <AvatarOnline uid={outroId} foto={outro?.foto} nome={nome} tamanho={52} />
       </View>
       <View style={{ flex: 1, gap: 3 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>

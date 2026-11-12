@@ -1427,5 +1427,15 @@ if ((await getDoc(doc(db, 'users', joao))).data()?.verificado) {
 }
 await logout();
 
+// ---------- Presença (bolinha verde) ----------
+await login(demo('maria'));
+await mustPass('tutora marca que está online', () => setDoc(doc(db, 'online', maria), { ativo: true, vistoEm: serverTimestamp() }));
+await mustFail('presença com horário inventado', () => setDoc(doc(db, 'online', maria), { ativo: true, vistoEm: Timestamp.now() }));
+await mustFail('presença com localização', () => setDoc(doc(db, 'online', maria), { ativo: true, vistoEm: serverTimestamp(), lat: 1 }));
+await mustFail('marca outra pessoa online', () => setDoc(doc(db, 'online', joao), { ativo: true, vistoEm: serverTimestamp() }));
+await mustPass('vê se o prestador está online', () => getDoc(doc(db, 'online', joao)));
+await mustPass('esconde a própria presença', () => deleteDoc(doc(db, 'online', maria)));
+await logout();
+
 console.log(falhas ? `\n${falhas} falha(s)` : '\nTodas as regras se comportaram como esperado.');
 process.exit(falhas ? 1 : 0);

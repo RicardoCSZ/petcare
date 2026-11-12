@@ -8,6 +8,7 @@ import { ProvedorMenu } from '@/components/contexto-menu';
 import { GerenciadorPush } from '@/components/gerenciador-push';
 import { DialogosWeb } from '@/components/dialogos-web';
 import { MenuInferior, useMostrarMenu } from '@/components/menu-inferior';
+import { MarcadorOnline } from '@/components/online';
 import { PortaTermos } from '@/components/termos';
 import { TravaBiometria } from '@/components/trava-biometria';
 import { cores } from '@/components/ui';
@@ -27,6 +28,7 @@ function RootLayout() {
       <AuthProvider>
         <StatusBar style="dark" />
         <GerenciadorPush />
+        <MarcadorOnline />
         <View style={{ flex: 1, backgroundColor: Platform.OS === 'web' ? '#EFE4D8' : cores.fundo }}>
           <View
             style={

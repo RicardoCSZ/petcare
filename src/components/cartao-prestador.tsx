@@ -9,8 +9,9 @@ import { emDestaque } from '@/lib/indicacao';
 import type { Perfil } from '@/lib/types';
 
 import { BotaoFavorito } from './botao-favorito';
-import { Avatar, Cartao, Nota, cores } from './ui';
+import { Cartao, Nota, cores } from './ui';
 import { SelosServicos } from './visual';
+import { AvatarOnline } from './online';
 
 /** Cartão da tela 7: foto, nota, serviços, experiência, local, preço e "Selecionar". */
 export function CartaoPrestador({
@@ -37,7 +38,7 @@ export function CartaoPrestador({
         </View>
       )}
       <View style={{ flexDirection: 'row', gap: 12 }}>
-        <Avatar foto={prestador.foto} nome={prestador.nome} tamanho={60} />
+        <AvatarOnline uid={prestador.id} foto={prestador.foto} nome={prestador.nome} tamanho={60} />
         <View style={{ flex: 1, gap: 4 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Text style={{ fontSize: 16, fontWeight: '800', color: cores.texto, flex: 1 }}>

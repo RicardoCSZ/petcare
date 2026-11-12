@@ -10,8 +10,9 @@ import { CartaoDiario } from '@/components/cartao-diario';
 import { CartaoSubstitutos } from '@/components/cartao-substitutos';
 import { FotosServico } from '@/components/fotos-servico';
 import { MapaAoVivo } from '@/components/mapa-ao-vivo';
-import { Avatar, Botao, Campo, Carregando, Cartao, Chips, Link, Nota, Subtitulo, Tela, Texto, cores } from '@/components/ui';
+import { Botao, Campo, Carregando, Cartao, Chips, Link, Nota, Subtitulo, Tela, Texto, cores } from '@/components/ui';
 import { FotoPet, SeloStatus } from '@/components/visual';
+import { AvatarOnline } from '@/components/online';
 import { useAuth } from '@/context/AuthContext';
 import { fimDoServico } from '@/lib/agenda';
 import { registrarAcesso } from '@/lib/acessos';
@@ -391,7 +392,11 @@ Se você já está no endereço, continue. O tutor verá essa distância.`,
       {/* Cabeçalho: quem está com o pet */}
       <Cartao>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          {souPrestador ? <Avatar foto={tutorPerfil?.foto} nome={pedido.tutorNome} tamanho={56} /> : <Avatar foto={prestador?.foto} nome={pedido.prestadorNome} tamanho={56} />}
+          {souPrestador ? (
+            <AvatarOnline uid={pedido.tutorId} foto={tutorPerfil?.foto} nome={pedido.tutorNome} tamanho={56} />
+          ) : (
+            <AvatarOnline uid={pedido.prestadorId} foto={prestador?.foto} nome={pedido.prestadorNome} tamanho={56} />
+          )}
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={{ fontSize: 17, fontWeight: '800', color: cores.texto }}>{souPrestador ? pedido.tutorNome : pedido.prestadorNome}</Text>
             {!souPrestador && prestador && <Nota nota={prestador.avaliacao} />}

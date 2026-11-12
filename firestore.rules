@@ -320,6 +320,17 @@ service cloud.firestore {
         && request.resource.data.aceitoEm == request.time;
     }
 
+    // Presença (src/lib/online.ts): cada um grava só a própria; quem está logado vê a bolinha verde.
+    // Só "ativo" e a hora do servidor: nada de onde a pessoa está.
+    match /online/{uid} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && me() == uid
+        && request.resource.data.keys().hasOnly(['ativo', 'vistoEm'])
+        && request.resource.data.ativo is bool
+        && request.resource.data.vistoEm == request.time;
+      allow delete: if signedIn() && me() == uid;
+    }
+
     // Tokens de push (Expo). Ler os de outra pessoa só com conversa em comum — que nasce de um
     // pedido entre os dois — ou sendo admin (aviso de documento analisado).
     match /pushTokens/{uid} {
