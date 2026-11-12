@@ -5,7 +5,6 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { CapaAjustavel } from '@/components/capa-ajustavel';
-import { FotoAjustada } from '@/components/foto-ajustavel';
 import { ItemAvaliacao, ResumoAvaliacoes } from '@/components/lista-avaliacoes';
 import { Botao, Carregando, Nota, Subtitulo, Tela, Texto, cores, type NomeIcone } from '@/components/ui';
 import { notify } from '@/lib/notify';
@@ -69,11 +68,6 @@ export default function DetalhePetShop() {
           <Ionicons name="storefront" size={72} color={cores.azul} />
         </LinearGradient>
       )}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: -40, paddingHorizontal: 8 }}>
-        <View style={{ width: 64, height: 64, borderRadius: 16, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: cores.borda, overflow: 'hidden' }}>
-          {shop.foto ? <FotoAjustada uri={shop.foto} ajuste={shop.fotoAjuste} /> : <Ionicons name="paw" size={32} color={cores.perigo} />}
-        </View>
-      </View>
       <View style={{ gap: 4 }}>
         <Text style={{ fontSize: 22, fontWeight: '800', color: cores.texto }}>{shop.nome}</Text>
         {shop.avaliacoes ? <Nota nota={shop.avaliacao} total={shop.avaliacoes} /> : <Texto suave tamanho={13}>Novo no PetCare · sem avaliações ainda</Texto>}
