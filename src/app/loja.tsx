@@ -114,15 +114,6 @@ export default function MinhaLoja() {
               <Text style={{ fontSize: 20, fontWeight: '800', color: cores.texto }}>{loja.nome}</Text>
               {loja.avaliacoes ? <Nota nota={loja.avaliacao} total={loja.avaliacoes} /> : <Texto suave tamanho={13}>Sem avaliações ainda</Texto>}
             </View>
-            <Pressable
-              onPress={() => setEditando(true)}
-              accessibilityRole="button"
-              accessibilityLabel="Editar loja"
-              hitSlop={8}
-              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: cores.primariaClara, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7, opacity: pressed ? 0.7 : 1 })}>
-              <Ionicons name="create-outline" size={16} color={cores.primaria} />
-              <Text style={{ color: cores.primaria, fontWeight: '700', fontSize: 13 }}>Editar</Text>
-            </Pressable>
           </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
             <Pilula icone={st.icone} texto={st.rotulo} cor={st.cor} fundo={st.fundo} />
@@ -134,6 +125,9 @@ export default function MinhaLoja() {
                 fundo={aberta ? '#E3F3EC' : cores.fundo}
               />
             )}
+          </View>
+          <View style={{ marginTop: 6 }}>
+            <Botao titulo="Editar informações da loja" icone={<Ionicons name="create-outline" size={18} color="#fff" />} onPress={() => setEditando(true)} />
           </View>
         </View>
       </View>
@@ -182,6 +176,13 @@ export default function MinhaLoja() {
             <Text style={{ color: cores.texto, lineHeight: 20 }}>{loja.descricao}</Text>
           </Expansivel>
         ) : null}
+        <Pressable
+          onPress={() => setEditando(true)}
+          accessibilityRole="button"
+          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderTopWidth: 1, borderTopColor: cores.borda, paddingVertical: 14, opacity: pressed ? 0.6 : 1 })}>
+          <Ionicons name="create-outline" size={18} color={cores.primaria} />
+          <Text style={{ color: cores.primaria, fontWeight: '800' }}>Editar serviços, endereço e horário</Text>
+        </Pressable>
       </Cartao>
 
       <View style={{ gap: 8 }}>
