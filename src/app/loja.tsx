@@ -1,15 +1,18 @@
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Redirect, router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 
 import { CamposEndereco } from '@/components/campos-endereco';
 import { CapaAjustavel } from '@/components/capa-ajustavel';
 import { EditorSemana } from '@/components/editor-semana';
+import { Expansivel } from '@/components/expansivel';
 import { SeletorFoto } from '@/components/seletor-foto';
-import { Botao, Campo, Carregando, Erro, Nota, Tela, Texto, cores, raio, type NomeIcone } from '@/components/ui';
+import { Botao, Campo, Cartao, Carregando, Erro, Nota, Subtitulo, Tela, Texto, cores, raio, type NomeIcone } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
-import { agendaPadrao } from '@/lib/agenda';
+import { abertoAgora, agendaPadrao } from '@/lib/agenda';
+import { agendamentoAtivo, watchAgendamentosLoja } from '@/lib/agendamentos';
 import { salvarPerfil, watchPedidosLoja } from '@/lib/api';
 import { enderecoVazio, validarEndereco, type Endereco } from '@/lib/cep';
 import { brl, ehProprio, mascaraTelefone, nomeServico, servicoPetShopLabel, statusFinais } from '@/lib/format';
@@ -24,6 +27,7 @@ import {
   completarGeoLoja,
   cnpjValido,
   formatarCnpj,
+  lojaAprovada,
   salvarLoja,
   servicosDaLoja,
   watchMinhaLoja,
@@ -45,6 +49,7 @@ export default function MinhaLoja() {
   const { user, perfil, loading, logout } = useAuth();
   const loja = useWatch(watchMinhaLoja, user ? [user.uid] : null);
   const pedidos = useWatch(watchPedidosLoja, user ? [user.uid] : null);
+  const levados = useWatch(watchAgendamentosLoja, user ? [user.uid] : null);
   const [editando, setEditando] = useState(false);
   // Loja antiga sem coordenada: completa uma vez (a distância aparece na lista do tutor).
   const semGeo = !!loja && !loja.geo;
@@ -68,84 +73,151 @@ export default function MinhaLoja() {
   }
 
   const st = STATUS_LOJA[loja.status ?? 'aprovado'];
+  const aprovada = lojaAprovada(loja);
   const servicos = servicosDaLoja(loja);
-  const ativos = (pedidos ?? []).filter((p) => !statusFinais.includes(p.status));
-  const naLoja = ativos.filter((p) => p.status === 'no_petshop' || p.status === 'servico_iniciado').length;
+  const menorPreco = Math.min(...servicos.map((sv) => loja.servicos[sv] ?? Infinity));
+  // Transportes com motorista + agendamentos em que o tutor leva o pet.
+  const emAberto = [
+    ...(pedidos ?? []).filter((p) => !statusFinais.includes(p.status)).map((p) => p.status as string),
+    ...(levados ?? []).filter(agendamentoAtivo).map((a) => a.status as string),
+  ];
+  const naLoja = emAberto.filter((x) => x === 'no_petshop' || x === 'servico_iniciado').length;
+  const prontos = emAberto.filter((x) => x === 'pronto_retorno').length;
+  const proximos = emAberto.length - naLoja - prontos;
+  const aberta = abertoAgora(loja.semana, new Date());
 
   return (
     <Tela>
-      <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center', backgroundColor: st.fundo, borderRadius: raio.g, padding: 14 }}>
-        <Ionicons name={st.icone} size={26} color={st.cor} />
-        <View style={{ flex: 1 }}>
-          <Text style={{ fontWeight: '800', color: st.cor }}>{st.rotulo}</Text>
-          <Text style={{ color: cores.texto, fontSize: 13, lineHeight: 18 }}>{st.texto}</Text>
-          {loja.status === 'recusado' && loja.motivo ? <Text style={{ color: cores.perigo, fontWeight: '700', marginTop: 4 }}>Motivo: {loja.motivo}</Text> : null}
-        </View>
-      </View>
-
-      {(loja.status ?? 'aprovado') === 'aprovado' && (
-        <Pressable
-          onPress={() => router.push('/loja-agenda')}
-          accessibilityRole="button"
-          accessibilityLabel="Abrir agenda da loja"
-          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: cores.primaria, borderRadius: raio.g, padding: 16, opacity: pressed ? 0.9 : 1 })}>
-          <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name="calendar" size={22} color="#fff" />
-          </View>
+      {!aprovada && (
+        <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center', backgroundColor: st.fundo, borderRadius: raio.g, padding: 14 }}>
+          <Ionicons name={st.icone} size={26} color={st.cor} />
           <View style={{ flex: 1 }}>
-            <Text style={{ color: '#fff', fontWeight: '800', fontSize: 16 }}>Agenda da loja</Text>
-            <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>
-              {ativos.length ? `${ativos.length} agendamento(s)${naLoja ? ` · ${naLoja} na loja agora` : ''}` : 'Nenhum pet agendado'}
-            </Text>
+            <Text style={{ fontWeight: '800', color: st.cor }}>{st.rotulo}</Text>
+            <Text style={{ color: cores.texto, fontSize: 13, lineHeight: 18 }}>{st.texto}</Text>
+            {loja.status === 'recusado' && loja.motivo ? <Text style={{ color: cores.perigo, fontWeight: '700', marginTop: 4 }}>Motivo: {loja.motivo}</Text> : null}
           </View>
-          <Ionicons name="chevron-forward" size={20} color="#fff" />
-        </Pressable>
+        </View>
       )}
 
-      {loja.foto ? <CapaAjustavel uri={loja.foto} ajuste={loja.fotoAjuste} onSalvar={(a) => ajustarFotoLoja(loja.id, a)} /> : null}
-
-      <View style={{ backgroundColor: '#fff', borderRadius: raio.g, borderWidth: 1, borderColor: cores.borda, padding: 14, gap: 8 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          {loja.foto ? null : (
-            <View style={{ width: 56, height: 56, borderRadius: 14, backgroundColor: cores.azulClaro, alignItems: 'center', justifyContent: 'center' }}>
-              <Ionicons name="storefront" size={26} color={cores.azul} />
+      {/* Capa, nome e situação da loja */}
+      <View style={{ backgroundColor: '#fff', borderRadius: raio.g, borderWidth: 1, borderColor: cores.borda, overflow: 'hidden' }}>
+        {loja.foto ? (
+          <CapaAjustavel uri={loja.foto} ajuste={loja.fotoAjuste} altura={150} raio={0} onSalvar={(a) => ajustarFotoLoja(loja.id, a)} />
+        ) : (
+          <LinearGradient colors={[cores.azulClaro, '#CFE0FA']} style={{ height: 110, alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name="storefront" size={54} color={cores.azul} />
+          </LinearGradient>
+        )}
+        <View style={{ padding: 14, gap: 6 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={{ fontSize: 20, fontWeight: '800', color: cores.texto }}>{loja.nome}</Text>
+              {loja.avaliacoes ? <Nota nota={loja.avaliacao} total={loja.avaliacoes} /> : <Texto suave tamanho={13}>Sem avaliações ainda</Texto>}
             </View>
-          )}
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 18, fontWeight: '800', color: cores.texto }}>{loja.nome}</Text>
-            {loja.cnpj ? <Texto suave tamanho={12}>CNPJ {formatarCnpj(loja.cnpj)}</Texto> : null}
-            {loja.avaliacoes ? <Nota nota={loja.avaliacao} total={loja.avaliacoes} /> : <Texto suave tamanho={12}>Sem avaliações ainda</Texto>}
+            <Pressable
+              onPress={() => setEditando(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Editar loja"
+              hitSlop={8}
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: cores.primariaClara, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7, opacity: pressed ? 0.7 : 1 })}>
+              <Ionicons name="create-outline" size={16} color={cores.primaria} />
+              <Text style={{ color: cores.primaria, fontWeight: '700', fontSize: 13 }}>Editar</Text>
+            </Pressable>
+          </View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+            <Pilula icone={st.icone} texto={st.rotulo} cor={st.cor} fundo={st.fundo} />
+            {aberta != null && (
+              <Pilula
+                icone={aberta ? 'storefront' : 'moon'}
+                texto={aberta ? 'Aberta agora' : 'Fechada agora'}
+                cor={aberta ? cores.sucesso : cores.textoSuave}
+                fundo={aberta ? '#E3F3EC' : cores.fundo}
+              />
+            )}
           </View>
         </View>
-        <Linha icone="location-outline" texto={loja.endereco} />
-        {loja.telefone ? <Linha icone="call-outline" texto={loja.telefone} /> : null}
-        {loja.horario ? <Linha icone="time-outline" texto={loja.horario} /> : null}
-        {loja.descricao ? <Text style={{ color: cores.textoSuave, lineHeight: 20 }}>{loja.descricao}</Text> : null}
       </View>
 
-      <View style={{ backgroundColor: '#fff', borderRadius: raio.g, borderWidth: 1, borderColor: cores.borda, overflow: 'hidden' }}>
-        <Text style={{ fontWeight: '800', color: cores.texto, padding: 14, paddingBottom: 6 }}>Serviços e preços</Text>
-        {servicos.map((s) => (
-          <View key={s} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 11, borderTopWidth: 1, borderTopColor: cores.borda }}>
-            <Ionicons name={ehProprio(s) ? 'star-outline' : ICONE[s]} size={20} color={cores.primaria} />
-            <Text style={{ flex: 1, color: cores.texto }}>{nomeServico(s, loja.nomesProprios)}</Text>
-            <Text style={{ fontWeight: '800', color: cores.texto }}>{brl(loja.servicos[s]!)}</Text>
+      {/* Movimento da loja */}
+      {aprovada && (
+        <Cartao style={{ gap: 12 }}>
+          <Subtitulo>Movimento</Subtitulo>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Numero valor={proximos} rotulo="Agendados" icone="calendar-outline" cor={cores.primaria} />
+            <Numero valor={naLoja} rotulo="Na loja agora" icone="paw-outline" cor={cores.azul} />
+            <Numero valor={prontos} rotulo="Prontos" icone="checkmark-done-outline" cor={cores.aviso} />
           </View>
-        ))}
-      </View>
-      <Texto suave tamanho={12}>
-        O tutor paga o serviço direto na loja. Um motorista do PetCare leva e traz o pet (o transporte é pago direto a ele).
-      </Texto>
+          <Botao titulo="Abrir agenda" icone={<Ionicons name="calendar" size={18} color="#fff" />} onPress={() => router.push('/loja-agenda')} />
+        </Cartao>
+      )}
 
-      <Botao titulo="Editar loja e serviços" icone={<Ionicons name="create-outline" size={18} color="#fff" />} onPress={() => setEditando(true)} />
-      <View style={{ backgroundColor: '#fff', borderRadius: raio.g, borderWidth: 1, borderColor: cores.borda, overflow: 'hidden' }}>
-        <Atalho icone="help-buoy-outline" texto="Fale com a gente" onPress={() => router.push('/suporte')} />
-        <Atalho icone="notifications-outline" texto="Notificações" onPress={() => router.push('/notificacoes')} />
-        <Atalho icone="document-lock-outline" texto="Termos e privacidade" onPress={() => router.push('/termos')} />
-        <Atalho icone="settings-outline" texto="Configurações" onPress={() => router.push('/configuracoes')} />
-        <Atalho icone="log-out-outline" texto="Sair" cor={cores.perigo} onPress={sair} />
+      {/* Dados da loja: cada parte abre ao tocar */}
+      <Cartao style={{ paddingVertical: 2 }}>
+        <Expansivel
+          primeiro
+          icone="pricetags-outline"
+          titulo="Serviços e preços"
+          resumo={`${servicos.length} serviço${servicos.length === 1 ? '' : 's'}${Number.isFinite(menorPreco) ? ` · a partir de ${brl(menorPreco)}` : ''}`}>
+          {servicos.map((sv) => (
+            <View key={sv} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <Ionicons name={ehProprio(sv) ? 'star-outline' : ICONE[sv]} size={18} color={cores.primaria} />
+              <Text style={{ flex: 1, color: cores.texto }}>{nomeServico(sv, loja.nomesProprios)}</Text>
+              <Text style={{ fontWeight: '800', color: cores.texto }}>{brl(loja.servicos[sv]!)}</Text>
+            </View>
+          ))}
+          <Texto suave tamanho={12}>
+            O tutor paga o serviço direto na loja. Ele mesmo leva o pet ou chama um motorista do PetCare.
+          </Texto>
+        </Expansivel>
+        <Expansivel icone="location-outline" titulo="Endereço e contato" resumo={loja.endereco}>
+          <Linha icone="location-outline" texto={loja.endereco} />
+          {loja.telefone ? <Linha icone="call-outline" texto={loja.telefone} /> : null}
+          {loja.cnpj ? <Linha icone="business-outline" texto={`CNPJ ${formatarCnpj(loja.cnpj)}`} /> : null}
+        </Expansivel>
+        <Expansivel icone="time-outline" titulo="Horário de funcionamento" resumo={loja.horario || 'Não informado'}>
+          <Linha icone="time-outline" texto={loja.horario || 'Não informado'} />
+        </Expansivel>
+        {loja.descricao ? (
+          <Expansivel icone="chatbubble-ellipses-outline" titulo="Sobre a loja" resumo={loja.descricao}>
+            <Text style={{ color: cores.texto, lineHeight: 20 }}>{loja.descricao}</Text>
+          </Expansivel>
+        ) : null}
+      </Cartao>
+
+      <View style={{ gap: 8 }}>
+        <Subtitulo>Conta</Subtitulo>
+        <View style={{ backgroundColor: '#fff', borderRadius: raio.g, borderWidth: 1, borderColor: cores.borda, overflow: 'hidden' }}>
+          <Atalho primeiro icone="notifications-outline" texto="Notificações" onPress={() => router.push('/notificacoes')} />
+          <Atalho icone="help-buoy-outline" texto="Fale com a gente" onPress={() => router.push('/suporte')} />
+          <Atalho icone="settings-outline" texto="Configurações" onPress={() => router.push('/configuracoes')} />
+          <Atalho icone="document-lock-outline" texto="Termos e privacidade" onPress={() => router.push('/termos')} />
+          <Atalho icone="log-out-outline" texto="Sair" cor={cores.perigo} onPress={sair} />
+        </View>
       </View>
     </Tela>
+  );
+}
+
+function Pilula({ icone, texto, cor, fundo }: { icone: NomeIcone; texto: string; cor: string; fundo: string }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: fundo, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}>
+      <Ionicons name={icone} size={13} color={cor} />
+      <Text style={{ color: cor, fontWeight: '700', fontSize: 12 }}>{texto}</Text>
+    </View>
+  );
+}
+
+function Numero({ valor, rotulo, icone, cor }: { valor: number; rotulo: string; icone: NomeIcone; cor: string }) {
+  return (
+    <Pressable
+      onPress={() => router.push('/loja-agenda')}
+      accessibilityRole="button"
+      accessibilityLabel={`${valor} ${rotulo}`}
+      style={({ pressed }) => ({ flex: 1, alignItems: 'center', gap: 2, backgroundColor: cores.fundo, borderRadius: 14, paddingVertical: 12, opacity: pressed ? 0.7 : 1 })}>
+      <Ionicons name={icone} size={18} color={cor} />
+      <Text style={{ fontSize: 22, fontWeight: '800', color: valor ? cores.texto : cores.textoSuave }}>{valor}</Text>
+      <Text style={{ fontSize: 12, color: cores.textoSuave, textAlign: 'center' }}>{rotulo}</Text>
+    </Pressable>
   );
 }
 
@@ -158,12 +230,12 @@ function Linha({ icone, texto }: { icone: NomeIcone; texto: string }) {
   );
 }
 
-function Atalho({ icone, texto, onPress, cor = cores.texto }: { icone: NomeIcone; texto: string; onPress: () => void; cor?: string }) {
+function Atalho({ icone, texto, onPress, cor = cores.texto, primeiro }: { icone: NomeIcone; texto: string; onPress: () => void; cor?: string; primeiro?: boolean }) {
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderTopWidth: 1, borderTopColor: cores.borda, backgroundColor: pressed ? cores.fundo : '#fff' })}>
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderTopWidth: primeiro ? 0 : 1, borderTopColor: cores.borda, backgroundColor: pressed ? cores.fundo : '#fff' })}>
       <Ionicons name={icone} size={20} color={cor} />
       <Text style={{ flex: 1, color: cor, fontWeight: '600' }}>{texto}</Text>
       <Ionicons name="chevron-forward" size={16} color={cores.textoSuave} />
@@ -253,120 +325,118 @@ function FormLoja({ uid, loja, onFim }: { uid: string; loja: PetShop | null; onF
           </Texto>
         </View>
       )}
-      <SeletorFoto foto={foto} onChange={setFoto} iconeVazio="storefront" titulo="Foto da loja" tamanho={110} />
+      <Secao icone="storefront-outline" titulo="Sua loja">
+        <SeletorFoto foto={foto} onChange={setFoto} iconeVazio="storefront" titulo="Foto da loja" tamanho={110} />
 
-      <Campo rotulo="Nome da loja" value={nome} onChangeText={setNome} maxLength={80} placeholder="Ex.: Pet Shop Amigo Pet" />
-      <Campo
-        rotulo="CNPJ (opcional)"
-        icone="business-outline"
-        value={cnpj}
-        onChangeText={(v) => setCnpj(formatarCnpj(v))}
-        keyboardType="number-pad"
-        maxLength={18}
-        placeholder="00.000.000/0000-00"
-      />
-      <Campo
-        rotulo="Telefone / WhatsApp"
-        icone="call-outline"
-        value={telefone}
-        onChangeText={(t) => setTelefone(mascaraTelefone(t))}
-        keyboardType="phone-pad"
-        maxLength={15}
-        placeholder="(11) 99999-9999"
-      />
-      <CamposEndereco valor={end} onChange={setEnd} completo />
-      <View style={{ gap: 4 }}>
-        <Text style={{ fontWeight: '800', color: cores.texto }}>Horário de funcionamento</Text>
-        <Texto suave tamanho={13}>
-          Ligue os dias em que a loja abre e toque no horário para mudar.
-        </Texto>
-      </View>
-      <EditorSemana semana={semana} onChange={setSemana} textoFechado="Fechado" />
-      <Campo rotulo="Sobre a loja (opcional)" value={descricao} onChangeText={setDescricao} multiline maxLength={300} placeholder="Ex.: Banho com produtos hipoalergênicos, tosa na tesoura…" />
+        <Campo rotulo="Nome da loja" value={nome} onChangeText={setNome} maxLength={80} placeholder="Ex.: Pet Shop Amigo Pet" />
+        <Campo rotulo="Sobre a loja (opcional)" value={descricao} onChangeText={setDescricao} multiline maxLength={300} placeholder="Ex.: Banho com produtos hipoalergênicos, tosa na tesoura…" />
+        <Campo
+          rotulo="CNPJ (opcional)"
+          icone="business-outline"
+          value={cnpj}
+          onChangeText={(v) => setCnpj(formatarCnpj(v))}
+          keyboardType="number-pad"
+          maxLength={18}
+          placeholder="00.000.000/0000-00"
+        />
+      </Secao>
 
-      <View style={{ gap: 4 }}>
-        <Text style={{ fontWeight: '800', color: cores.texto }}>Serviços e preços</Text>
-        <Texto suave tamanho={13}>
-          Marque o que a loja faz e o preço base. Pode mudar quando quiser.
-        </Texto>
-      </View>
-      <View style={{ backgroundColor: '#fff', borderRadius: raio.g, borderWidth: 1, borderColor: cores.borda, overflow: 'hidden' }}>
-        {SERVICOS_LOJA.map((s, i) => {
-          const ativo = precos[s] != null;
-          return (
-            <View key={s} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderTopWidth: i ? 1 : 0, borderTopColor: cores.borda }}>
-              <Pressable
-                onPress={() => setPrecos((p) => (ativo ? Object.fromEntries(Object.entries(p).filter(([k]) => k !== s)) : { ...p, [s]: '' }))}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: ativo }}
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
-                <Ionicons name={ativo ? 'checkbox' : 'square-outline'} size={22} color={ativo ? cores.primaria : cores.textoSuave} />
-                <Ionicons name={ICONE[s]} size={18} color={cores.primaria} />
-                <Text style={{ color: cores.texto, fontWeight: ativo ? '700' : '500' }}>{servicoPetShopLabel[s].titulo}</Text>
-              </Pressable>
-              {ativo && (
-                <View style={{ flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: cores.borda, borderRadius: 10, paddingHorizontal: 8, width: 110 }}>
-                  <Text style={{ color: cores.textoSuave }}>R$ </Text>
-                  <TextInput
-                    value={precos[s]}
-                    onChangeText={(v) => setPrecos((p) => ({ ...p, [s]: v.replace(/[^\d,]/g, '') }))}
-                    keyboardType="decimal-pad"
-                    placeholder="0,00"
-                    placeholderTextColor={cores.textoSuave}
-                    accessibilityLabel={`Preço de ${servicoPetShopLabel[s].titulo}`}
-                    style={{ flex: 1, paddingVertical: 8, color: cores.texto, fontWeight: '700' }}
-                  />
-                </View>
-              )}
-            </View>
-          );
-        })}
-      </View>
+      <Secao icone="location-outline" titulo="Contato e endereço">
+        <Campo
+          rotulo="Telefone / WhatsApp"
+          icone="call-outline"
+          value={telefone}
+          onChangeText={(t) => setTelefone(mascaraTelefone(t))}
+          keyboardType="phone-pad"
+          maxLength={15}
+          placeholder="(11) 99999-9999"
+        />
+        <CamposEndereco valor={end} onChange={setEnd} completo />
+      </Secao>
 
-      <View style={{ gap: 4 }}>
-        <Text style={{ fontWeight: '800', color: cores.texto }}>Serviços da sua loja</Text>
-        <Texto suave tamanho={13}>
-          Tem algo que não está na lista? Crie com nome e preço (ex.: hidratação, spa, tosa higiênica). Até {IDS_PROPRIOS.length}.
-        </Texto>
-      </View>
-      {proprios.map((p) => (
-        <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#fff', borderRadius: raio.g, borderWidth: 1, borderColor: cores.borda, padding: 10 }}>
-          <Ionicons name="star-outline" size={18} color={cores.primaria} />
-          <TextInput
-            value={p.nome}
-            onChangeText={(v) => mudarProprio(p.id, 'nome', v)}
-            maxLength={NOME_PROPRIO_MAX}
-            placeholder="Nome do serviço"
-            placeholderTextColor={cores.textoSuave}
-            accessibilityLabel="Nome do serviço"
-            style={{ flex: 1, paddingVertical: 8, color: cores.texto, fontWeight: '600' }}
-          />
-          <View style={{ flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: cores.borda, borderRadius: 10, paddingHorizontal: 8, width: 100 }}>
-            <Text style={{ color: cores.textoSuave }}>R$ </Text>
-            <TextInput
-              value={p.preco}
-              onChangeText={(v) => mudarProprio(p.id, 'preco', v.replace(/[^\d,]/g, ''))}
-              keyboardType="decimal-pad"
-              placeholder="0,00"
-              placeholderTextColor={cores.textoSuave}
-              accessibilityLabel={`Preço de ${p.nome || 'serviço'}`}
-              style={{ flex: 1, paddingVertical: 8, color: cores.texto, fontWeight: '700' }}
-            />
-          </View>
-          <Pressable onPress={() => setProprios((l) => l.filter((x) => x.id !== p.id))} accessibilityRole="button" accessibilityLabel={`Apagar ${p.nome || 'serviço'}`} hitSlop={8}>
-            <Ionicons name="trash-outline" size={20} color={cores.perigo} />
-          </Pressable>
+      <Secao icone="time-outline" titulo="Horário de funcionamento" dica="Ligue os dias em que a loja abre e toque no horário para mudar.">
+        <EditorSemana semana={semana} onChange={setSemana} textoFechado="Fechado" />
+      </Secao>
+
+      <Secao icone="pricetags-outline" titulo="Serviços e preços" dica="Marque o que a loja faz e o preço base. Pode mudar quando quiser.">
+        <View style={{ backgroundColor: '#fff', borderRadius: raio.g, borderWidth: 1, borderColor: cores.borda, overflow: 'hidden' }}>
+          {SERVICOS_LOJA.map((s, i) => {
+            const ativo = precos[s] != null;
+            return (
+              <View key={s} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderTopWidth: i ? 1 : 0, borderTopColor: cores.borda }}>
+                <Pressable
+                  onPress={() => setPrecos((p) => (ativo ? Object.fromEntries(Object.entries(p).filter(([k]) => k !== s)) : { ...p, [s]: '' }))}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: ativo }}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+                  <Ionicons name={ativo ? 'checkbox' : 'square-outline'} size={22} color={ativo ? cores.primaria : cores.textoSuave} />
+                  <Ionicons name={ICONE[s]} size={18} color={cores.primaria} />
+                  <Text style={{ color: cores.texto, fontWeight: ativo ? '700' : '500' }}>{servicoPetShopLabel[s].titulo}</Text>
+                </Pressable>
+                {ativo && (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: cores.borda, borderRadius: 10, paddingHorizontal: 8, width: 110 }}>
+                    <Text style={{ color: cores.textoSuave }}>R$ </Text>
+                    <TextInput
+                      value={precos[s]}
+                      onChangeText={(v) => setPrecos((p) => ({ ...p, [s]: v.replace(/[^\d,]/g, '') }))}
+                      keyboardType="decimal-pad"
+                      placeholder="0,00"
+                      placeholderTextColor={cores.textoSuave}
+                      accessibilityLabel={`Preço de ${servicoPetShopLabel[s].titulo}`}
+                      style={{ flex: 1, paddingVertical: 8, color: cores.texto, fontWeight: '700' }}
+                    />
+                  </View>
+                )}
+              </View>
+            );
+          })}
         </View>
-      ))}
-      {proprios.length < IDS_PROPRIOS.length && (
-        <Pressable
-          onPress={novoProprio}
-          accessibilityRole="button"
-          style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderWidth: 1.5, borderStyle: 'dashed', borderColor: cores.borda, borderRadius: raio.g, padding: 12 }}>
-          <Ionicons name="add" size={20} color={cores.primaria} />
-          <Text style={{ color: cores.primaria, fontWeight: '700' }}>Adicionar serviço</Text>
-        </Pressable>
-      )}
+
+        <View style={{ gap: 4, marginTop: 4 }}>
+          <Text style={{ fontWeight: '800', color: cores.texto }}>Serviços da sua loja</Text>
+          <Texto suave tamanho={13}>
+            Tem algo que não está na lista? Crie com nome e preço (ex.: hidratação, spa, tosa higiênica). Até {IDS_PROPRIOS.length}.
+          </Texto>
+        </View>
+        {proprios.map((p) => (
+          <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#fff', borderRadius: raio.g, borderWidth: 1, borderColor: cores.borda, padding: 10 }}>
+            <Ionicons name="star-outline" size={18} color={cores.primaria} />
+            <TextInput
+              value={p.nome}
+              onChangeText={(v) => mudarProprio(p.id, 'nome', v)}
+              maxLength={NOME_PROPRIO_MAX}
+              placeholder="Nome do serviço"
+              placeholderTextColor={cores.textoSuave}
+              accessibilityLabel="Nome do serviço"
+              style={{ flex: 1, paddingVertical: 8, color: cores.texto, fontWeight: '600' }}
+            />
+            <View style={{ flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: cores.borda, borderRadius: 10, paddingHorizontal: 8, width: 100 }}>
+              <Text style={{ color: cores.textoSuave }}>R$ </Text>
+              <TextInput
+                value={p.preco}
+                onChangeText={(v) => mudarProprio(p.id, 'preco', v.replace(/[^\d,]/g, ''))}
+                keyboardType="decimal-pad"
+                placeholder="0,00"
+                placeholderTextColor={cores.textoSuave}
+                accessibilityLabel={`Preço de ${p.nome || 'serviço'}`}
+                style={{ flex: 1, paddingVertical: 8, color: cores.texto, fontWeight: '700' }}
+              />
+            </View>
+            <Pressable onPress={() => setProprios((l) => l.filter((x) => x.id !== p.id))} accessibilityRole="button" accessibilityLabel={`Apagar ${p.nome || 'serviço'}`} hitSlop={8}>
+              <Ionicons name="trash-outline" size={20} color={cores.perigo} />
+            </Pressable>
+          </View>
+        ))}
+        {proprios.length < IDS_PROPRIOS.length && (
+          <Pressable
+            onPress={novoProprio}
+            accessibilityRole="button"
+            style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderWidth: 1.5, borderStyle: 'dashed', borderColor: cores.borda, borderRadius: raio.g, padding: 12 }}>
+            <Ionicons name="add" size={20} color={cores.primaria} />
+            <Text style={{ color: cores.primaria, fontWeight: '700' }}>Adicionar serviço</Text>
+          </Pressable>
+        )}
+      </Secao>
 
       {reanalise ? (
         <Texto suave tamanho={12}>
@@ -377,5 +447,25 @@ function FormLoja({ uid, loja, onFim }: { uid: string; loja: PetShop | null; onF
       <Botao titulo={loja ? 'Salvar' : 'Enviar para análise'} carregando={salvando} onPress={salvar} />
       {loja ? <Botao titulo="Cancelar" variante="claro" onPress={onFim} /> : null}
     </Tela>
+  );
+}
+
+/** Bloco do formulário: título com ícone, dica e os campos num cartão. */
+function Secao({ icone, titulo, dica, children }: { icone: NomeIcone; titulo: string; dica?: string; children: ReactNode }) {
+  return (
+    <Cartao style={{ gap: 12 }}>
+      <View style={{ gap: 2 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Ionicons name={icone} size={20} color={cores.primaria} />
+          <Subtitulo>{titulo}</Subtitulo>
+        </View>
+        {dica ? (
+          <Texto suave tamanho={13}>
+            {dica}
+          </Texto>
+        ) : null}
+      </View>
+      {children}
+    </Cartao>
   );
 }
