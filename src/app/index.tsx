@@ -10,6 +10,9 @@ import { useAuth } from '@/context/AuthContext';
 import { isFirebaseConfigured } from '@/lib/firebase';
 
 const ABERTURA = require('../../assets/videos/abertura.mp4');
+// Bege bem suave: o mesmo tom da parte de cima do vídeo, para tela e vídeo quase se fundirem.
+const FUNDO = '#FDFAF6';
+const FUNDO_0 = 'rgba(253,250,246,0)';
 
 /** Abertura (como no CareLink) + porta de entrada: manda o usuário para onde o estado da conta exige. */
 export default function Inicio() {
@@ -60,22 +63,21 @@ export default function Inicio() {
       onPress={() => setEsperou(true)}
       accessibilityRole="button"
       accessibilityLabel="Pular a abertura"
-      style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF', paddingVertical: 32 }}>
-      {/* Fundo branco como o do vídeo, para ele não aparecer recortado. */}
+      style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: FUNDO, paddingVertical: 32 }}>
       <View style={{ width: '100%', aspectRatio: 16 / 9 }}>
         <VideoView player={player} nativeControls={false} contentFit="contain" playsInline style={{ width: '100%', height: '100%' }} />
-        {/* O fundo do vídeo é levemente bege em cima: degradês brancos nas bordas apagam o retângulo. */}
-        <LinearGradient pointerEvents="none" colors={['#FFFFFF', 'rgba(255,255,255,0)']} style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '22%' }} />
+        {/* Degradês do fundo nas bordas apagam o retângulo do vídeo. */}
+        <LinearGradient pointerEvents="none" colors={[FUNDO, FUNDO_0]} style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '22%' }} />
         <LinearGradient
           pointerEvents="none"
-          colors={['#FFFFFF', 'rgba(255,255,255,0)']}
+          colors={[FUNDO, FUNDO_0]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 0 }}
           style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: '8%' }}
         />
         <LinearGradient
           pointerEvents="none"
-          colors={['rgba(255,255,255,0)', '#FFFFFF']}
+          colors={[FUNDO_0, FUNDO]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 0 }}
           style={{ position: 'absolute', top: 0, bottom: 0, right: 0, width: '8%' }}
