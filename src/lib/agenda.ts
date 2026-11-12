@@ -59,6 +59,26 @@ export function abertoAgora(semana: Agenda['semana'] | undefined, agora: Date) {
   return m >= minutos(f.inicio) && m < minutos(f.fim);
 }
 
+/** O pet precisa chegar com tempo para o serviço: até esta folga antes de a loja fechar. */
+export const LOJA_ANTES_DE_FECHAR_MIN = 60;
+
+const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+
+/**
+ * Por que o pet shop não recebe o pet neste horário (null = recebe). Sem horários cadastrados, não
+ * restringe. O pet tem que chegar com a loja aberta e pelo menos LOJA_ANTES_DE_FECHAR_MIN antes de fechar.
+ */
+export function lojaFechadaEm(semana: Agenda['semana'] | undefined, quando: Date) {
+  if (!semana) return null;
+  const f = semana[String(quando.getDay()) as keyof Agenda['semana']];
+  if (!f) return 'O pet shop não abre neste dia da semana.';
+  const m = quando.getHours() * 60 + quando.getMinutes();
+  const ultimo = minutos(f.fim) - LOJA_ANTES_DE_FECHAR_MIN;
+  if (m < minutos(f.inicio)) return `Neste dia o pet shop abre às ${f.inicio}.`;
+  if (m > ultimo) return `Neste dia o pet shop fecha às ${f.fim}: agende até as ${hhmm(Math.max(ultimo, minutos(f.inicio)))}.`;
+  return null;
+}
+
 export type Indisponivel = 'sem-agenda' | 'nao-atende-dia' | 'fora-horario' | 'folga' | 'ocupado';
 
 export const motivoIndisponivel: Record<Indisponivel, string> = {

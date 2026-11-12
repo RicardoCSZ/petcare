@@ -44,7 +44,7 @@ export default function SolicitarPetShop() {
     return (
       <FormSolicitacao
         tipo="transporte"
-        petShop={{ id: escolhido.id, servicos, preco }}
+        petShop={{ id: escolhido.id, servicos, preco, semana: escolhido.semana, horario: escolhido.horario }}
         topo={
           <Cartao onPress={() => router.back()}>
             <Linha>
