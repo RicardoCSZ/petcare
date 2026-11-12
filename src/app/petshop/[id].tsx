@@ -68,7 +68,23 @@ export default function DetalhePetShop() {
           <Ionicons name="storefront" size={72} color={cores.azul} />
         </LinearGradient>
       )}
-      <View style={{ gap: 4 }}>
+      {/* Nome e dados da loja num cartão que sobe um pouco sobre a capa. */}
+      <View
+        style={{
+          gap: 4,
+          marginTop: -48,
+          marginHorizontal: 12,
+          backgroundColor: '#fff',
+          borderRadius: 18,
+          borderWidth: 1,
+          borderColor: cores.borda,
+          padding: 16,
+          shadowColor: '#000',
+          shadowOpacity: 0.08,
+          shadowRadius: 10,
+          shadowOffset: { width: 0, height: 4 },
+          elevation: 3,
+        }}>
         <Text style={{ fontSize: 22, fontWeight: '800', color: cores.texto }}>{shop.nome}</Text>
         {shop.avaliacoes ? <Nota nota={shop.avaliacao} total={shop.avaliacoes} /> : <Texto suave tamanho={13}>Novo no PetCare · sem avaliações ainda</Texto>}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
