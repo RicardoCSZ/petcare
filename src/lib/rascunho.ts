@@ -1,15 +1,16 @@
-import { doc, getDoc } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, query, where } from 'firebase/firestore';
 
+import { fimDoServico } from './agenda';
 import { motivoNaoAtende } from './atendimento';
 import { avisarNovaSerie } from './avisos';
 import { localizarEndereco } from './geo';
 import { novoSerieId, resumoSerie } from './serie';
 import { criarPedido } from './api';
 import { db } from './firebase';
-import { brl, diariasDe, entregaLabel, nomesPets, orcamento, textoDiarias, precoServicos, servicoLabel, servicosDoPedido, textoDuracao, textoServicosPetShop, valorComPets } from './format';
+import { ativo, brl, dataHora, diariasDe, entregaLabel, nomesPets, orcamento, textoDiarias, precoServicos, servicoLabel, servicosDoPedido, textoDuracao, textoServicosPetShop, valorComPets } from './format';
 import { confirm, notify } from './notify';
 import { limparModelo } from './repetir';
-import type { Contato, Entrega, Perfil, Pet, PetShop, ServicoPetShop, TipoServico } from './types';
+import type { Contato, Entrega, Pedido, Perfil, Pet, PetShop, ServicoPetShop, TipoServico } from './types';
 
 /**
  * Pedido em montagem, compartilhado entre "Solicitar …" e "Escolher prestador".
@@ -63,6 +64,23 @@ export function precoDo(prestador: Perfil, r: Rascunho) {
  * Confirma com o tutor e cria o pedido para o prestador escolhido.
  * Devolve o id do pedido, ou null se o tutor desistiu.
  */
+/** Pedido em aberto do tutor com algum destes pets que se sobrepõe a alguma das datas. */
+async function pedidoNoMesmoHorario(tutorId: string, petIds: string[], datas: Date[], duracaoMin: number | null) {
+  const snap = await getDocs(query(collection(db, 'pedidos'), where('tutorId', '==', tutorId))).catch(() => null);
+  for (const d of snap?.docs ?? []) {
+    const p = { id: d.id, ...d.data() } as Pedido;
+    if (!ativo(p.status)) continue;
+    const petsDele = [p.petId, ...(p.outrosPetIds ?? [])];
+    const emComum = petIds.find((id) => petsDele.includes(id));
+    if (!emComum) continue;
+    const ini = p.agendadoPara.toMillis();
+    const fim = fimDoServico(p.agendadoPara.toDate(), p.duracaoMin).getTime();
+    const bate = datas.some((q) => q.getTime() < fim && fimDoServico(q, duracaoMin).getTime() > ini);
+    if (bate) return { pedido: p, pet: emComum === p.petId ? p.pet.nome : (p.outrosPets?.[p.outrosPetIds!.indexOf(emComum)]?.nome ?? p.pet.nome) };
+  }
+  return null;
+}
+
 export async function enviarRascunho(tutor: Perfil, contato: Contato | null, prestador: Perfil): Promise<string | null> {
   const r = atual;
   if (!r) throw new Error('sem rascunho');
@@ -84,6 +102,15 @@ export async function enviarRascunho(tutor: Perfil, contato: Contato | null, pre
   const petShop = shopSnap?.exists() ? ({ id: shopSnap.id, ...shopSnap.data() } as PetShop) : null;
 
   const datas = r.datas ?? [r.quando];
+  // O mesmo pet não pode estar em dois serviços ao mesmo tempo (ex.: o mesmo agendamento feito duas vezes).
+  const choque = await pedidoNoMesmoHorario(tutor.id, [pet.id, ...outrosPets.map((x) => x.id)], datas, r.duracaoMin);
+  if (choque) {
+    notify(
+      'Horário já reservado',
+      `${choque.pet} já tem ${servicoLabel[choque.pedido.tipo].titulo.toLowerCase()} em ${dataHora(choque.pedido.agendadoPara)}. Cancele esse pedido ou escolha outro horário.`,
+    );
+    return null;
+  }
   const serie = datas.length > 1;
   const ok = await confirm(
     serie ? 'Confirmar passeios' : 'Confirmar pedido',

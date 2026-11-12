@@ -25,7 +25,9 @@ const iconeServico: Record<ServicoFixo, NomeIcone> = {
 
 /** Tela 16 — Pet shop e serviços. */
 export default function DetalhePetShop() {
-  const { id, servico } = useLocalSearchParams<{ id: string; servico?: string }>();
+  const { id, servico, ver } = useLocalSearchParams<{ id: string; servico?: string; ver?: string }>();
+  // Aberta a partir de um pedido: só os detalhes da loja, sem agendar de novo.
+  const soVer = ver === '1';
   const petShops = useWatch(watchPetShops, []);
   const avaliacoes = useWatch(watchAvaliacoesLoja, id ? [id] : null);
   const [verTodas, setVerTodas] = useState(false);
@@ -51,6 +53,7 @@ export default function DetalhePetShop() {
   return (
     <Tela
       rodape={
+        soVer ? undefined : (
         <Botao
           titulo={
             marcados.length
@@ -60,6 +63,7 @@ export default function DetalhePetShop() {
           desabilitado={!marcados.length}
           onPress={() => router.push({ pathname: '/solicitar/petshop', params: { shop: shop.id, servico: marcados.join(',') } })}
         />
+        )
       }>
       {shop.foto ? (
         <CapaAjustavel uri={shop.foto} ajuste={shop.fotoAjuste} altura={170} />
@@ -109,7 +113,7 @@ export default function DetalhePetShop() {
       <View style={{ gap: 2 }}>
         <Subtitulo>Serviços</Subtitulo>
         <Texto suave tamanho={13}>
-          Marque um ou mais para o pet fazer na mesma ida.
+          {soVer ? 'Preços cobrados direto na loja.' : 'Marque um ou mais para o pet fazer na mesma ida.'}
         </Texto>
       </View>
       <View style={{ backgroundColor: '#fff', borderRadius: 16, borderWidth: 1, borderColor: cores.borda }}>
@@ -119,6 +123,7 @@ export default function DetalhePetShop() {
             <Pressable
               key={tipo}
               onPress={() => alternar(tipo)}
+              disabled={soVer}
               accessibilityRole="checkbox"
               accessibilityState={{ checked: ativo }}
               style={{
@@ -134,7 +139,7 @@ export default function DetalhePetShop() {
               <Ionicons name={ehProprio(tipo) ? 'star-outline' : iconeServico[tipo]} size={22} color={cores.primaria} />
               <Text style={{ flex: 1, fontSize: 15, color: cores.texto, fontWeight: ativo ? '700' : '500' }}>{nomeServico(tipo, shop.nomesProprios)}</Text>
               <Text style={{ fontWeight: '700', color: cores.texto }}>{brl(preco)}</Text>
-              <Ionicons name={ativo ? 'checkbox' : 'square-outline'} size={22} color={ativo ? cores.primaria : cores.textoSuave} />
+              {!soVer && <Ionicons name={ativo ? 'checkbox' : 'square-outline'} size={22} color={ativo ? cores.primaria : cores.textoSuave} />}
             </Pressable>
           );
         })}

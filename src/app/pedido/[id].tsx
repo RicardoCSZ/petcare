@@ -511,7 +511,7 @@ Se você já está no endereço, continue. O tutor verá essa distância.`,
               </Texto>
             )}
             <View style={{ flexDirection: 'row', gap: 16, marginTop: 6, flexWrap: 'wrap' }}>
-              <Link onPress={() => router.push(`/petshop/${pedido.petShopId}`)}>Ver detalhes do Pet Shop</Link>
+              <Link onPress={() => router.push({ pathname: '/petshop/[id]', params: { id: pedido.petShopId!, ver: '1' } })}>Ver detalhes do Pet Shop</Link>
               {shop && (
                 <Link onPress={() => abrirNoMapa(`${shop.nome} ${shop.endereco}`)}>
                   Ver localização
