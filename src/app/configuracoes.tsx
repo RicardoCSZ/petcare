@@ -6,6 +6,7 @@ import { sendPasswordResetEmail } from 'firebase/auth';
 import { useEffect, useState } from 'react';
 import { Linking, Platform, Switch, Text, View } from 'react-native';
 
+import { TrocarEmail } from '@/components/trocar-email';
 import { Botao, Cartao, Subtitulo, Tela, Texto, cores } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
 import { autenticarBiometria, biometriaAtiva, biometriaDisponivel, definirBiometria } from '@/lib/biometria';
@@ -70,7 +71,10 @@ export default function Configuracoes() {
         </Texto>
       </Cartao>
       {comSenha ? (
-        <Botao titulo="Redefinir senha" variante="secundario" carregando={enviando} onPress={redefinirSenha} />
+        <>
+          <Botao titulo="Redefinir senha" variante="secundario" carregando={enviando} onPress={redefinirSenha} />
+          <TrocarEmail user={user} />
+        </>
       ) : (
         <Texto suave tamanho={13}>
           A senha é a da sua conta Google; para trocá-la, use as configurações do Google.
