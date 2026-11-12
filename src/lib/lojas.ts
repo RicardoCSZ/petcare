@@ -9,8 +9,9 @@ import type { Agenda, AjusteFoto, AvaliacaoLoja, Pedido, PetShop, ServicoFixo, S
 
 /**
  * Pet shop que se cadastra sozinho: petShops/{uid do dono}. Entra "pendente"; o admin aprova
- * ou recusa (com motivo). Só aprovado aparece para os tutores. Mudar nome, endereço ou CNPJ
- * volta para análise; serviços, preços, horário e descrição mudam na hora. Espelho em firestore.rules.
+ * ou recusa (com motivo). Só aprovado aparece para os tutores. Depois de aprovada, o dono muda
+ * tudo na hora (nome, endereço, serviços...); só uma loja recusada volta para análise ao salvar.
+ * Espelho em firestore.rules.
  */
 
 export const SERVICOS_LOJA: ServicoFixo[] = ['banho', 'tosa', 'banho_tosa', 'unhas', 'higiene', 'veterinario'];
@@ -61,7 +62,7 @@ export interface DadosLoja {
   nomesProprios: Partial<Record<ServicoProprio, string>>;
 }
 
-/** Cria ou atualiza a loja do dono. Mudou nome/endereço/CNPJ (ou estava recusada): volta para análise. */
+/** Cria ou atualiza a loja do dono. A análise é só no cadastro (ou ao corrigir uma loja recusada). */
 export async function salvarLoja(uid: string, d: DadosLoja, atual: PetShop | null) {
   const endereco = enderecoTexto(d.endereco);
   // Endereço novo (ou loja sem coordenada): localiza de novo. Falhou? Segue sem distância.
@@ -94,8 +95,8 @@ export async function salvarLoja(uid: string, d: DadosLoja, atual: PetShop | nul
     await setDoc(doc(db, 'petShops', uid), { ...dados, donoId: uid, status: 'pendente', avaliacao: 0, criadoEm: serverTimestamp() });
     return 'pendente' as const;
   }
-  const reanalisar =
-    atual.status === 'recusado' || atual.nome !== dados.nome || atual.endereco !== dados.endereco || (atual.cnpj ?? '') !== dados.cnpj;
+  // Loja aprovada muda na hora; só a recusada volta para a fila do admin depois de corrigida.
+  const reanalisar = atual.status === 'recusado';
   await updateDoc(doc(db, 'petShops', uid), {
     ...dados,
     ...(reanalisar && { status: 'pendente', motivo: deleteField() }),

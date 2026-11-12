@@ -370,7 +370,7 @@ function FormLoja({ uid, loja, onFim }: { uid: string; loja: PetShop | null; onF
 
       {reanalise ? (
         <Texto suave tamanho={12}>
-          Mudar nome, endereço ou CNPJ manda a loja para nova análise. Preços, horários e descrição mudam na hora.
+          As mudanças aparecem na hora para os tutores.
         </Texto>
       ) : null}
       <Erro>{erro}</Erro>
