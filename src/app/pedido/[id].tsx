@@ -137,6 +137,8 @@ export default function DetalhePedido() {
   const { user, perfil, loading } = useAuth();
   const pedido = useWatch(watchPedido, [id]);
   const prestador = useWatch(watchPerfil, pedido ? [pedido.prestadorId] : null);
+  // Prestador vê a foto de quem pediu (perfis são públicos para quem está logado).
+  const tutorPerfil = useWatch(watchPerfil, pedido && user?.uid === pedido.prestadorId ? [pedido.tutorId] : null);
   const petShops = useWatch(watchPetShops, pedido?.petShopId ? [] : null);
   // Prestador: outros serviços dele, para avisar de conflito de horário ao aceitar.
   const meusPedidos = useWatch(watchPedidosPrestador, pedido && user?.uid === pedido.prestadorId ? [user.uid] : null);
@@ -387,7 +389,7 @@ Se você já está no endereço, continue. O tutor verá essa distância.`,
       {/* Cabeçalho: quem está com o pet */}
       <Cartao>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          {souPrestador ? <Avatar nome={pedido.tutorNome} tamanho={56} /> : <Avatar foto={prestador?.foto} nome={pedido.prestadorNome} tamanho={56} />}
+          {souPrestador ? <Avatar foto={tutorPerfil?.foto} nome={pedido.tutorNome} tamanho={56} /> : <Avatar foto={prestador?.foto} nome={pedido.prestadorNome} tamanho={56} />}
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={{ fontSize: 17, fontWeight: '800', color: cores.texto }}>{souPrestador ? pedido.tutorNome : pedido.prestadorNome}</Text>
             {!souPrestador && prestador && <Nota nota={prestador.avaliacao} />}
