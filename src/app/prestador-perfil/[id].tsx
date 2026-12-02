@@ -6,6 +6,7 @@ import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BotaoFavorito } from '@/components/botao-favorito';
+import { ComprarPacote } from '@/components/comprar-pacote';
 import { FotoVeiculo } from '@/components/foto-veiculo';
 import { Avatar, Botao, Carregando, Erro, Tela, Texto, cores, raio, type NomeIcone } from '@/components/ui';
 import { SelosServicos } from '@/components/visual';
@@ -161,6 +162,13 @@ export default function PerfilPrestador() {
               {p.precos?.petExtra ? <Linha rotulo="Pet adicional no mesmo serviço" valor={`+ ${brl(p.precos.petExtra)}`} /> : null}
             </View>
           </Bloco>
+
+          {/* Pacotes de passeio com desconto (tutor, pagamento pelo app ligado) */}
+          {souTutor && !souEu && p.servicos?.includes('passeio') && (p.precos?.passeio30 || p.precos?.passeio60) ? (
+            <Bloco titulo="Pacotes de passeio">
+              <ComprarPacote prestador={p} />
+            </Bloco>
+          ) : null}
 
           {/* Quando e quem atende */}
           <Bloco titulo="Atendimento">

@@ -16,7 +16,8 @@ import { watchPedido, watchPerfil } from '@/lib/api';
 import { enviarMensagem, marcarLida, naoLida, outroParticipante, watchConversa, watchMensagens, type Mensagem } from '@/lib/chat';
 import { dataHora } from '@/lib/format';
 import { useWatch } from '@/lib/hooks';
-import { notify } from '@/lib/notify';
+import { AVISO_CONTATO_EXTERNO, pareceContatoExterno } from '@/lib/contato-externo';
+import { confirm, notify } from '@/lib/notify';
 import { padraoDo, preencher, watchRespostas } from '@/lib/respostas';
 
 const horaMsg = (m: Mensagem) => m.criadoEm?.toDate().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) ?? '';
@@ -73,6 +74,7 @@ export default function Chat() {
   async function enviar() {
     const t = texto.trim();
     if (!t || enviando) return;
+    if (pareceContatoExterno(t) && !(await confirm('Fique pelo app 🐾', AVISO_CONTATO_EXTERNO, 'Enviar mesmo assim'))) return;
     setEnviando(true);
     setTexto('');
     try {

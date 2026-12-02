@@ -260,6 +260,18 @@ export default function PerfilPet() {
             </Secao>
           ) : null}
 
+          {/* Lembretes de saúde (só o dono) */}
+          {user?.uid === pet.donoId && (
+            <Pressable onPress={() => router.push(`/saude-pet/${pet.id}`)} accessibilityRole="button">
+              <Secao icone="needle" titulo="Lembretes de saúde">
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <Text style={{ flex: 1, color: cores.textoSuave, lineHeight: 20 }}>Vacina, vermífugo, antipulgas, banho e consultas com aviso no celular.</Text>
+                  <Ionicons name="chevron-forward" size={20} color={cores.textoSuave} />
+                </View>
+              </Secao>
+            </Pressable>
+          )}
+
           {/* Serviços com este pet */}
           <Secao icone="paw" titulo="Serviços com o pet">
             {servicosPet.length === 0 ? (

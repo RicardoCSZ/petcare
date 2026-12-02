@@ -303,6 +303,13 @@ service cloud.firestore {
       allow delete: if isAdmin() || (signedIn() && id.split('_')[0] == me() && semSelo());
     }
 
+    // Comparação facial selfie × documento (Cloud Function compararRostoVerificacao).
+    // Só admins leem; o prestador não vê a nota (não dá para "treinar" contra o limite). Ninguém escreve pelo app.
+    match /verificacaoRosto/{uid} {
+      allow get: if isAdmin();
+      allow list, write: if false;
+    }
+
     // Telefone e endereço: só o dono.
     match /contacts/{uid} {
       allow read: if signedIn() && me() == uid;
@@ -345,8 +352,10 @@ service cloud.firestore {
         return exists(doc_('indicacoes', me())) && get(doc_('indicacoes', me())).data.indicadorId == uid;
       }
 
+      // Admins: qualquer pessoa logada lê os tokens, para avisar um Pix a conferir (src/lib/pagamentos.ts).
       allow read: if signedIn() && (me() == uid || conversaEmComum() || isAdmin()
-        || get(doc_('users', uid)).data.get('papel', '') == 'petshop' || meIndicou());
+        || get(doc_('users', uid)).data.get('papel', '') == 'petshop' || meIndicou()
+        || exists(doc_('admins', uid)));
       // familia.{uid}: aparelhos dos co-tutores, que recebem os avisos de cuidado do tutor. O dono só
       // tira co-tutores daí; cada co-tutor mexe só na própria lista.
       function tokensOk(d) {
@@ -553,16 +562,21 @@ service cloud.firestore {
       allow delete: if signedIn() && resource.data.donoId == me();
     }
 
-    // Lista de interesse dos planos pagos (src/lib/planos.ts), antes da cobrança existir: Pro para
-    // prestador, Plus para tutor. O dono e os admins leem.
-    match /interessePlanos/{uid} {
-      allow read: if signedIn() && (me() == uid || isAdmin());
-      allow create, update: if signedIn() && me() == uid
-        && request.resource.data.keys().hasOnly(['plano', 'criadoEm'])
-        && request.resource.data.criadoEm == request.time
-        && ((request.resource.data.plano in ['pro_mensal', 'pro_anual'] && get(doc_('users', uid)).data.papel == 'prestador')
-            || (request.resource.data.plano in ['plus_mensal', 'plus_anual'] && get(doc_('users', uid)).data.papel == 'tutor'));
-      allow delete: if signedIn() && me() == uid;
+    // Lembretes de saúde do pet (src/lib/saude.ts): só o dono do pet lê e escreve.
+    match /lembretesSaude/{id} {
+      function lembreteOk(d) {
+        return d.keys().hasOnly(['donoId', 'petId', 'petNome', 'tipo', 'titulo', 'proxima', 'repetirDias', 'criadoEm'])
+          && d.donoId == me() && get(doc_('pets', d.petId)).data.donoId == me()
+          && d.petNome is string && d.petNome.size() <= 60
+          && d.tipo in ['vacina', 'vermifugo', 'antipulgas', 'banho', 'consulta', 'remedio', 'outro']
+          && d.titulo is string && d.titulo.size() >= 1 && d.titulo.size() <= 60
+          && d.proxima is timestamp
+          && (d.repetirDias == null || (d.repetirDias is int && d.repetirDias >= 1 && d.repetirDias <= 730));
+      }
+      allow read, delete: if signedIn() && resource.data.donoId == me();
+      allow create: if signedIn() && lembreteOk(request.resource.data) && request.resource.data.criadoEm == request.time;
+      allow update: if signedIn() && resource.data.donoId == me() && lembreteOk(request.resource.data)
+        && request.resource.data.criadoEm == resource.data.criadoEm;
     }
 
     // Respostas rápidas do chat (src/lib/respostas.ts): privadas, só o dono lê e escreve.
@@ -708,6 +722,15 @@ service cloud.firestore {
       function isParte(d) {
         return signedIn() && (me() == d.tutorId || me() == d.prestadorId);
       }
+
+      // Pix manual: o admin confirma o pagamento (libera o início do serviço) ou registra a devolução.
+      allow update: if isAdmin() && changed().hasOnly(['pagamento'])
+        && request.resource.data.pagamento in ['pago', 'estornado'];
+      // Passeio pago com crédito de pacote: no mesmo lote que cria pagamentos/{id} com pacoteId (conferido lá).
+      allow update: if signedIn() && resource.data.tutorId == me() && changed().hasOnly(['pagamento'])
+        && request.resource.data.pagamento == 'pago'
+        && !exists(doc_('pagamentos', id))
+        && getAfter(doc_('pagamentos', id)).data.get('pacoteId', '') != '';
 
       // Dono do pet shop de destino (transporte): vê o pedido e marca o início e o fim do serviço na loja.
       function ehLoja(d) {
@@ -1136,9 +1159,17 @@ service cloud.firestore {
         return get(doc_('pedidos', id)).data;
       }
 
+      // Com pagamento pelo app ligado, endereço e telefone só depois do pagamento confirmado
+      // (evita fechar o serviço por fora logo após o aceite).
+      function pagoOuSemCobranca() {
+        return pedido().get('pagamento', '') == 'pago'
+          || !exists(doc_('config', 'pagamentos'))
+          || get(doc_('config', 'pagamentos')).data.get('ativo', false) != true;
+      }
       allow read: if signedIn() && (me() == resource.data.tutorId
         || (me() == resource.data.prestadorId
-            && pedido().status in ['aceito', 'a_caminho', 'em_andamento', 'no_petshop', 'servico_iniciado', 'pronto_retorno', 'retornando']));
+            && (pedido().status in ['a_caminho', 'em_andamento', 'no_petshop', 'servico_iniciado', 'pronto_retorno', 'retornando']
+                || (pedido().status == 'aceito' && pagoOuSemCobranca()))));
 
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['tutorId', 'prestadorId', 'endereco', 'telefone', 'geo'])
@@ -1157,19 +1188,157 @@ service cloud.firestore {
     // ---------- Relatos de problema ----------
     // Um por pessoa por pedido (id = pedidoId_autorId), só de quem participou do pedido.
     // Só o autor e admins leem; só admins mudam o status e respondem (espelho de src/lib/problemas.ts).
-    // ---------- Pagamentos (Pagar.me) ----------
-    // Tudo escrito só pelo servidor (functions/src/index.ts, Admin SDK, fora destas regras).
-    // config/pagamentos.ativo liga a cobrança; o admin muda pelo console.
+    // ---------- Pagamentos ----------
+    // config/pagamentos: ativo liga a cobrança; modo 'manual' (Pix para a chave do PetCare, confirmado
+    // pelo admin — src/lib/pagamentos.ts) ou 'pagarme' (servidor, functions/src/pagamentos.ts, Admin SDK).
+    // O admin muda pelo console.
     match /config/{id} {
       allow read: if signedIn();
     }
-    // Cobrança de um pedido: as duas partes acompanham.
+    // Cobrança de um pedido: as duas partes e os admins acompanham.
     match /pagamentos/{pedidoId} {
+      function pedido() {
+        return get(doc_('pedidos', pedidoId)).data;
+      }
       allow read: if signedIn() && (me() == resource.data.tutorId || me() == resource.data.prestadorId || isAdmin());
+
+      // Pix manual: o tutor avisa "já paguei" (pedido aceito, valores do pedido); o admin confere no extrato.
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['tutorId', 'prestadorId', 'tutorNome', 'prestadorNome', 'descricao', 'modo', 'status',
+                                                 'valor', 'taxaTutor', 'totalTutor', 'comissao', 'repasse', 'txid', 'informadoEm', 'cupom', 'centavos'])
+        // Taxa zero só com o cupom de primeiro pedido (o admin vê o cupom ao conferir).
+        && (request.resource.data.taxaTutor > 0 || request.resource.data.get('cupom', '') == 'primeiro_pedido')
+        && request.resource.data.modo == 'manual' && request.resource.data.status == 'informado'
+        && request.resource.data.tutorId == me() && pedido().tutorId == me()
+        && request.resource.data.prestadorId == pedido().prestadorId
+        && pedido().status == 'aceito' && pedido().get('pagamento', '') != 'pago'
+        && request.resource.data.valor == pedido().valor
+        // Centavos de identificação (1–99) deixam o valor do Pix único no extrato; ficam com o PetCare.
+        && request.resource.data.centavos is int && request.resource.data.centavos >= 1 && request.resource.data.centavos <= 99
+        && request.resource.data.totalTutor == request.resource.data.valor + request.resource.data.taxaTutor + request.resource.data.centavos
+        && request.resource.data.repasse == request.resource.data.valor - request.resource.data.comissao
+        && request.resource.data.taxaTutor is int && request.resource.data.taxaTutor >= 0
+        && request.resource.data.comissao is int && request.resource.data.comissao >= 0
+        && request.resource.data.txid is string && request.resource.data.txid.size() <= 25
+        && request.resource.data.informadoEm == request.time;
+      // Pago com 1 crédito de pacote de passeios (src/lib/pacotes.ts): mesmo prestador e duração, pacote pago,
+      // na validade e com saldo; o crédito é descontado no mesmo lote.
+      function pacoteDoPagamento() {
+        return get(doc_('pacotes', request.resource.data.pacoteId)).data;
+      }
+      function pacoteDepois() {
+        return getAfter(doc_('pacotes', request.resource.data.pacoteId)).data;
+      }
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['tutorId', 'prestadorId', 'tutorNome', 'prestadorNome', 'descricao', 'modo', 'status', 'pacoteId',
+                                                 'valor', 'taxaTutor', 'totalTutor', 'comissao', 'repasse', 'txid', 'informadoEm', 'confirmadoEm'])
+        && request.resource.data.modo == 'manual' && request.resource.data.status == 'pago'
+        && request.resource.data.tutorId == me() && pedido().tutorId == me()
+        && request.resource.data.prestadorId == pedido().prestadorId
+        && pedido().status == 'aceito' && pedido().tipo == 'passeio' && pedido().get('pagamento', '') != 'pago'
+        && request.resource.data.valor == pedido().valor
+        && request.resource.data.taxaTutor == 0 && request.resource.data.totalTutor == 0 && request.resource.data.comissao == 0
+        && request.resource.data.pacoteId is string
+        && pacoteDoPagamento().tutorId == me() && pacoteDoPagamento().prestadorId == pedido().prestadorId
+        && pacoteDoPagamento().status == 'pago' && pacoteDoPagamento().duracaoMin == pedido().duracaoMin
+        && request.time < pacoteDoPagamento().validoAte
+        && pacoteDoPagamento().usados < pacoteDoPagamento().quantidade
+        && pacoteDepois().usados == pacoteDoPagamento().usados + 1 && pacoteDepois().ultimoPedido == pedidoId
+        && request.resource.data.repasse == math.round(pacoteDoPagamento().repasse / pacoteDoPagamento().quantidade)
+        && request.resource.data.txid is string && request.resource.data.txid.size() <= 25
+        && request.resource.data.informadoEm == request.time && request.resource.data.confirmadoEm == request.time;
+      // Admin não achou o Pix: o tutor avisa de novo.
+      allow update: if signedIn() && resource.data.tutorId == me() && resource.data.modo == 'manual'
+        && resource.data.status == 'recusado'
+        && changed().hasOnly(['status', 'informadoEm', 'motivo'])
+        && request.resource.data.status == 'informado' && request.resource.data.informadoEm == request.time
+        && pedido().status == 'aceito';
+      // Gorjeta: o tutor avisa que mandou (pedido pago e concluído), 100% para o prestador.
+      allow update: if signedIn() && resource.data.tutorId == me() && resource.data.modo == 'manual'
+        && resource.data.status == 'pago' && pedido().status == 'concluido'
+        && resource.data.get('gorjetaStatus', 'recusada') == 'recusada'
+        && changed().hasOnly(['gorjeta', 'gorjetaCentavos', 'gorjetaStatus', 'gorjetaEm'])
+        && request.resource.data.gorjetaCentavos is int && request.resource.data.gorjetaCentavos >= 1 && request.resource.data.gorjetaCentavos <= 99
+        && request.resource.data.gorjetaStatus == 'informada' && request.resource.data.gorjetaEm == request.time
+        && request.resource.data.gorjeta is int && request.resource.data.gorjeta >= 100 && request.resource.data.gorjeta <= 50000;
+      // Admin: confirma o recebimento, recusa (não achou), marca o repasse ao prestador ou a devolução ao tutor; idem gorjeta.
+      allow update: if isAdmin() && resource.data.modo == 'manual'
+        && changed().hasOnly(['status', 'motivo', 'confirmadoEm', 'repassadoEm', 'estornadoEm', 'gorjetaStatus', 'gorjetaRepassadaEm'])
+        && request.resource.data.status in ['informado', 'pago', 'recusado', 'estornado']
+        && request.resource.data.get('gorjetaStatus', 'informada') in ['informada', 'confirmada', 'recusada'];
     }
-    // Recebedor do prestador (id no Pagar.me, banco e final da conta).
+    // Pacotes de passeio (src/lib/pacotes.ts): compra com desconto num Pix só, conferida pelo admin.
+    // Desconto: 4 = 5%, 8 = 10%, 12 = 15%; preço de 1 passeio = o do prestador (30 ou 60 min).
+    match /pacotes/{id} {
+      function compraOk(d) {
+        let prest = get(doc_('users', d.prestadorId)).data;
+        let unit = d.duracaoMin == 30 ? prest.precos.passeio30 : prest.precos.passeio60;
+        let pct = d.quantidade == 4 ? 0.05 : (d.quantidade == 8 ? 0.1 : 0.15);
+        return d.keys().hasOnly(['tutorId', 'tutorNome', 'prestadorId', 'prestadorNome', 'tipo', 'duracaoMin', 'quantidade', 'usados',
+                                 'valorUnit', 'desconto', 'descontoValor', 'valor', 'taxaTutor', 'centavos', 'totalTutor', 'comissao', 'repasse',
+                                 'status', 'txid', 'informadoEm'])
+          && d.tutorId == me() && d.tutorNome is string && d.tutorNome.size() <= 80
+          && prest.papel == 'prestador' && d.prestadorNome is string && d.prestadorNome.size() <= 80
+          && d.tipo == 'passeio' && d.duracaoMin in [30, 60] && d.quantidade in [4, 8, 12] && d.usados == 0
+          && d.valorUnit == unit && d.desconto == pct
+          && d.descontoValor == math.round(d.valorUnit * d.quantidade * pct)
+          && d.valor == d.valorUnit * d.quantidade - d.descontoValor
+          && d.taxaTutor == math.round(d.valor * 0.05)
+          && d.centavos is int && d.centavos >= 1 && d.centavos <= 99
+          && d.totalTutor == d.valor + d.taxaTutor + d.centavos
+          && d.comissao == math.round(d.valor * 0.08) && d.repasse == d.valor - d.comissao
+          && d.status == 'informado' && d.txid is string && d.txid.size() <= 25
+          && d.informadoEm == request.time;
+      }
+      allow read: if signedIn() && (resource.data.tutorId == me() || resource.data.prestadorId == me() || isAdmin());
+      allow create: if signedIn() && compraOk(request.resource.data);
+      // Admin não achou o Pix: o tutor avisa de novo.
+      allow update: if signedIn() && resource.data.tutorId == me() && resource.data.status == 'recusado'
+        && changed().hasOnly(['status', 'informadoEm', 'motivo'])
+        && request.resource.data.status == 'informado' && request.resource.data.informadoEm == request.time;
+      // Usa 1 crédito: junto com pagamentos/{ultimoPedido} criado com este pacote (mesmo lote).
+      allow update: if signedIn() && resource.data.tutorId == me() && resource.data.status == 'pago'
+        && request.time < resource.data.validoAte
+        && changed().hasOnly(['usados', 'ultimoPedido'])
+        && request.resource.data.usados == resource.data.usados + 1
+        && request.resource.data.usados <= resource.data.quantidade
+        && request.resource.data.ultimoPedido is string
+        && !exists(doc_('pagamentos', request.resource.data.ultimoPedido))
+        && getAfter(doc_('pagamentos', request.resource.data.ultimoPedido)).data.get('pacoteId', '') == id;
+      // Admin: confirma (com validade de até 91 dias), recusa, estorna ou devolve um crédito.
+      allow update: if isAdmin()
+        && changed().hasOnly(['status', 'motivo', 'confirmadoEm', 'validoAte', 'usados'])
+        && request.resource.data.status in ['informado', 'recusado', 'pago', 'estornado']
+        && (!changed().hasAny(['validoAte']) || request.resource.data.validoAte <= request.time + duration.value(91, 'd'))
+        && request.resource.data.usados >= 0 && request.resource.data.usados <= resource.data.quantidade;
+    }
+    // Comprovante do Pix (imagem) que o tutor anexa ao avisar; só ele e os admins veem.
+    match /comprovantesPix/{pedidoId} {
+      allow read: if signedIn() && (resource.data.tutorId == me() || isAdmin());
+      allow create, update: if signedIn()
+        && request.resource.data.keys().hasOnly(['tutorId', 'imagem', 'criadoEm'])
+        && request.resource.data.tutorId == me() && get(doc_('pedidos', pedidoId)).data.tutorId == me()
+        && request.resource.data.imagem is string && request.resource.data.imagem.size() <= 600000
+        && request.resource.data.criadoEm == request.time;
+      allow delete: if signedIn() && (resource.data.tutorId == me() || isAdmin());
+    }
+    // Prestador: Pix para receber (modo manual) ou recebedor do Pagar.me (o servidor grava o resto).
     match /recebedores/{uid} {
+      function chaveOk(d) {
+        return d.tipoChave in ['cpf', 'cnpj', 'email', 'telefone', 'aleatoria']
+          && d.chavePix is string && d.chavePix.size() >= 5 && d.chavePix.size() <= 77
+          && d.titular is string && d.titular.size() >= 3 && d.titular.size() <= 80
+          && d.atualizadoEm == request.time;
+      }
       allow read: if signedIn() && (me() == uid || isAdmin());
+      allow create: if signedIn() && me() == uid
+        && request.resource.data.keys().hasOnly(['tipoChave', 'chavePix', 'titular', 'atualizadoEm'])
+        && chaveOk(request.resource.data);
+      allow update: if signedIn() && me() == uid
+        && changed().hasOnly(['tipoChave', 'chavePix', 'titular', 'atualizadoEm'])
+        && chaveOk(request.resource.data);
+      // Exclusão da conta.
+      allow delete: if signedIn() && me() == uid;
     }
     // CPF do pagador, guardado para o próximo Pix.
     match /pagadores/{uid} {
@@ -1233,6 +1402,11 @@ service cloud.firestore {
       function partesDaConversa(d) {
         return d.conversaId.split('_').hasAll([me(), d.paraUid]);
       }
+      // Tutor do pedido avisa um admin de que pagou (Pix manual).
+      function pagamentoParaAdmin(d) {
+        return d.tipo == 'pagamento' && exists(doc_('admins', d.paraUid))
+          && get(doc_('pedidos', d.pedidoId)).data.tutorId == me();
+      }
       function notificacaoOk(d) {
         return d.keys().hasOnly(['paraUid', 'deUid', 'tipo', 'titulo', 'corpo', 'url', 'lida', 'criadoEm', 'pedidoId', 'conversaId', 'agendamentoId'])
           && d.deUid == me() && d.paraUid is string && d.paraUid != me()
@@ -1242,7 +1416,7 @@ service cloud.firestore {
           && d.url is string && d.url.matches('/.*') && d.url.size() <= 100
           && d.lida == false && d.criadoEm == request.time
           && ('pedidoId' in d
-              ? (!d.keys().hasAny(['conversaId', 'agendamentoId']) && d.pedidoId is string && partesDoPedido(d))
+              ? (!d.keys().hasAny(['conversaId', 'agendamentoId']) && d.pedidoId is string && (partesDoPedido(d) || pagamentoParaAdmin(d)))
               : ('agendamentoId' in d
                   ? (!('conversaId' in d) && d.agendamentoId is string && partesDoAgendamento(d))
                   : ('conversaId' in d

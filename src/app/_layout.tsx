@@ -95,8 +95,11 @@ function Navegacao() {
           <Stack.Screen name="meus-problemas" options={{ title: 'Meus relatos' }} />
           <Stack.Screen name="acessos-pet" options={{ title: 'Quem viu a ficha' }} />
           <Stack.Screen name="boas-vindas" options={{ headerShown: false }} />
-          <Stack.Screen name="planos" options={{ title: 'Planos' }} />
-          <Stack.Screen name="admin-planos" options={{ title: 'Interesse nos planos' }} />
+          <Stack.Screen name="recebimento" options={{ title: 'Recebimentos' }} />
+          <Stack.Screen name="admin-pagamentos" options={{ title: 'Pagamentos' }} />
+          <Stack.Screen name="admin-painel" options={{ title: 'Painel' }} />
+          <Stack.Screen name="pacotes" options={{ title: 'Meus pacotes' }} />
+          <Stack.Screen name="saude-pet/[id]" options={{ title: 'Saúde do pet' }} />
           <Stack.Screen name="historico-pet/[id]" options={{ title: 'Histórico do pet' }} />
           <Stack.Screen name="relatorio-pet/[id]" options={{ title: 'Relatório do mês' }} />
           <Stack.Screen name="chat/[id]" options={{ title: '' }} />

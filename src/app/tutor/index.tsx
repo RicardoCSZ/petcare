@@ -13,13 +13,26 @@ import { IconeTransporteAnimado } from '@/components/icone-transporte';
 import { Avatar, Tela, cores, raio } from '@/components/ui';
 import { FotoPet, visualServico } from '@/components/visual';
 import { useAuth } from '@/context/AuthContext';
+import { fimDoServico } from '@/lib/agenda';
 import { watchMeusPets, watchPedidosTutor, watchPerfil } from '@/lib/api';
 import { useFamiliaQueAcompanho } from '@/lib/familia';
 import { watchFavoritos } from '@/lib/favoritos';
-import { ativo, brl } from '@/lib/format';
+import { brl, statusFinais } from '@/lib/format';
 import { useWatch } from '@/lib/hooks';
 import { limparModelo, repetirPedido } from '@/lib/repetir';
-import type { Pedido, Pet, TipoServico } from '@/lib/types';
+import type { Pedido, Pet, StatusPedido, TipoServico } from '@/lib/types';
+
+/** Status em que o serviço já começou e ainda não terminou (fora: aguardando, aceito e os finais). */
+const STATUS_EM_ANDAMENTO: StatusPedido[] = ['a_caminho', 'em_andamento', 'no_petshop', 'servico_iniciado', 'pronto_retorno', 'retornando'];
+/** Folga após o fim previsto: passado isso, o pedido não é mais tratado como "acontecendo agora". */
+const FOLGA_FIM_MS = 6 * 60 * 60_000;
+
+/** Só o que está de fato em andamento: nunca finalizado, nem pedido esquecido aberto após o fim previsto. */
+function emAndamento(p: Pedido, agora = Date.now()) {
+  if (statusFinais.includes(p.status) || !STATUS_EM_ANDAMENTO.includes(p.status)) return false;
+  const fim = fimDoServico(p.agendadoPara.toDate(), p.duracaoMin).getTime();
+  return agora <= fim + FOLGA_FIM_MS;
+}
 
 const servicos: Record<TipoServico, { titulo: string; desc: string; rota: Href; icone: (cor: string) => ReactNode }> = {
   passeio: { titulo: 'Passear com meu pet', desc: 'Passeadores avaliados, perto de você', rota: '/solicitar/passeio', icone: (c) => <IconePasseioAnimado cor={c} tamanho={60} /> },
@@ -38,7 +51,7 @@ export default function InicioTutor() {
   const pets = useWatch(watchMeusPets, user ? [user.uid] : null);
   const pedidos = useWatch(watchPedidosTutor, user ? [user.uid] : null);
   const favoritos = useWatch(watchFavoritos, user ? [user.uid] : null);
-  const ativos = pedidos?.filter((p) => ativo(p.status)) ?? [];
+  const ativos = pedidos?.filter((p) => emAndamento(p)) ?? [];
   // Último serviço concluído (a lista vem do mais recente para o mais antigo).
   const ultimo = pedidos?.find((p) => p.status === 'concluido');
   const paraAvaliar = pedidos?.filter((p) => p.status === 'concluido' && !p.avaliado).length ?? 0;
@@ -108,7 +121,7 @@ function FamiliaQueAcompanho() {
   const pets = useWatch(watchMeusPets, donoId ? [donoId] : null);
   const pedidos = useWatch(watchPedidosTutor, donoId ? [donoId] : null);
   if (!donoId || !pets) return null;
-  const ativos = (pedidos ?? []).filter((p) => ativo(p.status));
+  const ativos = (pedidos ?? []).filter((p) => emAndamento(p));
   return (
     <Secao titulo={`Família de ${dono?.nome.split(' ')[0] ?? '...'}`} acao={{ texto: 'Família', onPress: () => router.push('/familia') }}>
       <View style={{ backgroundColor: '#fff', borderRadius: raio.xg, borderWidth: 1, borderColor: cores.borda, padding: 14, gap: 12 }}>

@@ -13,6 +13,7 @@ import { useWatch } from '@/lib/hooks';
 import { confirm } from '@/lib/notify';
 import { watchMeusProblemas, watchProblemasPendentes } from '@/lib/problemas';
 import { watchLojasPendentes } from '@/lib/lojas';
+import { watchPagamentosPorStatus } from '@/lib/pagamentos';
 import { watchChamadosAbertos, watchMeusChamados } from '@/lib/suporte';
 import type { Pedido } from '@/lib/types';
 import { docsObrigatorios, watchDocsPendentes, watchMeusDocs } from '@/lib/verificacao';
@@ -32,6 +33,7 @@ export function MenuPerfil() {
   const favoritos = useWatch(watchFavoritos, uid && !prestador ? [uid] : null) ?? [];
   const pets = useWatch(watchMeusPets, uid && !prestador ? [uid] : null) ?? [];
   const docs = useWatch(watchMeusDocs, uid && prestador ? [uid] : null) ?? [];
+  const pixParaConferir = useWatch(watchPagamentosPorStatus, isAdmin ? ['informado'] : null) ?? [];
   const docsPendentes = useWatch(watchDocsPendentes, isAdmin ? [] : null) ?? [];
   const problemas = useWatch(watchProblemasPendentes, isAdmin ? [] : null) ?? [];
   const meusProblemas = useWatch(watchMeusProblemas, uid ? [uid] : null) ?? [];
@@ -164,7 +166,15 @@ export function MenuPerfil() {
             cor: cores.azul,
             badge: lojasPendentes.length,
           },
-          { icone: 'ribbon-outline', titulo: 'Interesse nos planos', sub: 'Procura pelo Pro e pelo Plus', rota: '/admin-planos', cor: cores.roxo },
+          { icone: 'stats-chart-outline', titulo: 'Painel e relatório', sub: 'Números do mês e planilha para o contador', rota: '/admin-painel', cor: cores.azul },
+          {
+            icone: 'cash-outline',
+            titulo: 'Pagamentos',
+            sub: pixParaConferir.length ? `${pixParaConferir.length} Pix para conferir` : 'Repasses e devoluções',
+            rota: '/admin-pagamentos',
+            cor: cores.sucesso,
+            badge: pixParaConferir.length,
+          },
           {
             icone: 'help-buoy-outline',
             titulo: 'Fila do suporte',
@@ -175,13 +185,12 @@ export function MenuPerfil() {
           },
         ] as Item[])
       : []),
-    {
-      icone: 'ribbon-outline',
-      titulo: prestador ? 'PetCare Pro' : 'PetCare Plus',
-      sub: 'Em breve · entre na lista de interesse',
-      rota: '/planos',
-      cor: prestador ? cores.primaria : cores.roxo,
-    },
+    ...(prestador
+      ? ([{ icone: 'wallet-outline', titulo: 'Recebimentos', sub: 'Conta bancária para receber pelo app', rota: '/recebimento', cor: cores.primaria }] as Item[])
+      : []),
+    ...(!prestador && perfil?.papel === 'tutor'
+      ? ([{ icone: 'albums-outline', titulo: 'Meus pacotes', sub: 'Passeios pagos com desconto', rota: '/pacotes', cor: cores.sucesso }] as Item[])
+      : []),
     { icone: 'chatbubbles-outline', titulo: 'Respostas rápidas', sub: 'Mensagens prontas para o chat', rota: '/respostas-rapidas', cor: cores.roxo },
     {
       icone: 'gift-outline',

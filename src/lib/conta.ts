@@ -53,6 +53,12 @@ export async function excluirConta(user: User) {
   await apagarAcessos(uid).catch(() => {});
   // Indique e ganhe: a própria indicação e o próprio código (um bônus não resgatado se perde).
   const codigos = await getDocs(query(collection(db, 'codigosIndicacao'), where('uid', '==', uid))).catch(() => null);
+  // Lembretes de saúde dos pets e comprovantes de Pix (antes dos pets: as regras leem o pet).
+  const [saude, comprovantes] = await Promise.all([
+    getDocs(query(collection(db, 'lembretesSaude'), where('donoId', '==', uid))).catch(() => null),
+    getDocs(query(collection(db, 'comprovantesPix'), where('tutorId', '==', uid))).catch(() => null),
+  ]);
+  await Promise.all([...(saude?.docs ?? []), ...(comprovantes?.docs ?? [])].map((d) => deleteDoc(d.ref).catch(() => {})));
   await Promise.all([deleteDoc(doc(db, 'indicacoes', uid)).catch(() => {}), ...(codigos?.docs ?? []).map((d) => deleteDoc(d.ref).catch(() => {}))]);
 
   const [pets, privados, reviews, reviewsLoja, notificacoes, chamados] = await Promise.all([
@@ -79,7 +85,8 @@ export async function excluirConta(user: User) {
     ...notificacoes.docs.map((d) => deleteDoc(d.ref)),
     ...[...reviews.docs, ...reviewsLoja.docs].map((d) => updateDoc(d.ref, { tutorNome: NOME_REMOVIDO })),
     ...TIPOS_DOC.flatMap((t) => [deleteDoc(doc(db, 'verificacaoImagens', `${uid}_${t}`)), deleteDoc(doc(db, 'verificacaoDocs', `${uid}_${t}`))]),
-    ...['contacts', 'pushTokens', 'favoritos', 'consents', 'respostasRapidas', 'interessePlanos'].map((c) => deleteDoc(doc(db, c, uid))),
+    ...['contacts', 'pushTokens', 'favoritos', 'consents', 'respostasRapidas'].map((c) => deleteDoc(doc(db, c, uid))),
+    deleteDoc(doc(db, 'recebedores', uid)).catch(() => {}),
   ]);
   // Pet shop: a loja sai junto (as regras deixam o dono apagar).
   await deleteDoc(doc(db, 'petShops', uid)).catch(() => {});

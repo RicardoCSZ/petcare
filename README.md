@@ -200,11 +200,71 @@ As variáveis `EXPO_PUBLIC_*` do build ficam no `eas.json` (o `.env.local` não 
 - Pagamento com split e agregação de notas em Cloud Functions (plano Blaze)
 - Login com Apple (exige conta Apple Developer)
 
-## Pagamentos (Pagar.me, Pix com divisão automática)
+## Pagamentos (Pagar.me, Pix com divisão automática) e comissão
 
-Tutor paga por Pix depois que o prestador aceita; o Pagar.me divide o valor (85% para o
-recebedor do prestador, 15% para o recebedor da plataforma, que paga a tarifa). O serviço só
-começa pago (regras). Pedido pago e cancelado é estornado sozinho. Servidor em `functions/`.
+Sem planos de assinatura: a receita é a **comissão das duas partes** (`src/lib/comissao.ts`, espelho em
+`functions/src/comissao.ts`): o tutor paga o preço do prestador **+ 5%** de taxa de serviço; o prestador
+recebe o preço **− 8%**. A plataforma fica com ~13% do preço e paga a tarifa do Pix.
+
+Fluxo: o prestador cadastra a conta em Perfil › Recebimentos (`/recebimento` → `salvarRecebedor` cria o
+recebedor no Pagar.me e marca `recebimentoOk`); só aceita pedido com conta cadastrada. Depois do aceite o
+tutor gera o Pix no pedido (`criarPix`, QR Code + copia e cola, 1 h); o webhook (`webhookPagarme`) marca
+`pagamentos/{id}.status = pago` e `pedidos/{id}.pagamento = pago`, e só então o serviço pode começar
+(regras: `pagoOuLivre`). Pedido pago que é cancelado/recusado/expira é estornado sozinho
+(`estornarPedidoDesfeito`). Código em `functions/src/pagamentos.ts`; no app, `src/lib/pagamentos.ts` e
+`src/components/pagamento-pedido.tsx`. Com pagamentos desligados o app volta a "pago direto ao prestador".
+
+### Pix manual (modo padrão, sem servidor)
+
+Enquanto não houver Pagar.me, o PetCare recebe na própria chave Pix e repassa à mão:
+
+1. Firestore (console): crie `config/pagamentos` com `ativo: true` (boolean), `modo: "manual"`,
+   `chavePix` (no formato do Pix: CPF/CNPJ só números, celular `+5544999999999`, e-mail ou chave aleatória),
+   `nomeRecebedor` (até 25 letras, sem acento) e `cidadeRecebedor` (até 15).
+2. `npm run deploy:rules` (regras de `pagamentos`, `recebedores` e do campo `pedidos.pagamento`).
+3. Prestador cadastra a chave Pix em Perfil › Recebimentos (sem ela não aceita pedido).
+4. Depois do aceite, o tutor vê o QR Code/Pix Copia e Cola com o valor (preço + 5%) e o identificador
+   `PC<id do pedido>` (gerado no app: `src/lib/pix.ts`, QR em `src/lib/qrcode.ts`) e toca "Já paguei".
+5. Admin › Pagamentos: confere no extrato e toca "Recebi" (libera o serviço) ou "Não achei". Depois do serviço
+   concluído, faz o Pix de repasse (preço − 8%) para a chave do prestador e marca; pedido pago que não acontece
+   aparece para devolver (use "Devolver" no Pix recebido, no app do banco) e marcar.
+
+Para trocar pelo automático: `modo: "pagarme"` e os passos abaixo.
+
+Cada Pix manual (pedido, pacote, gorjeta) leva **centavos de identificação** (1–99, tirados do id; campo
+`centavos`/`gorjetaCentavos`, já somados em `totalTutor`), para o valor ser único e o admin achar o pagamento
+no extrato só pelo valor. Ficam com o PetCare. As regras exigem os centavos.
+
+Opcionais em `config/pagamentos`: `avisarAdmins` (lista de UIDs que recebem push quando um tutor avisa um Pix
+ou gorjeta) e `primeiroSemTaxa: true` (primeiro pedido do tutor sem a taxa de 5%; o pagamento sai com
+`cupom: "primeiro_pedido"`). O tutor pode anexar o comprovante (`comprovantesPix/{pedidoId}`, só ele e admins
+leem). Gorjeta: depois do serviço concluído, Pix com identificador `PG<id>`; o admin confere e repassa 100%.
+Com pagamento ligado, endereço e telefone do tutor só aparecem ao prestador depois do pagamento confirmado
+(regra de `pedidoPrivado`). O teste "prestador lê endereço depois de aceitar" do `check-rules` só passa com
+o pagamento desligado.
+
+## Pacotes de passeio
+
+No perfil do passeador (tutor, com pagamento manual ligado): 4, 8 ou 12 passeios de 30 ou 60 min com
+5%, 10% ou 15% de desconto, pagos num Pix só (identificador `PK<id>`; taxa de 5% e comissão de 8% sobre o
+valor com desconto). Admin › Pagamentos › "Pacotes para conferir" libera (validade de 90 dias). Depois do
+aceite de um passeio com o mesmo prestador e duração, o tutor toca "Usar pacote": cria `pagamentos/{id}` com
+`pacoteId` (repasse por passeio = repasse do pacote ÷ quantidade), desconta o crédito e marca o pedido como
+pago no mesmo lote (regras conferem). Passeio pago com pacote que não acontece: o admin devolve o crédito.
+Tutor acompanha em Perfil › Meus pacotes. Código: `src/lib/pacotes.ts`, `src/components/comprar-pacote.tsx`,
+`src/app/pacotes.tsx`; regras em `match /pacotes` e no ramo de pacote de `match /pagamentos`.
+
+## Outras ferramentas
+
+- **Admin › Painel e relatório** (`/admin-painel`, `src/lib/painel.ts`): pedidos, receita (taxa + comissão),
+  movimentado, repasses pendentes, devoluções e prestadores com mais pedidos sem resposta, por mês; relatório
+  para o contador em CSV (copiar) ou PDF (imprimir).
+- **Emergência** no pedido em andamento (`src/components/emergencia.tsx`): veterinário 24 h perto, avisar a outra
+  parte com a localização, compartilhar a localização, SAMU e polícia.
+- **Lembretes de saúde** (`/saude-pet/[id]`, `src/lib/saude.ts`, `lembretesSaude/{id}`): vacina, vermífugo,
+  antipulgas, banho, consulta e remédio, com notificação local no dia (e 3 dias antes para vacina/consulta).
+- **Chat**: aviso antes de enviar telefone, @, WhatsApp ou "por fora" (`src/lib/contato-externo.ts`).
+- **Ganhos do prestador** em valor líquido quando o pedido foi pago pelo app (`ganhoPrestador`).
 
 Fica **desligado** até `config/pagamentos` ter `ativo: true`. Para ligar:
 
@@ -223,3 +283,56 @@ Fica **desligado** até `config/pagamentos` ter `ativo: true`. Para ligar:
    `charge.refunded` e `charge.payment_failed`.
 6. Firestore (console): criar `config/pagamentos` com `ativo: true` (boolean).
 7. Testar no sandbox; depois trocar a chave por `sk_…` de produção e fazer deploy de novo.
+
+## Comparação facial (selfie × documento)
+
+Quando o prestador envia (ou troca) a **selfie com documento** ou o **documento com foto**, a Cloud
+Function `compararRostoVerificacao` (`functions/src/index.ts`) compara o rosto da pessoa na selfie
+com o rosto do documento usando **AWS Rekognition** (`CompareFaces`) e grava em
+`verificacaoRosto/{uid}`: `situacao` (`confere` ≥ 90%, `duvidoso` 70–90%, `nao_confere`, `sem_rosto`, `erro`),
+`similaridade`, `rostosNaSelfie`. Só admins leem (regras); o app não escreve.
+Na fila do admin (`/admin`), o cartão da selfie e do documento mostra o resultado.
+**Não aprova nem recusa sozinho:** é apoio à decisão do admin.
+
+- O provedor fica atrás de `ProvedorRosto` (`functions/src/rosto/provedor.ts`): para trocar por
+  Unico/idwall, implemente a interface e troque em `index.ts`. Limites em `LIMITE_CONFERE`/`LIMITE_DUVIDOSO`.
+- As imagens vão nos bytes da requisição; a AWS não as guarda.
+- Limite honesto: **sem prova de vida** (foto de foto passa). Para isso, Rekognition Face Liveness
+  ou Unico Check (SDK nativo no app).
+- LGPD: biometria é dado sensível. Os termos (`src/lib/termos.ts`, versão 2026-12-02) já trazem a
+  finalidade, o consentimento, o envio à AWS (pode ser fora do Brasil) e a opção de análise só manual.
+
+### Ligar
+
+1. Firebase: projeto `petapp-rcs` no plano **Blaze**.
+2. AWS: criar um usuário IAM só com a política abaixo e gerar uma chave de acesso.
+   ```json
+   { "Version": "2012-10-17", "Statement": [{ "Effect": "Allow",
+     "Action": ["rekognition:CompareFaces", "rekognition:DetectFaces"], "Resource": "*" }] }
+   ```
+3. Segredos (você digita; nunca vão para o Git):
+   ```bash
+   npx firebase-tools functions:secrets:set AWS_ACCESS_KEY_ID
+   npx firebase-tools functions:secrets:set AWS_SECRET_ACCESS_KEY
+   ```
+4. Instalar e publicar:
+   ```bash
+   npm --prefix functions install
+   npm run deploy:rules
+   npx firebase-tools deploy --only functions
+   ```
+   O deploy pergunta `AWS_REGIAO_REKOGNITION` (Enter = `us-east-1`).
+5. Testar: com uma conta de prestador, reenviar selfie e documento; o resultado aparece em
+   `/admin` em alguns segundos. Logs: `npx firebase-tools functions:log`.
+
+## Pedido esquecido aberto
+
+- O app agenda no celular do prestador dois lembretes para finalizar: 15 min e 2 h depois do fim
+  previsto (`src/lib/lembretes.ts`).
+- A Cloud Function `fecharPedidosEsquecidos` (`functions/src/fechamento.ts`, de hora em hora) fecha
+  como `concluido` o pedido que segue em andamento **12 h** depois do fim previsto: grava
+  `fechadoAutomatico: true`, `tempos.concluido`, soma em `concluidos` do prestador (com `statsPedido`,
+  como `mudarStatus`) e avisa tutor e prestador (central de notificações + push). O tutor pode avaliar
+  ou relatar problema. Prazo em `PRAZO_HORAS`.
+- O início do tutor já esconde pedidos 6 h depois do fim previsto (`src/app/tutor/index.tsx`).
+- Sobe junto no `npx firebase-tools deploy --only functions` (exige Blaze; usa o Cloud Scheduler).

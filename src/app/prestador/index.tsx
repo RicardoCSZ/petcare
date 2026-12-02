@@ -11,6 +11,7 @@ import { Carregando, Tela, cores, raio, type NomeIcone } from '@/components/ui';
 import { SeloStatus } from '@/components/visual';
 import { useAuth } from '@/context/AuthContext';
 import { watchPedidosPrestador } from '@/lib/api';
+import { ganhoPrestador } from '@/lib/comissao';
 import { ativo, hora } from '@/lib/format';
 import { useWatch } from '@/lib/hooks';
 
@@ -30,13 +31,14 @@ export default function InicioPrestador() {
   const proximo = confirmados[0];
   const hoje = confirmados.filter((p) => mesmoDia(p.agendadoPara.toDate(), agora));
   const concluidos = pedidos.filter((p) => p.status === 'concluido');
-  const ganhoTotal = concluidos.reduce((s, p) => s + p.valor, 0);
+  // Pago pelo app: líquido (sem a comissão); pago direto: valor cheio.
+  const ganhoTotal = concluidos.reduce((s, p) => s + ganhoPrestador(p), 0);
   const ganhoMes = concluidos
     .filter((p) => {
       const d = p.agendadoPara.toDate();
       return d.getMonth() === agora.getMonth() && d.getFullYear() === agora.getFullYear();
     })
-    .reduce((s, p) => s + p.valor, 0);
+    .reduce((s, p) => s + ganhoPrestador(p), 0);
 
   // Oferece transporte mas CNH/CRLV ainda não aprovados: não aparece para os tutores.
   const semTransporte = !!perfil.servicos?.includes('transporte') && !perfil.transporteOk;

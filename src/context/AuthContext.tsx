@@ -6,6 +6,7 @@ import { auth } from '@/lib/firebase';
 import { sairDoGoogle } from '@/lib/googleAuth';
 import { identificarUsuario } from '@/lib/monitoramento';
 import { limparLembretes } from '@/lib/lembretes';
+import { limparSaude } from '@/lib/saude';
 import { tirarToken } from '@/lib/familia';
 import { desregistrarPush, tokenDoAparelho } from '@/lib/push';
 import type { Contato, Perfil } from '@/lib/types';
@@ -79,6 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (user && token && familiaDe) await tirarToken(familiaDe, user.uid, token);
           if (user) await desregistrarPush(user.uid);
           await limparLembretes();
+          await limparSaude();
           await signOut(auth);
           // Já sem conta neste render: senão o login (que manda quem está logado para "/")
           // ainda via o usuário antigo e devolvia para dentro do app.

@@ -1380,18 +1380,199 @@ await mustPass('tutora vê quem viu a ficha', () => getDocs(collection(db, 'aces
 await mustPass('tutora apaga o registro (exclusão de conta)', () => deleteDoc(doc(db, 'acessosPet', maria, 'registros', acessoRef.id)));
 await logout();
 
-// ---------- Planos (lista de interesse) ----------
+// ---------- Pix manual, comprovante, gorjeta, chave do prestador, saúde do pet ----------
+await login(demo('maria'));
+let idPix;
+await mustPass('tutor cria pedido (Pix)', async () => {
+  idPix = await criar();
+});
+await logout();
+
 await login(demo('joao'));
-await mustFail('prestador entra na lista do plano de tutor', () => setDoc(doc(db, 'interessePlanos', joao), { plano: 'plus_mensal', criadoEm: serverTimestamp() }));
-await mustFail('interesse com data inventada', () => setDoc(doc(db, 'interessePlanos', joao), { plano: 'pro_mensal', criadoEm: Timestamp.now() }));
-await mustFail('interesse em nome de outro', () => setDoc(doc(db, 'interessePlanos', maria), { plano: 'pro_mensal', criadoEm: serverTimestamp() }));
-await mustPass('prestador entra na lista do Pro', () => setDoc(doc(db, 'interessePlanos', joao), { plano: 'pro_anual', criadoEm: serverTimestamp() }));
-await mustFail('prestador lê a lista inteira', () => getDocs(collection(db, 'interessePlanos')));
-await mustPass('prestador sai da lista', () => deleteDoc(doc(db, 'interessePlanos', joao)));
+await mustPass('prestador aceita (Pix)', () => ir('aceito', undefined, { pedidoId: idPix }));
+await mustPass('prestador cadastra a chave Pix', () =>
+  setDoc(doc(db, 'recebedores', joao), { tipoChave: 'email', chavePix: 'joao@demo.petapp.example', titular: 'João Demo', atualizadoEm: serverTimestamp() }, { merge: true }),
+);
+await mustFail('prestador inventa recebedor do Pagar.me', () => setDoc(doc(db, 'recebedores', joao), { recipientId: 'rp_falso' }, { merge: true }));
+await mustFail('chave Pix com tipo inválido', () =>
+  setDoc(doc(db, 'recebedores', joao), { tipoChave: 'boleto', chavePix: '12345', titular: 'João', atualizadoEm: serverTimestamp() }, { merge: true }),
+);
+await mustFail('prestador lê a comparação facial', () => getDoc(doc(db, 'verificacaoRosto', joao)));
+await mustFail('prestador marca o próprio pedido como pago', () => updateDoc(doc(db, 'pedidos', idPix), { pagamento: 'pago' }));
+await logout();
+
+await login(demo('maria'));
+const valorPix = prestJoao.precos.passeio60;
+const taxaPix = Math.round(valorPix * 0.05);
+const comissaoPix = Math.round(valorPix * 0.08);
+const pagBase = (extra = {}) => ({
+  tutorId: maria,
+  prestadorId: joao,
+  tutorNome: tutor.nome,
+  prestadorNome: prestJoao.nome,
+  descricao: 'passeio · teste',
+  modo: 'manual',
+  status: 'informado',
+  valor: valorPix,
+  taxaTutor: taxaPix,
+  centavos: 37,
+  totalTutor: valorPix + taxaPix + 37,
+  comissao: comissaoPix,
+  repasse: valorPix - comissaoPix,
+  txid: `PC${idPix}`.slice(0, 25),
+  informadoEm: serverTimestamp(),
+  ...extra,
+});
+await mustFail('tutor avisa Pix com valor menor', () => setDoc(doc(db, 'pagamentos', idPix), pagBase({ valor: 100, totalTutor: 100 + taxaPix + 37, repasse: 100 - comissaoPix })));
+await mustFail('tutor avisa Pix sem taxa e sem cupom', () => setDoc(doc(db, 'pagamentos', idPix), pagBase({ taxaTutor: 0, totalTutor: valorPix + 37 })));
+await mustFail('tutor avisa já como pago', () => setDoc(doc(db, 'pagamentos', idPix), pagBase({ status: 'pago' })));
+await mustFail('tutor avisa com total que não fecha', () => setDoc(doc(db, 'pagamentos', idPix), pagBase({ totalTutor: valorPix })));
+await mustFail('tutor avisa sem centavos de identificação', () => setDoc(doc(db, 'pagamentos', idPix), pagBase({ centavos: 0, totalTutor: valorPix + taxaPix })));
+await mustFail('centavos de identificação acima de 99', () => setDoc(doc(db, 'pagamentos', idPix), pagBase({ centavos: 150, totalTutor: valorPix + taxaPix + 150 })));
+await mustPass('tutor avisa o Pix', () => setDoc(doc(db, 'pagamentos', idPix), pagBase()));
+await mustFail('tutor confirma o próprio Pix', () => updateDoc(doc(db, 'pagamentos', idPix), { status: 'pago' }));
+await mustFail('tutor manda gorjeta antes do serviço', () =>
+  updateDoc(doc(db, 'pagamentos', idPix), { gorjeta: 1000, gorjetaStatus: 'informada', gorjetaEm: serverTimestamp() }),
+);
+await mustPass('tutor anexa comprovante', () =>
+  setDoc(doc(db, 'comprovantesPix', idPix), { tutorId: maria, imagem: 'data:image/jpeg;base64,AAAA', criadoEm: serverTimestamp() }),
+);
+await mustFail('comprovante grande demais', () =>
+  setDoc(doc(db, 'comprovantesPix', idPix), { tutorId: maria, imagem: 'x'.repeat(600001), criadoEm: serverTimestamp() }),
+);
+const lembrete = (extra = {}) => ({
+  donoId: maria,
+  petId: pet.id,
+  petNome: pet.nome,
+  tipo: 'vacina',
+  titulo: 'V10',
+  proxima: Timestamp.fromMillis(Date.now() + 86_400_000),
+  repetirDias: 365,
+  criadoEm: serverTimestamp(),
+  ...extra,
+});
+await mustPass('tutora cria e apaga lembrete de saúde', async () => {
+  const r = await addDoc(collection(db, 'lembretesSaude'), lembrete());
+  await deleteDoc(r);
+});
+await mustFail('lembrete com tipo inválido', () => addDoc(collection(db, 'lembretesSaude'), lembrete({ tipo: 'cirurgia' })));
+await logout();
+
+const anaUid = await login(demo('ana'));
+await mustFail('outro prestador lê o Pix', () => getDoc(doc(db, 'pagamentos', idPix)));
+await mustFail('outro prestador lê o comprovante', () => getDoc(doc(db, 'comprovantesPix', idPix)));
+await mustFail('prestador cria lembrete no pet alheio', () => addDoc(collection(db, 'lembretesSaude'), lembrete({ donoId: anaUid })));
+await mustFail('prestador lê a chave Pix de outro', () => getDoc(doc(db, 'recebedores', joao)));
+await logout();
+
+await login(demo('joao'));
+await mustPass('prestador lê o Pix do próprio pedido', () => getDoc(doc(db, 'pagamentos', idPix)));
+await logout();
+
+const adminUid = await login(demo('admin'));
+if ((await getDoc(doc(db, 'admins', adminUid)).catch(() => null))?.exists()) {
+  await mustPass('admin vê o comprovante', () => getDoc(doc(db, 'comprovantesPix', idPix)));
+  await mustPass('admin confirma o Pix (libera o serviço)', async () => {
+    const b = writeBatch(db);
+    b.update(doc(db, 'pagamentos', idPix), { status: 'pago', confirmadoEm: serverTimestamp(), motivo: '' });
+    b.update(doc(db, 'pedidos', idPix), { pagamento: 'pago' });
+    await b.commit();
+  });
+  await mustFail('admin muda o valor do pagamento', () => updateDoc(doc(db, 'pagamentos', idPix), { totalTutor: 1 }));
+  await mustFail('admin mexe em outro campo do pedido', () => updateDoc(doc(db, 'pedidos', idPix), { valor: 1 }));
+  await logout();
+  await login(demo('joao'));
+  await mustPass('prestador lê o endereço depois do pagamento', () => getDoc(doc(db, 'pedidoPrivado', idPix)));
+} else {
+  console.log('(sem admins/{uid} da conta admin demo: testes de admin do Pix pulados)');
+}
+await logout();
+
+// Limpeza: a tutora cancela o pedido de teste (aceito, longe no futuro).
+await login(demo('maria'));
+await deleteDoc(doc(db, 'comprovantesPix', idPix)).catch(() => {});
+await ir('cancelado', undefined, { pedidoId: idPix }).catch(() => {});
+await logout();
+
+// ---------- Pacotes de passeio ----------
+const unitPk = prestJoao.precos.passeio60;
+const contaPk = (qtd, pct) => {
+  const descontoValor = Math.round(unitPk * qtd * pct);
+  const valor = unitPk * qtd - descontoValor;
+  const taxaTutor = Math.round(valor * 0.05);
+  const comissao = Math.round(valor * 0.08);
+  return { valorUnit: unitPk, desconto: pct, descontoValor, valor, taxaTutor, centavos: 12, totalTutor: valor + taxaTutor + 12, comissao, repasse: valor - comissao };
+};
+await login(demo('maria'));
+const pkRef = doc(collection(db, 'pacotes'));
+const pkBase = (extra = {}) => ({
+  tutorId: maria,
+  tutorNome: tutor.nome,
+  prestadorId: joao,
+  prestadorNome: prestJoao.nome,
+  tipo: 'passeio',
+  duracaoMin: 60,
+  quantidade: 8,
+  usados: 0,
+  ...contaPk(8, 0.1),
+  status: 'informado',
+  txid: `PK${pkRef.id}`.slice(0, 25),
+  informadoEm: serverTimestamp(),
+  ...extra,
+});
+await mustFail('pacote com desconto maior que a tabela', () => setDoc(pkRef, pkBase(contaPk(8, 0.3))));
+await mustFail('pacote com preço unitário menor', () => setDoc(pkRef, pkBase({ valorUnit: 100 })));
+await mustFail('pacote já com créditos usados', () => setDoc(pkRef, pkBase({ usados: 2 })));
+await mustFail('pacote já marcado como pago', () => setDoc(pkRef, pkBase({ status: 'pago' })));
+await mustPass('tutora compra pacote de 8 passeios', () => setDoc(pkRef, pkBase()));
+await mustFail('tutora libera o próprio pacote', () => updateDoc(pkRef, { status: 'pago' }));
+let idPk;
+await mustPass('tutor cria passeio (pacote)', async () => {
+  idPk = await criar();
+});
+await logout();
+await login(demo('ana'));
+await mustFail('outro prestador lê o pacote', () => getDoc(pkRef));
+await logout();
+await login(demo('joao'));
+await mustPass('prestador lê o pacote comprado com ele', () => getDoc(pkRef));
+await mustPass('prestador aceita (pacote)', () => ir('aceito', undefined, { pedidoId: idPk }));
+await logout();
+
+const usar = () => {
+  const b = writeBatch(db);
+  const repasse = Math.round(contaPk(8, 0.1).repasse / 8);
+  b.set(doc(db, 'pagamentos', idPk), {
+    tutorId: maria, prestadorId: joao, tutorNome: tutor.nome, prestadorNome: prestJoao.nome, descricao: 'passeio (pacote)',
+    modo: 'manual', status: 'pago', pacoteId: pkRef.id, valor: unitPk, taxaTutor: 0, totalTutor: 0, comissao: 0, repasse,
+    txid: `PC${idPk}`.slice(0, 25), informadoEm: serverTimestamp(), confirmadoEm: serverTimestamp(),
+  });
+  b.update(pkRef, { usados: increment(1), ultimoPedido: idPk });
+  b.update(doc(db, 'pedidos', idPk), { pagamento: 'pago' });
+  return b.commit();
+};
+await login(demo('maria'));
+await mustFail('tutora usa pacote ainda não confirmado', usar);
+await logout();
+
+const adminPk = await login(demo('admin'));
+if ((await getDoc(doc(db, 'admins', adminPk)).catch(() => null))?.exists()) {
+  await mustFail('admin dá validade de 1 ano', () => updateDoc(pkRef, { status: 'pago', confirmadoEm: serverTimestamp(), validoAte: Timestamp.fromMillis(Date.now() + 365 * 86_400_000) }));
+  await mustPass('admin confirma o pacote', () => updateDoc(pkRef, { status: 'pago', confirmadoEm: serverTimestamp(), validoAte: Timestamp.fromMillis(Date.now() + 90 * 86_400_000) }));
+  await logout();
+  await login(demo('maria'));
+  await mustFail('tutora usa crédito sem criar o pagamento', () => updateDoc(pkRef, { usados: increment(1), ultimoPedido: idPk }));
+  await mustPass('tutora paga o passeio com o pacote', usar);
+  await mustFail('tutora usa o pacote duas vezes no mesmo pedido', usar);
+  await logout();
+  await login(demo('joao'));
+  await mustPass('prestador lê o endereço (pago com pacote)', () => getDoc(doc(db, 'pedidoPrivado', idPk)));
+} else {
+  console.log('(sem admins/{uid} da conta admin demo: testes de uso do pacote pulados)');
+}
 await logout();
 await login(demo('maria'));
-await mustPass('tutora entra na lista do Plus', () => setDoc(doc(db, 'interessePlanos', maria), { plano: 'plus_mensal', criadoEm: serverTimestamp() }));
-await mustPass('tutora sai da lista', () => deleteDoc(doc(db, 'interessePlanos', maria)));
+await ir('cancelado', undefined, { pedidoId: idPk }).catch(() => {});
 await logout();
 
 // ---------- Termos e exclusão de conta ----------

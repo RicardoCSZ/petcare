@@ -44,6 +44,8 @@ export interface Perfil {
   // Campos de confiança: só as regras/admin alteram.
   verificado?: boolean;
   /** CNH e CRLV aprovados: pode receber pedidos de transporte (só admin liga; regras conferem). */
+  /** Conta para receber pelo app cadastrada no Pagar.me (servidor grava). */
+  recebimentoOk?: boolean;
   transporteOk?: boolean;
   /** Carro do transporte, copiado do CRLV aprovado (placa fica só no documento e no pedido aceito). */
   veiculo?: VeiculoPublico;
@@ -244,6 +246,10 @@ export interface Pedido {
   enderecoCuidador?: string;
   /** Transporte aceito: carro do motorista (do CRLV aprovado), para o tutor conferir na busca. */
   veiculo?: { modelo: string; cor: string; placa: string };
+  /** Encerrado pela Cloud Function fecharPedidosEsquecidos (o prestador não finalizou a tempo). */
+  fechadoAutomatico?: boolean;
+  /** Pagamento pelo app (servidor grava): 'pago' libera sair para o serviço. */
+  pagamento?: 'pendente' | 'pago' | 'estornado';
   status: StatusPedido;
   /** Pets além do principal (`pet`), no mesmo passeio ou visita. */
   outrosPetIds?: string[];

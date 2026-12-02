@@ -10,6 +10,8 @@ import { CartaoDiario } from '@/components/cartao-diario';
 import { CartaoSubstitutos } from '@/components/cartao-substitutos';
 import { FotosServico } from '@/components/fotos-servico';
 import { MapaAoVivo } from '@/components/mapa-ao-vivo';
+import { Emergencia } from '@/components/emergencia';
+import { PagamentoPedido } from '@/components/pagamento-pedido';
 import { Botao, Campo, Carregando, Cartao, Chips, Link, Nota, Subtitulo, Tela, Texto, cores } from '@/components/ui';
 import { FotoPet, SeloStatus } from '@/components/visual';
 import { AvatarOnline } from '@/components/online';
@@ -41,6 +43,8 @@ import {
 import { useWatch } from '@/lib/hooks';
 import { confirm, notify } from '@/lib/notify';
 import { categoriaLabel, statusProblemaLabel, watchMeuProblema } from '@/lib/problemas';
+import { calcularValores } from '@/lib/comissao';
+import { podeReceber, watchConfigPagamentos } from '@/lib/pagamentos';
 import { abrirNoMapa } from '@/lib/mapas';
 import { formatarPlaca, textoVeiculo } from '@/lib/verificacao';
 import { DISTANCIA_MAX_M, checkOutNoBatch, fazerCheckIn, textoDistancia, verificarPresenca, watchPresenca, type Presenca, type Verificacao } from '@/lib/presenca';
@@ -148,6 +152,9 @@ export default function DetalhePedido() {
   const [privado, setPrivado] = useState<PedidoPrivado | null>(null);
   const presenca = useWatch(watchPresenca, [id]) ?? {};
   const meuProblema = useWatch(watchMeuProblema, user ? [id, user.uid] : null);
+  // Pagamento pelo app (Pix com comissão) ligado em config/pagamentos.
+  const cfgPagamentos = useWatch(watchConfigPagamentos, []);
+  const pagamentosAtivos = cfgPagamentos?.ativo === true;
   const [nota, setNota] = useState('5');
   const [comentario, setComentario] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -194,6 +201,17 @@ export default function DetalhePedido() {
 
   async function ir(para: StatusPedido, pergunta?: string) {
     if (pergunta && !(await confirm('Confirmar', pergunta))) return;
+    // Com pagamento pelo app: aceitar exige conta para receber; sair para o serviço exige o Pix pago
+    // (as regras também conferem o pagamento).
+    if (pagamentosAtivos && para === 'aceito' && cfgPagamentos && !(await podeReceber(user!.uid, cfgPagamentos, perfil?.recebimentoOk))) {
+      notify('Conta para receber', cfgPagamentos.modo === 'manual' ? 'Cadastre sua chave Pix em Recebimentos para aceitar pedidos.' : 'Cadastre sua conta bancária em Recebimentos para aceitar pedidos.');
+      router.push('/recebimento');
+      return;
+    }
+    if (pagamentosAtivos && pedido!.status === 'aceito' && (para === 'a_caminho' || para === 'em_andamento') && pedido!.pagamento !== 'pago') {
+      notify('Aguardando pagamento', 'O tutor ainda não pagou o Pix. Você recebe um aviso quando o pagamento for confirmado.');
+      return;
+    }
     if (para === 'aceito') {
       const ini = pedido!.agendadoPara.toMillis();
       const fim = fimDoServico(pedido!.agendadoPara.toDate(), pedido!.duracaoMin).getTime();
@@ -455,6 +473,10 @@ Se você já está no endereço, continue. O tutor verá essa distância.`,
         </View>
       </Cartao>
 
+      <Emergencia pedido={pedido} souPrestador={souPrestador} souTutor={souTutor} />
+
+      <PagamentoPedido pedido={pedido} souPrestador={souPrestador} souTutor={souTutor} />
+
       <CartaoSubstitutos pedido={pedido} />
 
       <MapaAoVivo pedido={pedido} souPrestador={souPrestador} />
@@ -469,7 +491,10 @@ Se você já está no endereço, continue. O tutor verá essa distância.`,
           {pedido.tipo === 'petsitter' && pedido.diarias
             ? `Entrada ${dataHora(pedido.agendadoPara)} · saída ${dataHora(fimDoServico(pedido.agendadoPara.toDate(), pedido.duracaoMin))} (${textoDiarias(pedido.diarias)})`
             : dataHora(pedido.agendadoPara)}{' '}
-          · {souPrestador ? `você recebe ${brl(pedido.valor)}` : `total ${brl(pedido.valor)}`}
+          ·{' '}
+          {souPrestador
+            ? `você recebe ${brl(pagamentosAtivos ? calcularValores(pedido.valor).repasse : pedido.valor)}`
+            : `total ${brl(pagamentosAtivos ? calcularValores(pedido.valor).totalTutor : pedido.valor)}`}
         </Texto>
         <View style={{ height: 8 }} />
         {pedido.status === 'aguardando' && prazoResposta(pedido) !== null && (

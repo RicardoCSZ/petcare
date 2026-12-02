@@ -1,3 +1,4 @@
+import { ganhoPrestador } from './comissao';
 import type { Pedido, Review, TipoServico } from './types';
 
 /**
@@ -73,7 +74,8 @@ export function numerosDoMes(pedidos: Pedido[], reviews: Review[], m: Mes): Nume
     respostaMin: tempos.length ? Math.round(tempos.reduce((s, t) => s + t, 0) / tempos.length) : null,
     concluidos: concluidos.length,
     canceladosDepois: recebidos.filter((p) => p.status === 'cancelado' && p.tempos.aceito).length,
-    ganhos: concluidos.reduce((s, p) => s + p.valor, 0),
+    // Líquido da comissão quando pago pelo app.
+    ganhos: concluidos.reduce((s, p) => s + ganhoPrestador(p), 0),
     porTipo,
     nota: notas.length ? Math.round((notas.reduce((s, r) => s + r.nota, 0) / notas.length) * 10) / 10 : null,
     avaliacoes: notas.length,

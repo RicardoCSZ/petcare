@@ -1,7 +1,7 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { ActivityIndicator, Image, Modal, Pressable, Text, View } from 'react-native';
 
 import { Botao, Campo, Carregando, Cartao, Erro, Subtitulo, Tela, Texto, cores, type NomeIcone } from '@/components/ui';
 import { EditorFotoVeiculo } from '@/components/foto-veiculo';
@@ -21,6 +21,7 @@ import {
   docsObrigatorios,
   enviarDoc,
   formatarCpf,
+  getImagemDoc,
   formatarPlaca,
   placaValida,
   textoVeiculo,
@@ -130,6 +131,8 @@ function CartaoDoc({ def, obrigatorio, doc, uid, nome }: { def: DefDoc; obrigato
   const [trocandoCarro, setTrocandoCarro] = useState(false);
   const [erro, setErro] = useState('');
   const [enviando, setEnviando] = useState(false);
+  const [imagem, setImagem] = useState<string | null>(null);
+  const [abrindo, setAbrindo] = useState(false);
   const status = doc ? STATUS_DOC[doc.status] : null;
   const pedeCarro = def.tipo === 'crlv';
   // Aprovado fica travado; o CRLV pode ser trocado (outro carro), pausando o transporte até a nova análise.
@@ -164,6 +167,20 @@ function CartaoDoc({ def, obrigatorio, doc, uid, nome }: { def: DefDoc; obrigato
       setErro('Não foi possível enviar. Tente novamente.');
     } finally {
       setEnviando(false);
+    }
+  }
+
+  /** Foto enviada (só o dono e a equipe leem: regras de verificacaoImagens). */
+  async function verEnviado() {
+    setAbrindo(true);
+    try {
+      const img = await getImagemDoc(`${uid}_${def.tipo}`);
+      if (img) setImagem(img);
+      else notify('Documento', 'Não encontramos a foto enviada. Envie de novo.');
+    } catch {
+      notify('Erro', 'Não foi possível abrir o documento.');
+    } finally {
+      setAbrindo(false);
     }
   }
 
@@ -209,6 +226,18 @@ function CartaoDoc({ def, obrigatorio, doc, uid, nome }: { def: DefDoc; obrigato
         </View>
       )}
       <Erro>{erro}</Erro>
+      {doc && (
+        <Pressable
+          onPress={verEnviado}
+          disabled={abrindo}
+          accessibilityRole="button"
+          accessibilityLabel={`Ver ${def.titulo} enviado`}
+          hitSlop={8}
+          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', opacity: pressed ? 0.6 : 1 })}>
+          {abrindo ? <ActivityIndicator size="small" color={cores.primaria} /> : <Ionicons name="eye-outline" size={18} color={cores.primaria} />}
+          <Text style={{ color: cores.primaria, fontWeight: '700' }}>Ver documento enviado</Text>
+        </Pressable>
+      )}
       {pedeCarro && doc?.status === 'aprovado' && !trocandoCarro && (
         <Botao titulo="Trocar de carro" variante="claro" onPress={() => setTrocandoCarro(true)} />
       )}
@@ -221,6 +250,17 @@ function CartaoDoc({ def, obrigatorio, doc, uid, nome }: { def: DefDoc; obrigato
           onPress={enviar}
         />
       )}
+
+      <Modal visible={!!imagem} transparent animationType="fade" onRequestClose={() => setImagem(null)}>
+        <Pressable
+          style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', justifyContent: 'center' }}
+          onPress={() => setImagem(null)}
+          accessibilityLabel="Fechar documento">
+          {imagem && <Image source={{ uri: imagem }} style={{ width: '100%', height: '82%' }} resizeMode="contain" accessibilityLabel={def.titulo} />}
+          <Text style={{ color: '#fff', textAlign: 'center', marginTop: 12, fontWeight: '600' }}>{def.titulo}</Text>
+          <Text style={{ color: 'rgba(255,255,255,0.7)', textAlign: 'center', marginTop: 4 }}>Toque para fechar</Text>
+        </Pressable>
+      </Modal>
     </Cartao>
   );
 }

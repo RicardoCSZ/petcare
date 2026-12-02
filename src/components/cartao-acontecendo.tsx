@@ -7,7 +7,9 @@ import { fimDoServico } from '@/lib/agenda';
 import { getPedidoPrivado, watchPerfil } from '@/lib/api';
 import { abrirConversa } from '@/lib/chat';
 import { STATUS_DIARIO, diaDaHospedagem, rotinaPorDia, situacaoRotina, watchDiario } from '@/lib/diario';
+import { calcularValores } from '@/lib/comissao';
 import { brl, dataHora, fluxoDoPedido, hora, prazoResposta, statusLabel, textoDuracao } from '@/lib/format';
+import { watchPagamentosAtivos } from '@/lib/pagamentos';
 import { useWatch } from '@/lib/hooks';
 import { abrirNoMapa } from '@/lib/mapas';
 import { notify } from '@/lib/notify';
@@ -87,6 +89,7 @@ export function CartaoAcontecendo({ pedido, visao = 'tutor', somenteLeitura = fa
   const rastro = useWatch(watchRastro, rastreavel(pedido) ? [pedido.id] : null);
   const diario = useWatch(watchDiario, hospedagem ? [pedido.id] : null);
   const [abrindo, setAbrindo] = useState(false);
+  const pagamentosAtivos = useWatch(watchPagamentosAtivos, []) === true;
   const [agora, setAgora] = useState(() => Date.now());
   useEffect(() => {
     const i = setInterval(() => setAgora(Date.now()), 30_000);
@@ -291,8 +294,22 @@ export function CartaoAcontecendo({ pedido, visao = 'tutor', somenteLeitura = fa
       )}
 
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: cores.borda, paddingTop: 12 }}>
-        <Text style={{ color: cores.textoSuave, fontSize: 13 }}>{souPrestador ? 'Você recebe direto do tutor' : 'Pago direto ao prestador'}</Text>
-        <Text style={{ fontWeight: '800', color: cores.texto, fontSize: 16 }}>{brl(pedido.valor)}</Text>
+        <Text style={{ color: cores.textoSuave, fontSize: 13 }}>
+          {!pagamentosAtivos
+            ? souPrestador
+              ? 'Você recebe direto do tutor'
+              : 'Pago direto ao prestador'
+            : pedido.pagamento === 'pago'
+              ? souPrestador
+                ? 'Pago pelo app · você recebe'
+                : 'Pago pelo app'
+              : souPrestador
+                ? 'Aguardando Pix · você recebe'
+                : 'Pagamento por Pix no app'}
+        </Text>
+        <Text style={{ fontWeight: '800', color: cores.texto, fontSize: 16 }}>
+          {brl(!pagamentosAtivos ? pedido.valor : souPrestador ? calcularValores(pedido.valor).repasse : calcularValores(pedido.valor).totalTutor)}
+        </Text>
       </View>
 
       <View style={{ flexDirection: 'row', gap: 10 }}>

@@ -150,6 +150,34 @@ export async function getImagemDoc(id: string) {
 
 // ---------- Admin ----------
 
+/** Resultado da comparação facial selfie × documento (gravado pela Cloud Function). */
+export type SituacaoRosto = 'confere' | 'duvidoso' | 'nao_confere' | 'sem_rosto' | 'erro';
+export interface ResultadoRosto {
+  situacao: SituacaoRosto;
+  similaridade?: number | null;
+  rostosNaSelfie?: number | null;
+  provedor?: string;
+  erro?: string;
+  comparadoEm?: Timestamp;
+}
+
+export const SITUACAO_ROSTO: Record<SituacaoRosto, { rotulo: string; cor: string }> = {
+  confere: { rotulo: 'Rosto confere com o documento', cor: '#27AE60' },
+  duvidoso: { rotulo: 'Rosto parecido, confira com atenção', cor: '#D97B2B' },
+  nao_confere: { rotulo: 'Rosto NÃO confere com o documento', cor: '#EB5757' },
+  sem_rosto: { rotulo: 'Rosto não encontrado em uma das fotos', cor: '#EB5757' },
+  erro: { rotulo: 'Comparação indisponível no momento', cor: '#828282' },
+};
+
+/** Só admins (regras). null = ainda não comparado (falta selfie/documento ou servidor desligado). */
+export function watchRosto(uid: string, cb: (r: ResultadoRosto | null) => void) {
+  return onSnapshot(
+    doc(db, 'verificacaoRosto', uid),
+    (snap) => cb(snap.exists() ? (snap.data() as ResultadoRosto) : null),
+    () => cb(null),
+  );
+}
+
 export function watchDocsPendentes(cb: (docs: DocVerificacao[]) => void) {
   const q = query(collection(db, 'verificacaoDocs'), where('status', '==', 'pendente'));
   return onSnapshot(q, (snap) =>

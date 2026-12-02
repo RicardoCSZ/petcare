@@ -13,9 +13,11 @@ import {
   formatarCpf,
   formatarPlaca,
   getImagemDoc,
+  SITUACAO_ROSTO,
   textoVeiculo,
   tituloDoc,
   watchDocsPendentes,
+  watchRosto,
   type DocVerificacao,
 } from '@/lib/verificacao';
 
@@ -97,6 +99,7 @@ function CartaoAnalise({ doc, proprio, onVer }: { doc: DocVerificacao; proprio: 
           Carro: {textoVeiculo(doc.veiculo)} · placa {formatarPlaca(doc.veiculo.placa)} (confira no CRLV)
         </Texto>
       ) : null}
+      {(doc.tipo === 'selfie' || doc.tipo === 'identidade') && <ComparacaoRosto uid={doc.uid} />}
       <Botao titulo="Ver imagem" variante="secundario" onPress={onVer} />
       {proprio ? (
         <Texto suave>Seus próprios documentos são analisados por outro admin.</Texto>
@@ -114,5 +117,25 @@ function CartaoAnalise({ doc, proprio, onVer }: { doc: DocVerificacao; proprio: 
         </View>
       )}
     </Cartao>
+  );
+}
+
+/** Selo da comparação facial automática (selfie × documento). Ajuda a decisão; não substitui o olho do admin. */
+function ComparacaoRosto({ uid }: { uid: string }) {
+  const r = useWatch(watchRosto, [uid]);
+  if (r === undefined) return null;
+  if (r === null) return <Texto suave>Comparação facial: aguardando selfie e documento com foto.</Texto>;
+  const s = SITUACAO_ROSTO[r.situacao] ?? SITUACAO_ROSTO.erro;
+  return (
+    <View style={{ borderLeftWidth: 4, borderLeftColor: s.cor, paddingLeft: 10, gap: 2 }}>
+      <Text style={{ color: s.cor, fontWeight: '700' }}>
+        {s.rotulo}
+        {r.similaridade != null ? ` · ${r.similaridade.toFixed(0)}%` : ''}
+      </Text>
+      {r.rostosNaSelfie != null && r.rostosNaSelfie < 2 && r.situacao !== 'sem_rosto' ? (
+        <Texto suave>Só {r.rostosNaSelfie} rosto na selfie: confira se o documento aparece na foto.</Texto>
+      ) : null}
+      {r.comparadoEm ? <Texto suave>Comparado {dataHora(r.comparadoEm)}</Texto> : null}
+    </View>
   );
 }

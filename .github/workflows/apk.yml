@@ -1,0 +1,48 @@
+# Gera o APK do PetCare no GitHub (sem conta Expo/EAS).
+# Roda manualmente (aba Actions › "APK Android" › Run workflow) ou ao enviar uma tag apk-*  (ex.: git tag apk-1 && git push --tags).
+# O APK sai assinado com a chave de debug: serve para instalar e testar, não para a Play Store.
+name: APK Android
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['apk-*']
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Variáveis do perfil "preview" do eas.json
+        run: jq -r '.build.preview.env | to_entries[] | "\(.key)=\(.value)"' eas.json >> "$GITHUB_ENV"
+
+      - name: Gerar o projeto Android (expo prebuild)
+        run: npx expo prebuild --platform android --no-install --clean
+
+      - name: Compilar o APK
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: Publicar o APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: petcare-apk
+          path: android/app/build/outputs/apk/release/*.apk
+          retention-days: 14
