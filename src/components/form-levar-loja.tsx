@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react';
 
 import { useAuth } from '@/context/AuthContext';
 import { lojaFechadaEm } from '@/lib/agenda';
+import { lojaPausadaEm } from '@/lib/lojas';
 import { criarAgendamentoLoja } from '@/lib/agendamentos';
 import { db } from '@/lib/firebase';
 import { brl, dataHora, textoServicosPetShop } from '@/lib/format';
@@ -21,7 +22,7 @@ export function FormLevarLoja({ loja, servicos, preco, topo }: { loja: PetShop; 
   const [observacoes, setObservacoes] = useState('');
   const [erro, setErro] = useState('');
   const [enviando, setEnviando] = useState(false);
-  const fechada = quando ? lojaFechadaEm(loja.semana, quando) : null;
+  const fechada = quando ? (lojaPausadaEm(loja, quando) ?? lojaFechadaEm(loja.semana, quando)) : null;
 
   async function agendar() {
     setErro('');

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Image, Linking, Pressable, Text, View } from 'react-native';
 
 import { tituloPedido } from '@/components/cartao-pedido';
-import { FichaPet } from '@/components/ficha-pet';
+import { CartaoPetPedido } from '@/components/cartao-pet-pedido';
 import { CartaoAvaliarLoja } from '@/components/cartao-avaliar-loja';
 import { CartaoDiario } from '@/components/cartao-diario';
 import { CartaoSubstitutos } from '@/components/cartao-substitutos';
@@ -415,17 +415,36 @@ Se você já está no endereço, continue. O tutor verá essa distância.`,
           ) : (
             <AvatarOnline uid={pedido.prestadorId} foto={prestador?.foto} nome={pedido.prestadorNome} tamanho={56} />
           )}
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text style={{ fontSize: 17, fontWeight: '800', color: cores.texto }}>{souPrestador ? pedido.tutorNome : pedido.prestadorNome}</Text>
-            {!souPrestador && prestador && <Nota nota={prestador.avaliacao} />}
-            <Texto negrito>{mensagem(pedido)}</Texto>
+          <View style={{ flex: 1, gap: 4 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <Text style={{ fontSize: 17, fontWeight: '800', color: cores.texto, flexShrink: 1 }} numberOfLines={1}>
+                {souPrestador ? pedido.tutorNome : pedido.prestadorNome}
+              </Text>
+              <SeloStatus status={pedido.status} />
+            </View>
+            {!souPrestador && prestador ? (
+              (prestador.avaliacoes ?? 0) > 0 ? (
+                <Nota nota={prestador.avaliacao} total={prestador.avaliacoes} />
+              ) : (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                  <Ionicons name="sparkles-outline" size={14} color={cores.primaria} />
+                  <Text style={{ color: cores.primaria, fontWeight: '700', fontSize: 13 }}>Novo no PetCare</Text>
+                </View>
+              )
+            ) : null}
+            {/* O que está acontecendo agora, com um ponto verde quando o serviço já começou. */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              {ativo(pedido.status) && pedido.status !== 'aguardando' ? (
+                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: pedido.status === 'aceito' ? cores.aviso : cores.sucesso }} />
+              ) : null}
+              <Text style={{ color: cores.texto, fontWeight: '700', fontSize: 14, flexShrink: 1 }}>{mensagem(pedido)}</Text>
+            </View>
             {minutos != null && (
               <Texto suave tamanho={13}>
                 {minutos} min em andamento
               </Texto>
             )}
           </View>
-          <SeloStatus status={pedido.status} />
         </View>
         {/* Transporte aceito: carro do motorista, para conferir na hora da busca. */}
         {pedido.veiculo && (
@@ -467,13 +486,19 @@ Se você já está no endereço, continue. O tutor verá essa distância.`,
           )}
           {!souPrestador && (
             <View style={{ flex: 1 }}>
-              <Botao titulo="Ver perfil" variante="claro" onPress={() => router.push(`/prestador-perfil/${pedido.prestadorId}`)} />
+              <Botao
+                titulo="Ver perfil"
+                variante="claro"
+                icone={<Ionicons name="person-circle-outline" size={18} color={cores.texto} />}
+                onPress={() => router.push(`/prestador-perfil/${pedido.prestadorId}`)}
+              />
             </View>
           )}
         </View>
       </Cartao>
 
-      <Emergencia pedido={pedido} souPrestador={souPrestador} souTutor={souTutor} />
+      {/* Emergência: só para quem está com o pet. */}
+      <Emergencia pedido={pedido} souPrestador={souPrestador} />
 
       <PagamentoPedido pedido={pedido} souPrestador={souPrestador} souTutor={souTutor} />
 
@@ -514,60 +539,85 @@ Se você já está no endereço, continue. O tutor verá essa distância.`,
         <RegistroPresenca rotulo="Check-out" p={presenca.checkout} />
       </Cartao>
 
-      {/* Pet (e pet shop no transporte) */}
-      <Cartao style={{ gap: 12 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <FotoPet foto={pedido.pet.foto} especie={pedido.pet.especie} tamanho={52} />
-          <View style={{ flex: 1 }}>
-            <Texto negrito>{pedido.pet.nome}</Texto>
-            <Texto suave tamanho={13}>
-              {pedido.pet.raca} · {pedido.pet.pesoKg} kg
-            </Texto>
-          </View>
-        </View>
-        {(pedido.outrosPets ?? []).map((o) => (
-          <View key={o.nome} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: 1, borderTopColor: cores.borda, paddingTop: 12 }}>
-            <FotoPet foto={o.foto} especie={o.especie} tamanho={44} />
-            <View style={{ flex: 1 }}>
-              <Texto negrito>{o.nome}</Texto>
-              <Texto suave tamanho={13}>
-                {o.raca} · {o.pesoKg} kg{o.temperamento ? ` · ${o.temperamento}` : ''}
-              </Texto>
-              {o.observacoes ? <Texto suave tamanho={13}>{o.observacoes}</Texto> : null}
-            </View>
-          </View>
-        ))}
-        {pedido.petShopNome && (
-          <View style={{ borderTopWidth: 1, borderTopColor: cores.borda, paddingTop: 12, gap: 4 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Ionicons name="storefront" size={20} color={cores.azul} />
-              <Texto negrito>{pedido.petShopNome}</Texto>
-            </View>
-            {pedido.servicoPetShop && (
-              <Texto tamanho={14}>
-                {textoServicosPetShop(servicosDoPedido(pedido), pedido.nomesServicos)}
-                {pedido.valorPetShop != null ? ` · ${brl(pedido.valorPetShop)} (pago no local)` : ''}
-              </Texto>
-            )}
-            {shop && <Nota nota={shop.avaliacao} />}
-            {shop && (
-              <Texto suave tamanho={13}>
-                {shop.endereco}
-              </Texto>
-            )}
-            <View style={{ flexDirection: 'row', gap: 16, marginTop: 6, flexWrap: 'wrap' }}>
-              <Link onPress={() => router.push({ pathname: '/petshop/[id]', params: { id: pedido.petShopId!, ver: '1' } })}>Ver detalhes do Pet Shop</Link>
-              {shop && (
-                <Link onPress={() => abrirNoMapa(`${shop.nome} ${shop.endereco}`)}>
-                  Ver localização
-                </Link>
-              )}
-            </View>
-          </View>
-        )}
-      </Cartao>
+      {/* Prestador: pet, endereço, alertas e saúde num cartão só (ordem em que ele decide aceitar). */}
+      {souPrestador && (
+        <CartaoPetPedido
+          pet={pedido.pet}
+          outros={pedido.outrosPets ?? []}
+          recadoTutor={pedido.observacoes || undefined}
+          local={
+            ativo(pedido.status) && !(pedido.tipo === 'petsitter' && pedido.entrega === 'tutor')
+              ? {
+                  rotulo: pedido.tipo === 'transporte' ? 'BUSCAR O PET EM' : pedido.tipo === 'petsitter' ? 'BUSCAR E DEVOLVER O PET EM' : 'ONDE',
+                  texto: privado?.endereco || pedido.bairro,
+                  acao: privado?.endereco ? 'Abrir no mapa' : 'Endereço completo após o aceite · ver região',
+                  onPress: () => abrirNoMapa(privado?.endereco || pedido.bairro),
+                }
+              : null
+          }
+        />
+      )}
 
-      {pedido.observacoes ? (
+      {/* Pet (e pet shop no transporte) */}
+      {(!souPrestador || pedido.petShopNome) && (
+        <Cartao style={{ gap: 12 }}>
+          {!souPrestador && (
+          <>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <FotoPet foto={pedido.pet.foto} especie={pedido.pet.especie} tamanho={52} />
+            <View style={{ flex: 1 }}>
+              <Texto negrito>{pedido.pet.nome}</Texto>
+              <Texto suave tamanho={13}>
+                {pedido.pet.raca} · {pedido.pet.pesoKg} kg
+              </Texto>
+            </View>
+          </View>
+          {(pedido.outrosPets ?? []).map((o) => (
+            <View key={o.nome} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: 1, borderTopColor: cores.borda, paddingTop: 12 }}>
+              <FotoPet foto={o.foto} especie={o.especie} tamanho={44} />
+              <View style={{ flex: 1 }}>
+                <Texto negrito>{o.nome}</Texto>
+                <Texto suave tamanho={13}>
+                  {o.raca} · {o.pesoKg} kg{o.temperamento ? ` · ${o.temperamento}` : ''}
+                </Texto>
+                {o.observacoes ? <Texto suave tamanho={13}>{o.observacoes}</Texto> : null}
+              </View>
+            </View>
+          ))}
+          </>
+          )}
+          {pedido.petShopNome && (
+            <View style={souPrestador ? { gap: 4 } : { borderTopWidth: 1, borderTopColor: cores.borda, paddingTop: 12, gap: 4 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Ionicons name="storefront" size={20} color={cores.azul} />
+                <Texto negrito>{pedido.petShopNome}</Texto>
+              </View>
+              {pedido.servicoPetShop && (
+                <Texto tamanho={14}>
+                  {textoServicosPetShop(servicosDoPedido(pedido), pedido.nomesServicos)}
+                  {pedido.valorPetShop != null ? ` · ${brl(pedido.valorPetShop)} (pago no local)` : ''}
+                </Texto>
+              )}
+              {shop && <Nota nota={shop.avaliacao} />}
+              {shop && (
+                <Texto suave tamanho={13}>
+                  {shop.endereco}
+                </Texto>
+              )}
+              <View style={{ flexDirection: 'row', gap: 16, marginTop: 6, flexWrap: 'wrap' }}>
+                <Link onPress={() => router.push({ pathname: '/petshop/[id]', params: { id: pedido.petShopId!, ver: '1' } })}>Ver detalhes do Pet Shop</Link>
+                {shop && (
+                  <Link onPress={() => abrirNoMapa(`${shop.nome} ${shop.endereco}`)}>
+                    Ver localização
+                  </Link>
+                )}
+              </View>
+            </View>
+          )}
+        </Cartao>
+        )}
+
+      {!souPrestador && pedido.observacoes ? (
         <Cartao style={{ backgroundColor: cores.avisoClaro, borderColor: cores.avisoClaro }}>
           <Texto negrito>Observações do tutor</Texto>
           <Texto>{pedido.observacoes}</Texto>
@@ -602,7 +652,7 @@ Se você já está no endereço, continue. O tutor verá essa distância.`,
       )}
 
       {/* Onde: endereço completo depois do aceite; antes, só a região (bairro). */}
-      {ativo(pedido.status) && !(pedido.tipo === 'petsitter' && pedido.entrega === 'tutor') && (
+      {!souPrestador && ativo(pedido.status) && !(pedido.tipo === 'petsitter' && pedido.entrega === 'tutor') && (
         <Cartao>
           <Pressable
             onPress={() => abrirNoMapa(privado?.endereco || pedido.bairro)}
@@ -719,12 +769,6 @@ Se você já está no endereço, continue. O tutor verá essa distância.`,
         </View>
       )}
 
-      {souPrestador && (
-        <>
-          <Subtitulo>Ficha do pet</Subtitulo>
-          <FichaPet pet={pedido.pet} />
-        </>
-      )}
     </Tela>
   );
 }

@@ -1,4 +1,4 @@
-import { addDoc, collection, doc, onSnapshot, query, serverTimestamp, Timestamp, updateDoc, where } from 'firebase/firestore';
+import { addDoc, collection, doc, getDoc, onSnapshot, query, serverTimestamp, setDoc, Timestamp, updateDoc, where } from 'firebase/firestore';
 
 import { resumoPet } from './api';
 import { db, erroListener } from './firebase';
@@ -59,6 +59,11 @@ export async function criarAgendamentoLoja(n: { tutor: Perfil; pet: Pet; loja: P
     tempos: { agendado: serverTimestamp() },
     criadoEm: serverTimestamp(),
   });
+  // Telefone do tutor para a loja ligar ou chamar no WhatsApp (só a loja e o tutor leem).
+  const telefone = (await getDoc(doc(db, 'contacts', n.tutor.id)).catch(() => null))?.data()?.telefone;
+  if (typeof telefone === 'string' && telefone.trim()) {
+    await setDoc(doc(db, 'agendamentosLoja', ref.id, 'privado', 'contato'), { tutorId: n.tutor.id, telefone: telefone.trim().slice(0, 20) }).catch(() => {});
+  }
   void enviarPush(n.loja.donoId!, {
     titulo: 'Novo agendamento na loja 🐾',
     corpo: `${n.tutor.nome.split(' ')[0]} leva ${n.pet.nome} em ${dataHora(n.quando)}: ${textoServicosPetShop(n.servicos, n.loja.nomesProprios)}.`,
@@ -101,5 +106,25 @@ export async function mudarAgendamento(a: AgendamentoLoja, para: StatusAgendamen
       corpo: `${a.tutorNome.split(' ')[0]} cancelou ${a.pet.nome} em ${dataHora(a.agendadoPara)}.`,
       url: `/agendamento-loja/${a.id}`,
     });
+  } else if (para === 'cancelado' || para === 'pronto_retorno') {
+    // A loja avisa o tutor do que importa para ele: cancelou ou o pet está pronto.
+    void enviarPush(a.tutorId, {
+      titulo: para === 'cancelado' ? 'Agendamento cancelado pela loja' : `${a.pet.nome} está pronto 🐾`,
+      corpo:
+        para === 'cancelado'
+          ? `${a.petShopNome} cancelou ${a.pet.nome} em ${dataHora(a.agendadoPara)}.`
+          : `Pode buscar ${a.pet.nome} no ${a.petShopNome}.`,
+      url: `/agendamento-loja/${a.id}`,
+    });
+  }
+}
+
+/** Telefone do tutor deste agendamento (null se não tem ou não pode ler). */
+export async function getContatoAgendamento(id: string) {
+  try {
+    const t = (await getDoc(doc(db, 'agendamentosLoja', id, 'privado', 'contato'))).data()?.telefone;
+    return typeof t === 'string' && t ? t : null;
+  } catch {
+    return null;
   }
 }

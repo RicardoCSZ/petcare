@@ -5,18 +5,19 @@ import { Pressable, Text, View } from 'react-native';
 import { BannerServico } from '@/components/banner-servico';
 import { FormSolicitacao } from '@/components/form-solicitacao';
 import { SeletorRotina } from '@/components/seletor-rotina';
-import { Cartao, ItemIcone, Rotulo, Texto, cores } from '@/components/ui';
+import { Rotulo, cores } from '@/components/ui';
 import { ROTINA_PADRAO } from '@/lib/diario';
 import { MAX_DIARIAS, entregaLabel, textoDiarias } from '@/lib/format';
 import { lerModelo } from '@/lib/repetir';
 import type { Entrega } from '@/lib/types';
 
 const tarefas = [
-  { icone: 'home-outline', titulo: 'Seu pet fica na casa do cuidador' },
-  { icone: 'restaurant-outline', titulo: 'Alimentação, água e passeios' },
-  { icone: 'medkit-outline', titulo: 'Medicação (se autorizado)' },
-  { icone: 'checkbox-outline', titulo: 'Rotina marcada item a item, todo dia' },
+  { icone: 'home-outline', titulo: 'Fica na casa do cuidador' },
+  { icone: 'restaurant-outline', titulo: 'Comida, água e passeios' },
+  { icone: 'medkit-outline', titulo: 'Remédio, se autorizado' },
+  { icone: 'checkbox-outline', titulo: 'Rotina marcada todo dia' },
   { icone: 'camera-outline', titulo: 'Fotos e atualizações' },
+  { icone: 'shield-checkmark-outline', titulo: 'Cuidador verificado' },
 ] as const;
 
 const ENTREGAS: { valor: Entrega; icone: keyof typeof Ionicons.glyphMap; desc: string }[] = [
@@ -87,13 +88,12 @@ export default function SolicitarHospedagem() {
       }
       topo={
         <>
-          <Texto suave>Seu pet hospedado na casa de um cuidador de confiança enquanto você está fora.</Texto>
-          <BannerServico tipo="petsitter" />
-          <Cartao style={{ gap: 12 }}>
-            {tarefas.map((t) => (
-              <ItemIcone key={t.titulo} icone={t.icone} titulo={t.titulo} cor={cores.roxo} />
-            ))}
-          </Cartao>
+          <BannerServico
+            tipo="petsitter"
+            titulo="Hospedagem"
+            descricao="Seu pet na casa de um cuidador de confiança enquanto você está fora."
+            itens={tarefas}
+          />
           <View style={{ height: 4 }} />
         </>
       }

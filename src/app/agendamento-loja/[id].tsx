@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { ESPECIE, PORTE } from '@/components/agendamento-loja';
+import { ContatoTutor } from '@/components/contato-tutor';
 import { Expansivel } from '@/components/expansivel';
 import { FotosLoja } from '@/components/fotos-loja';
 import { Botao, Carregando, Cartao, Link, Selo, Subtitulo, Tela, Texto, cores } from '@/components/ui';
@@ -90,6 +91,7 @@ export default function DetalheAgendamentoLoja() {
         </View>
         <Linha icone="calendar-outline" texto={`${souLoja ? 'Chegada prevista' : 'Leve o pet'}: ${dataHora(a.agendadoPara)}`} forte />
         <Linha icone="walk-outline" texto={souLoja ? `O tutor ${a.tutorNome.split(' ')[0]} traz e busca o pet` : 'Você leva e busca o pet'} />
+        {souLoja && a.status !== 'concluido' && a.status !== 'cancelado' && <ContatoTutor agendamentoId={a.id} tutorNome={a.tutorNome} petNome={pet.nome} />}
       </Cartao>
 
       {!souLoja && (

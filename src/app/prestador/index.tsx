@@ -6,13 +6,12 @@ import { Pressable, Text, View } from 'react-native';
 import { CabecalhoInicio } from '@/components/cabecalho-inicio';
 import { CartaoAcontecendo } from '@/components/cartao-acontecendo';
 import { CartaoGanhos } from '@/components/cartao-ganhos';
-import { CartaoPedido, tituloPedido } from '@/components/cartao-pedido';
+import { CartaoPedido } from '@/components/cartao-pedido';
 import { Carregando, Tela, cores, raio, type NomeIcone } from '@/components/ui';
-import { SeloStatus } from '@/components/visual';
 import { useAuth } from '@/context/AuthContext';
 import { watchPedidosPrestador } from '@/lib/api';
 import { ganhoPrestador } from '@/lib/comissao';
-import { ativo, hora } from '@/lib/format';
+import { ativo } from '@/lib/format';
 import { useWatch } from '@/lib/hooks';
 
 const mesmoDia = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
@@ -131,37 +130,6 @@ export default function InicioPrestador() {
           )}
         </Secao>
 
-        {hoje.length > 0 && (
-          <Secao titulo="Hoje">
-            <View style={{ backgroundColor: '#fff', borderRadius: raio.g, borderWidth: 1, borderColor: cores.borda, overflow: 'hidden' }}>
-              {hoje.map((p, i) => (
-                <Pressable
-                  key={p.id}
-                  onPress={() => router.push(`/pedido/${p.id}`)}
-                  style={({ pressed }) => ({
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 12,
-                    padding: 12,
-                    borderTopWidth: i ? 1 : 0,
-                    borderTopColor: cores.borda,
-                    backgroundColor: pressed ? cores.fundo : '#fff',
-                  })}>
-                  <Text style={{ width: 48, fontWeight: '800', color: cores.primaria }}>{hora(p.agendadoPara)}</Text>
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ fontWeight: '700', color: cores.texto }} numberOfLines={1}>
-                      {tituloPedido(p)}
-                    </Text>
-                    <Text style={{ fontSize: 12, color: cores.textoSuave }} numberOfLines={1}>
-                      {p.bairro}
-                    </Text>
-                  </View>
-                  <SeloStatus status={p.status} />
-                </Pressable>
-              ))}
-            </View>
-          </Secao>
-        )}
 
         <CartaoGanhos mes={ganhoMes} total={ganhoTotal} servicos={concluidos.length} />
 

@@ -4,7 +4,11 @@ import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/context/AuthContext';
+import { agendamentoAtivo, watchAgendamentosLoja } from '@/lib/agendamentos';
+import { watchPedidosLoja } from '@/lib/api';
 import { naoLida, watchConversas } from '@/lib/chat';
+import { statusFinais } from '@/lib/format';
+import { ehNovo, useAgendaVistaEm } from '@/lib/novidades-loja';
 import { useWatch } from '@/lib/hooks';
 import type { Papel } from '@/lib/types';
 
@@ -19,7 +23,7 @@ interface Item {
   secoes: string[];
 }
 
-const ITENS: Record<Exclude<Papel, 'petshop'>, Item[]> = {
+const ITENS: Record<Papel, Item[]> = {
   tutor: [
     { rota: '/tutor', titulo: 'Início', icone: 'home-outline', iconeAtivo: 'home', secoes: ['/solicitar', '/petshop', '/prestador-perfil', '/avaliacoes'] },
     { rota: '/tutor/servicos', titulo: 'Serviços', icone: 'paw-outline', iconeAtivo: 'paw', secoes: ['/pedido'] },
@@ -34,6 +38,12 @@ const ITENS: Record<Exclude<Papel, 'petshop'>, Item[]> = {
     { rota: '/prestador/historico', titulo: 'Histórico', icone: 'time-outline', iconeAtivo: 'time', secoes: ['/avaliacoes'] },
     { rota: '/prestador/perfil', titulo: 'Perfil', icone: 'person-outline', iconeAtivo: 'person', secoes: ['/meus-dados', '/documentos', '/prestador-perfil', '/admin'] },
   ],
+  petshop: [
+    { rota: '/loja', titulo: 'Início', icone: 'home-outline', iconeAtivo: 'home', secoes: [] },
+    { rota: '/loja-agenda', titulo: 'Agenda', icone: 'calendar-outline', iconeAtivo: 'calendar', secoes: ['/loja-pedido', '/agendamento-loja'] },
+    { rota: '/loja-dados', titulo: 'Minha loja', icone: 'storefront-outline', iconeAtivo: 'storefront', secoes: ['/petshop'] },
+    { rota: '/loja-conta', titulo: 'Conta', icone: 'person-outline', iconeAtivo: 'person', secoes: ['/notificacoes', '/suporte', '/configuracoes', '/termos', '/ajuda'] },
+  ],
 };
 
 /** Telas sem menu: entrada, login e cadastro inicial. */
@@ -42,7 +52,7 @@ const SEM_MENU = ['/', '/login', '/cadastro', '/papel'];
 export function useMostrarMenu() {
   const { user, perfil, loading } = useAuth();
   const caminho = usePathname();
-  return !loading && !!user && !!perfil?.papel && perfil.papel !== 'petshop' && !!perfil.onboarded && !SEM_MENU.includes(caminho);
+  return !loading && !!user && !!perfil?.papel && !!perfil.onboarded && !SEM_MENU.includes(caminho);
 }
 
 function ativo(item: Item, caminho: string, itens: Item[]) {
@@ -59,9 +69,17 @@ export function MenuInferior() {
   const baixo = useSafeAreaInsets().bottom;
   const conversas = useWatch(watchConversas, user ? [user.uid] : null);
   const naoLidas = user ? (conversas ?? []).filter((c) => naoLida(c, user.uid)).length : 0;
-  // Pet shop tem só a tela Minha loja (sem menu inferior).
-  if (!perfil?.papel || perfil.papel === 'petshop') return null;
+  // Pet shop: bolinha na Agenda com os agendamentos que chegaram desde a última visita.
+  const ehLoja = perfil?.papel === 'petshop';
+  const pedidosLoja = useWatch(watchPedidosLoja, ehLoja && user ? [user.uid] : null);
+  const levados = useWatch(watchAgendamentosLoja, ehLoja && user ? [user.uid] : null);
+  const vistaEm = useAgendaVistaEm(ehLoja ? user?.uid : undefined);
+  const novosLoja =
+    (pedidosLoja ?? []).filter((p) => !statusFinais.includes(p.status) && ehNovo(p.tempos.aguardando, vistaEm)).length +
+    (levados ?? []).filter((a) => agendamentoAtivo(a) && ehNovo(a.criadoEm, vistaEm)).length;
+  if (!perfil?.papel) return null;
   const itens = ITENS[perfil.papel];
+  const contador = (rota: string) => (rota === '/conversas' ? naoLidas : rota === '/loja-agenda' ? novosLoja : 0);
 
   return (
     <View
@@ -75,7 +93,8 @@ export function MenuInferior() {
       }}>
       {itens.map((item) => {
         const sel = ativo(item, caminho, itens);
-        const cor = sel ? cores.primaria : cores.textoSuave;
+        const cor = sel ? (ehLoja ? cores.azul : cores.primaria) : cores.textoSuave;
+        const n = contador(item.rota);
         return (
           <Pressable
             key={item.rota}
@@ -86,7 +105,7 @@ export function MenuInferior() {
             style={({ pressed }) => ({ flex: 1, alignItems: 'center', gap: 2, paddingVertical: 4, opacity: pressed ? 0.6 : 1 })}>
             <View>
               <Ionicons name={sel ? item.iconeAtivo : item.icone} size={24} color={cor} />
-              {item.rota === '/conversas' && naoLidas > 0 && (
+              {n > 0 && (
                 <View
                   style={{
                     position: 'absolute',
@@ -102,7 +121,7 @@ export function MenuInferior() {
                     borderWidth: 2,
                     borderColor: '#fff',
                   }}>
-                  <Text style={{ color: '#fff', fontSize: 10, fontWeight: '800' }}>{naoLidas > 9 ? '9+' : naoLidas}</Text>
+                  <Text style={{ color: '#fff', fontSize: 10, fontWeight: '800' }}>{n > 9 ? '9+' : n}</Text>
                 </View>
               )}
             </View>

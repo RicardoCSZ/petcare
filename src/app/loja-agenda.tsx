@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { ACAO_LOJA, ESPECIE, PORTE, seloLoja } from '@/components/agendamento-loja';
+import { ContatoTutor } from '@/components/contato-tutor';
 import { Abas, Avatar, Botao, Carregando, Selo, Tela, Texto, cores, raio } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
 import { PROXIMA_ETAPA_LOJA, agendamentoAtivo, mudarAgendamento, servicosDoAgendamento, statusAgendamentoLabel, watchAgendamentosLoja } from '@/lib/agendamentos';
@@ -11,11 +12,12 @@ import { mudarStatus, watchPedidosLoja } from '@/lib/api';
 import { brl, emojiServico, hora, nomeServico, servicosDoPedido, statusFinais } from '@/lib/format';
 import { useWatch } from '@/lib/hooks';
 import { ehNovo, marcarAgendaVista, useAgendaVistaEm } from '@/lib/novidades-loja';
+import { watchMinhaLoja } from '@/lib/lojas';
 import { notify } from '@/lib/notify';
 import { formatarPlaca } from '@/lib/verificacao';
-import type { AgendamentoLoja, Pedido } from '@/lib/types';
+import type { Agenda, AgendamentoLoja, Pedido } from '@/lib/types';
 
-type Aba = 'proximos' | 'historico';
+type Aba = 'proximos' | 'dia' | 'historico';
 
 const inicioDoDia = (ms: number) => {
   const d = new Date(ms);
@@ -40,6 +42,9 @@ export default function AgendaLoja() {
   const levados = useWatch(watchAgendamentosLoja, user ? [user.uid] : null);
   const [aba, setAba] = useState<Aba>('proximos');
   const [hoje] = useState(() => inicioDoDia(Date.now()));
+  const loja = useWatch(watchMinhaLoja, user ? [user.uid] : null);
+  // Linha do tempo: dias a partir de hoje (0 = hoje).
+  const [dia, setDia] = useState(0);
   // Enquanto a agenda está aberta, os que chegaram desde a última visita aparecem como novos;
   // ao sair, tudo conta como visto (some a bolinha vermelha do painel).
   const vistaEm = useAgendaVistaEm(user?.uid);
@@ -81,12 +86,23 @@ export default function AgendaLoja() {
       <Abas
         opcoes={[
           { valor: 'proximos', rotulo: `Próximos (${ativos.length})` },
+          { valor: 'dia', rotulo: 'Por hora' },
           { valor: 'historico', rotulo: 'Histórico' },
         ]}
         valor={aba}
         onChange={setAba}
       />
-      {grupos.length === 0 && (
+      {aba === 'dia' && (
+        <LinhaDoTempo
+          itens={itens.map((i) => ({ item: i, quando: quando(i) }))}
+          semana={loja?.semana}
+          inicio={new Date(new Date(hoje).getFullYear(), new Date(hoje).getMonth(), new Date(hoje).getDate() + dia).getTime()}
+          rotulo={rotuloDia(new Date(new Date(hoje).getFullYear(), new Date(hoje).getMonth(), new Date(hoje).getDate() + dia).getTime(), hoje)}
+          onDia={(d) => setDia((x) => Math.max(0, x + d))}
+          podeVoltar={dia > 0}
+        />
+      )}
+      {aba !== 'dia' && grupos.length === 0 && (
         <View style={{ alignItems: 'center', gap: 8, paddingVertical: 32 }}>
           <Ionicons name={aba === 'proximos' ? 'calendar-outline' : 'time-outline'} size={40} color={cores.textoSuave} />
           <Texto suave centro>
@@ -96,7 +112,7 @@ export default function AgendaLoja() {
           </Texto>
         </View>
       )}
-      {grupos.map((g) => (
+      {aba !== 'dia' && grupos.map((g) => (
         <View key={g.dia} style={{ gap: 10 }}>
           <Text style={{ fontSize: 13, fontWeight: '800', color: cores.textoSuave, textTransform: 'uppercase', letterSpacing: 0.5 }}>{g.dia}</Text>
           {g.itens.map((i) =>
@@ -269,6 +285,7 @@ function CartaoLevado({ agendamento: a, novo }: { agendamento: AgendamentoLoja; 
         </View>
         <Info icone="person-outline" texto={`Tutor: ${a.tutorNome.split(' ')[0]}`} />
         {a.observacoes ? <Info icone="chatbox-ellipses-outline" texto={a.observacoes} /> : null}
+        {!encerrado && <ContatoTutor agendamentoId={a.id} tutorNome={a.tutorNome} petNome={pet.nome} />}
         {proxima && (
           <View style={{ marginTop: 4 }}>
             <Botao titulo={proxima.titulo} carregando={ocupado} onPress={avancar} />
@@ -295,5 +312,132 @@ function FaixaNovo() {
       <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: cores.perigo }} />
       <Text style={{ color: cores.perigo, fontWeight: '800', fontSize: 12 }}>NOVO AGENDAMENTO</Text>
     </View>
+  );
+}
+
+type ItemDia = { item: { tipo: 'pedido'; p: Pedido } | { tipo: 'levado'; a: AgendamentoLoja }; quando: number };
+
+const minutosDe = (hhmm: string) => {
+  const [h, m] = hhmm.split(':').map(Number);
+  return h * 60 + (m || 0);
+};
+
+/**
+ * Agenda do dia por hora: do horário de abertura ao de fechamento (ou 8h–18h sem horário),
+ * com os pets em cada hora e as horas livres à vista, para encaixar atendimentos.
+ */
+function LinhaDoTempo({
+  itens,
+  semana,
+  inicio,
+  rotulo,
+  onDia,
+  podeVoltar,
+}: {
+  itens: ItemDia[];
+  semana?: Agenda['semana'];
+  inicio: number;
+  rotulo: string;
+  onDia: (d: number) => void;
+  podeVoltar: boolean;
+}) {
+  const fim = inicio + 86_400_000;
+  const doDia = itens
+    .filter((i) => i.quando >= inicio && i.quando < fim && (i.item.tipo === 'pedido' ? i.item.p.status !== 'cancelado' && i.item.p.status !== 'recusado' && i.item.p.status !== 'expirado' : i.item.a.status !== 'cancelado'))
+    .sort((x, y) => x.quando - y.quando);
+  const f = semana?.[String(new Date(inicio).getDay()) as keyof Agenda['semana']];
+  const horasItens = doDia.map((i) => new Date(i.quando).getHours());
+  const h0 = Math.min(f ? Math.floor(minutosDe(f.inicio) / 60) : 8, ...horasItens);
+  const h1 = Math.max(f ? Math.ceil(minutosDe(f.fim) / 60) : 18, ...horasItens.map((h) => h + 1));
+  const horas = Array.from({ length: Math.max(0, h1 - h0) }, (_, k) => h0 + k);
+  const livres = horas.filter((h) => !horasItens.includes(h)).length;
+
+  return (
+    <View style={{ gap: 10 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Pressable
+          onPress={() => onDia(-1)}
+          disabled={!podeVoltar}
+          accessibilityRole="button"
+          accessibilityLabel="Dia anterior"
+          style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: '#fff', borderWidth: 1, borderColor: cores.borda, alignItems: 'center', justifyContent: 'center', opacity: podeVoltar ? 1 : 0.35 }}>
+          <Ionicons name="chevron-back" size={20} color={cores.texto} />
+        </Pressable>
+        <View style={{ flex: 1, alignItems: 'center' }}>
+          <Text style={{ fontWeight: '800', fontSize: 16, color: cores.texto }}>{rotulo}</Text>
+          <Text style={{ fontSize: 12, color: cores.textoSuave }}>
+            {f ? `${f.inicio} às ${f.fim} · ` : ''}
+            {doDia.length} pet{doDia.length === 1 ? '' : 's'} · {livres} hora{livres === 1 ? '' : 's'} livre{livres === 1 ? '' : 's'}
+          </Text>
+        </View>
+        <Pressable
+          onPress={() => onDia(1)}
+          accessibilityRole="button"
+          accessibilityLabel="Próximo dia"
+          style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: '#fff', borderWidth: 1, borderColor: cores.borda, alignItems: 'center', justifyContent: 'center' }}>
+          <Ionicons name="chevron-forward" size={20} color={cores.texto} />
+        </Pressable>
+      </View>
+
+      {!f && doDia.length === 0 ? (
+        <View style={{ alignItems: 'center', gap: 6, paddingVertical: 28 }}>
+          <Ionicons name="moon-outline" size={34} color={cores.textoSuave} />
+          <Texto suave centro>
+            A loja não abre neste dia.
+          </Texto>
+        </View>
+      ) : (
+        <View style={{ backgroundColor: '#fff', borderRadius: raio.g, borderWidth: 1, borderColor: cores.borda, overflow: 'hidden' }}>
+          {horas.map((h, k) => {
+            const naHora = doDia.filter((i) => new Date(i.quando).getHours() === h);
+            return (
+              <View key={h} style={{ flexDirection: 'row', minHeight: 56, borderTopWidth: k ? 1 : 0, borderTopColor: cores.borda }}>
+                <View style={{ width: 58, paddingTop: 10, alignItems: 'center', backgroundColor: cores.fundo }}>
+                  <Text style={{ fontSize: 13, fontWeight: '700', color: naHora.length ? cores.texto : cores.textoSuave }}>{String(h).padStart(2, '0')}:00</Text>
+                </View>
+                <View style={{ flex: 1, padding: 8, gap: 6, justifyContent: 'center' }}>
+                  {naHora.length === 0 ? (
+                    <View style={{ borderWidth: 1, borderStyle: 'dashed', borderColor: cores.borda, borderRadius: raio.m, paddingVertical: 8, alignItems: 'center' }}>
+                      <Text style={{ fontSize: 12, color: cores.textoSuave }}>Livre</Text>
+                    </View>
+                  ) : (
+                    naHora.map(({ item, quando }) => <BlocoHora key={item.tipo === 'pedido' ? item.p.id : item.a.id} item={item} quando={quando} />)
+                  )}
+                </View>
+              </View>
+            );
+          })}
+        </View>
+      )}
+    </View>
+  );
+}
+
+function BlocoHora({ item, quando }: ItemDia) {
+  const pet = item.tipo === 'pedido' ? item.p.pet : item.a.pet;
+  const servicos = item.tipo === 'pedido' ? servicosDoPedido(item.p).map((s) => nomeServico(s, item.p.nomesServicos)) : servicosDoAgendamento(item.a).map((s) => nomeServico(s, item.a.nomesServicos));
+  const selo =
+    item.tipo === 'pedido'
+      ? seloLoja(item.p)
+      : { texto: statusAgendamentoLabel[item.a.status], cor: item.a.status === 'concluido' ? cores.textoSuave : cores.azul, fundo: item.a.status === 'concluido' ? cores.fundo : cores.azulClaro };
+  const abrir = () =>
+    router.push(item.tipo === 'pedido' ? { pathname: '/loja-pedido/[id]', params: { id: item.p.id } } : { pathname: '/agendamento-loja/[id]', params: { id: item.a.id } });
+  return (
+    <Pressable
+      onPress={abrir}
+      accessibilityRole="button"
+      accessibilityLabel={`${pet.nome}, ${new Date(quando).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}, ${selo.texto}`}
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: cores.azulClaro, borderLeftWidth: 4, borderLeftColor: cores.azul, borderRadius: 0, padding: 8, opacity: pressed ? 0.7 : 1 })}>
+      <Avatar foto={pet.foto} nome={pet.nome} tamanho={34} icone="paw" />
+      <View style={{ flex: 1 }}>
+        <Text style={{ fontWeight: '800', color: cores.texto }} numberOfLines={1}>
+          {new Date(quando).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} · {pet.nome}
+        </Text>
+        <Text style={{ fontSize: 12, color: cores.textoSuave }} numberOfLines={1}>
+          {servicos.join(' + ')} · {item.tipo === 'pedido' ? 'motorista' : 'tutor traz'}
+        </Text>
+      </View>
+      <Selo texto={selo.texto} cor={selo.cor} fundo={selo.fundo} />
+    </Pressable>
   );
 }

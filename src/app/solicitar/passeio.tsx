@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { BannerServico } from '@/components/banner-servico';
 import { FormSolicitacao } from '@/components/form-solicitacao';
 import { SeletorDuracao } from '@/components/seletor-duracao';
-import { Texto } from '@/components/ui';
 import { lerModelo } from '@/lib/repetir';
 
 /** Tela 6 — Solicitar passeio. */
@@ -16,10 +15,17 @@ export default function SolicitarPasseio() {
       recorrente
       extra={<SeletorDuracao valor={duracao} onChange={setDuracao} />}
       topo={
-        <>
-          <Texto suave>Passeadores avaliados, perto de você, com GPS ao vivo durante o passeio.</Texto>
-          <BannerServico tipo="passeio" />
-        </>
+        <BannerServico
+          tipo="passeio"
+          titulo="Passeio"
+          descricao="Passeadores avaliados, perto de você, com GPS ao vivo."
+          itens={[
+            { icone: 'navigate-outline', titulo: 'Trajeto ao vivo no mapa' },
+            { icone: 'camera-outline', titulo: 'Fotos do passeio' },
+            { icone: 'log-in-outline', titulo: 'Check-in e check-out' },
+            { icone: 'shield-checkmark-outline', titulo: 'Passeador verificado' },
+          ]}
+        />
       }
     />
   );

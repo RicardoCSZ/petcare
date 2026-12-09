@@ -144,6 +144,7 @@ export function Botao({
   desabilitado,
   carregando,
   icone,
+  cor = cores.primaria,
 }: {
   titulo: string;
   onPress: () => void;
@@ -151,10 +152,12 @@ export function Botao({
   desabilitado?: boolean;
   carregando?: boolean;
   icone?: ReactNode;
+  /** Cor de primario/secundario (ex.: a cor do serviço). */
+  cor?: string;
 }) {
   const estilos = {
-    primario: { bg: cores.primaria, fg: '#fff', borda: cores.primaria },
-    secundario: { bg: '#fff', fg: cores.primaria, borda: cores.primaria },
+    primario: { bg: cor, fg: '#fff', borda: cor },
+    secundario: { bg: '#fff', fg: cor, borda: cor },
     perigo: { bg: cores.perigo, fg: '#fff', borda: cores.perigo },
     perigoContorno: { bg: '#fff', fg: cores.perigo, borda: cores.perigo },
     claro: { bg: '#fff', fg: cores.texto, borda: cores.borda },

@@ -83,7 +83,7 @@ export default function SolicitarPetShop() {
     return (
       <FormSolicitacao
         tipo="transporte"
-        petShop={{ id: escolhido.id, servicos, preco, semana: escolhido.semana, horario: escolhido.horario }}
+        petShop={{ id: escolhido.id, servicos, preco, semana: escolhido.semana, horario: escolhido.horario, pausadoAte: escolhido.pausadoAte, pausaMotivo: escolhido.pausaMotivo }}
         topo={resumoLoja}
       />
     );

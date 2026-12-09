@@ -62,7 +62,7 @@ function Navegacao() {
                 titulo={typeof options.title === 'string' ? options.title : ''}
                 tituloCustom={typeof options.headerTitle === 'function' ? (options.headerTitle as never) : undefined}
                 direita={options.headerRight as never}
-                onVoltar={back ? navigation.goBack : undefined}
+                onVoltar={back && options.headerBackVisible !== false ? navigation.goBack : undefined}
               />
             ),
             contentStyle: { backgroundColor: cores.fundo },
@@ -111,8 +111,11 @@ function Navegacao() {
           <Stack.Screen name="suporte/index" options={{ title: 'Fale com a gente' }} />
           <Stack.Screen name="suporte/[id]" options={{ title: 'Chamado' }} />
           <Stack.Screen name="admin-suporte" options={{ title: 'Fila do suporte' }} />
-          <Stack.Screen name="loja" options={{ title: 'Minha loja' }} />
-          <Stack.Screen name="loja-agenda" options={{ title: 'Agenda da loja' }} />
+          {/* Abas do pet shop (menu inferior): sem voltar nem animação entre elas. */}
+          <Stack.Screen name="loja" options={{ title: 'Início', headerBackVisible: false, animation: 'none', gestureEnabled: false }} />
+          <Stack.Screen name="loja-agenda" options={{ title: 'Agenda', headerBackVisible: false, animation: 'none', gestureEnabled: false }} />
+          <Stack.Screen name="loja-dados" options={{ title: 'Minha loja', headerBackVisible: false, animation: 'none', gestureEnabled: false }} />
+          <Stack.Screen name="loja-conta" options={{ title: 'Conta', headerBackVisible: false, animation: 'none', gestureEnabled: false }} />
           <Stack.Screen name="loja-pedido/[id]" options={{ title: 'Agendamento' }} />
           <Stack.Screen name="agendamento-loja/[id]" options={{ title: 'Agendamento no pet shop' }} />
           <Stack.Screen name="admin-lojas" options={{ title: 'Lojas para aprovar' }} />

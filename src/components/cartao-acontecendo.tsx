@@ -162,7 +162,8 @@ export function CartaoAcontecendo({ pedido, visao = 'tutor', somenteLeitura = fa
     router.push(noDiario ? { pathname: '/diario/[id]', params: { id: pedido.id } } : `/pedido/${pedido.id}`);
 
   return (
-    <View style={{ backgroundColor: '#fff', borderRadius: raio.xg, borderWidth: 1, borderColor: cores.borda, padding: 16, gap: 14 }}>
+    // Borda e botões na cor do serviço: roxo na hospedagem, marrom no passeio, azul no transporte.
+    <View style={{ backgroundColor: '#fff', borderRadius: raio.xg, borderWidth: 2, borderColor: v.cor, padding: 16, gap: 14 }}>
       {/* Só o topo abre o pedido: botão dentro de botão não é válido (e o leitor de tela não alcança os de dentro). */}
       <Pressable
         onPress={() => router.push(`/pedido/${pedido.id}`)}
@@ -199,9 +200,14 @@ export function CartaoAcontecendo({ pedido, visao = 'tutor', somenteLeitura = fa
         </View>
 
         {/* O que está acontecendo */}
-        <View style={{ backgroundColor: v.claro, borderRadius: raio.m, padding: 12, gap: 2 }}>
-          <Text style={{ fontWeight: '800', color: cores.texto, fontSize: 15 }}>{frase}</Text>
-          <Text style={{ color: cores.textoSuave, fontSize: 13 }}>{complemento}</Text>
+        <View style={{ backgroundColor: v.claro, borderRadius: raio.m, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: v.cor, alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name={v.icone} size={18} color="#fff" />
+          </View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={{ fontWeight: '800', color: cores.texto, fontSize: 15 }}>{frase}</Text>
+            <Text style={{ color: cores.textoSuave, fontSize: 13 }}>{complemento}</Text>
+          </View>
         </View>
 
         {/* Quando */}
@@ -223,7 +229,7 @@ export function CartaoAcontecendo({ pedido, visao = 'tutor', somenteLeitura = fa
         <AvatarOnline uid={souPrestador ? pedido.tutorId : pedido.prestadorId} foto={outro?.foto} nome={nomeOutro} tamanho={50} />
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={{ fontWeight: '700', color: cores.texto, fontSize: 15 }} numberOfLines={1}>
-            {nomeOutro} {!souPrestador && outro?.verificado ? <Ionicons name="shield-checkmark" size={14} color={cores.primaria} /> : null}
+            {nomeOutro} {!souPrestador && outro?.verificado ? <Ionicons name="shield-checkmark" size={14} color={v.cor} /> : null}
           </Text>
           {souPrestador ? (
             <Text style={{ color: cores.textoSuave, fontSize: 13 }} numberOfLines={1}>
@@ -239,8 +245,8 @@ export function CartaoAcontecendo({ pedido, visao = 'tutor', somenteLeitura = fa
             accessibilityRole="button"
             accessibilityLabel={`Ligar para ${nomeOutro}`}
             hitSlop={6}
-            style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: cores.primariaClara, alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name="call" size={18} color={cores.primaria} />
+            style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: v.claro, alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name="call" size={18} color={v.cor} />
           </Pressable>
         ) : null}
       </View>
@@ -260,14 +266,14 @@ export function CartaoAcontecendo({ pedido, visao = 'tutor', somenteLeitura = fa
           <Text style={{ flex: 1, color: cores.texto, fontSize: 14 }} numberOfLines={2}>
             {privado!.endereco}
           </Text>
-          <Text style={{ color: cores.primaria, fontWeight: '700', fontSize: 13 }}>Abrir mapa</Text>
+          <Text style={{ color: v.cor, fontWeight: '700', fontSize: 13 }}>Abrir mapa</Text>
         </Pressable>
       )}
 
       {numeros.length > 0 && (
         <View style={{ flexDirection: 'row', gap: 8 }}>
           {numeros.map((n) => (
-            <View key={n.rotulo} style={{ flex: 1, backgroundColor: cores.fundo, borderRadius: raio.m, padding: 10, alignItems: 'center', gap: 2 }}>
+            <View key={n.rotulo} style={{ flex: 1, backgroundColor: v.claro, borderRadius: raio.m, padding: 10, alignItems: 'center', gap: 2 }}>
               <Ionicons name={n.icone} size={16} color={v.cor} />
               <Text style={{ fontWeight: '800', color: cores.texto, fontSize: 15 }} numberOfLines={1}>
                 {n.valor}
@@ -318,14 +324,15 @@ export function CartaoAcontecendo({ pedido, visao = 'tutor', somenteLeitura = fa
             <Botao
               titulo="Conversar"
               variante="secundario"
+              cor={v.cor}
               carregando={abrindo}
-              icone={<Ionicons name="chatbubbles-outline" size={18} color={cores.primaria} />}
+              icone={<Ionicons name="chatbubbles-outline" size={18} color={v.cor} />}
               onPress={conversar}
             />
           </View>
         )}
         <View style={{ flex: 1 }}>
-          <Botao titulo={acompanhar} onPress={abrir} />
+          <Botao titulo={acompanhar} cor={v.cor} onPress={abrir} />
         </View>
       </View>
     </View>

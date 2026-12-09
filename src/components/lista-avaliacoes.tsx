@@ -6,7 +6,7 @@ import { Avatar, Estrelas, cores } from './ui';
 
 const dataCurta = (r: Pick<Review, 'criadoEm'>) => r.criadoEm?.toDate().toLocaleDateString('pt-BR') ?? '';
 
-export function ItemAvaliacao({ r }: { r: Pick<Review, 'tutorNome' | 'nota' | 'comentario' | 'criadoEm'> }) {
+export function ItemAvaliacao({ r }: { r: Pick<Review, 'tutorNome' | 'nota' | 'comentario' | 'criadoEm'> & { resposta?: string } }) {
   return (
     <View style={{ flexDirection: 'row', gap: 10, paddingVertical: 10 }}>
       <Avatar nome={r.tutorNome} tamanho={40} />
@@ -17,6 +17,12 @@ export function ItemAvaliacao({ r }: { r: Pick<Review, 'tutorNome' | 'nota' | 'c
         </View>
         {r.comentario ? <Text style={{ color: cores.texto, fontSize: 14 }}>{r.comentario}</Text> : null}
         <Text style={{ color: cores.textoSuave, fontSize: 12 }}>{dataCurta(r)}</Text>
+        {r.resposta ? (
+          <View style={{ marginTop: 6, backgroundColor: cores.fundo, borderRadius: 10, padding: 10, gap: 2 }}>
+            <Text style={{ fontSize: 12, fontWeight: '700', color: cores.textoSuave }}>Resposta da loja</Text>
+            <Text style={{ fontSize: 13, color: cores.texto, lineHeight: 18 }}>{r.resposta}</Text>
+          </View>
+        ) : null}
       </View>
     </View>
   );

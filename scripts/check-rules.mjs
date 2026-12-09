@@ -811,6 +811,9 @@ await mustFail('agendamento na loja no passado', () => setDoc(doc(collection(db,
 await mustFail('agendamento já em andamento', () => setDoc(doc(collection(db, 'agendamentosLoja')), agendamento({ status: 'no_petshop' })));
 await mustFail('agendamento com nome de serviço trocado', () => setDoc(doc(collection(db, 'agendamentosLoja')), agendamento({ nomesServicos: { p1: 'Spa' } })));
 await mustPass('tutora agenda direto na loja (leva o pet)', () => setDoc(agRef, agendamento()));
+const contatoAg = doc(db, 'agendamentosLoja', agRef.id, 'privado', 'contato');
+await mustFail('telefone do agendamento em nome de outro', () => setDoc(contatoAg, { tutorId: joao, telefone: '44999990000' }));
+await mustPass('tutora deixa o telefone para a loja', () => setDoc(contatoAg, { tutorId: maria, telefone: '44999990000' }));
 const agEtapa = (status, extra = {}) => ({ status, [`tempos.${status}`]: serverTimestamp(), ...extra });
 await mustFail('tutora marca que o pet chegou', () => updateDoc(agRef, agEtapa('no_petshop')));
 await logout();
@@ -820,6 +823,23 @@ await logout();
 await login(demo('loja'));
 const agLoja = doc(db, 'agendamentosLoja', agRef.id);
 await mustPass('loja lê o agendamento', () => getDoc(agLoja));
+await mustPass('loja lê o telefone do tutor (agendamento ativo)', () => getDoc(doc(db, 'agendamentosLoja', agRef.id, 'privado', 'contato')));
+// Pausa da agenda: nada para antes do fim da pausa.
+await mustPass('loja pausa a agenda por 3 dias', () =>
+  updateDoc(lojaRef, { pausadoAte: Timestamp.fromMillis(Date.now() + 3 * 86_400_000), pausaMotivo: 'Feriado' }),
+);
+await logout();
+await login(demo('maria'));
+await mustFail('tutora agenda durante a pausa', () => setDoc(doc(collection(db, 'agendamentosLoja')), agendamento()));
+await mustPass('tutora agenda depois da pausa', async () => {
+  const r = doc(collection(db, 'agendamentosLoja'));
+  await setDoc(r, agendamento({ agendadoPara: Timestamp.fromMillis(Date.now() + 4 * 86_400_000) }));
+  await updateDoc(r, agEtapa('cancelado', { canceladoPor: 'tutor' }));
+});
+await logout();
+await login(demo('loja'));
+await mustFail('pausa com data inválida', () => updateDoc(lojaRef, { pausadoAte: 'amanhã' }));
+await mustPass('loja reabre a agenda', () => updateDoc(lojaRef, { pausadoAte: null, pausaMotivo: '' }));
 await mustFail('loja pula para concluído', () => updateDoc(agLoja, agEtapa('concluido')));
 await mustPass('loja marca que o pet chegou', () => updateDoc(agLoja, agEtapa('no_petshop')));
 await mustPass('loja inicia o serviço', () => updateDoc(agLoja, agEtapa('servico_iniciado')));
@@ -927,6 +947,12 @@ if (idLoja) {
   await login(demo('loja'));
   await mustFail('dono muda a própria nota', () => updateDoc(doc(db, 'petShops', lojaUid), { avaliacao: 5 }));
   await mustFail('dono apaga avaliação ruim', () => deleteDoc(doc(db, 'avaliacoesLoja', idLoja)));
+  await mustFail('dono muda a nota ao responder', () => updateDoc(doc(db, 'avaliacoesLoja', idLoja), { nota: 5, resposta: 'Obrigado!', respondidoEm: serverTimestamp() }));
+  await mustPass('dono responde a avaliação', () => updateDoc(doc(db, 'avaliacoesLoja', idLoja), { resposta: 'Obrigado pela visita!', respondidoEm: serverTimestamp() }));
+  await mustPass('dono apaga a resposta', () => updateDoc(doc(db, 'avaliacoesLoja', idLoja), { resposta: deleteField(), respondidoEm: deleteField() }));
+  await logout();
+  await login(demo('joao'));
+  await mustFail('outro usuário responde pela loja', () => updateDoc(doc(db, 'avaliacoesLoja', idLoja), { resposta: 'Fake', respondidoEm: serverTimestamp() }));
   await logout();
   await login(demo('admin'));
   await deleteDoc(doc(db, 'avaliacoesLoja', idLoja)).catch(() => {});

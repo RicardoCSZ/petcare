@@ -187,6 +187,10 @@ export interface PetShop {
   horario?: string;
   /** Dias e horários de funcionamento (mesmo formato da agenda do prestador). */
   semana?: Agenda['semana'];
+  /** Agenda pausada (feriado, lotação): nada novo para antes deste momento. null = aberta. */
+  pausadoAte?: Timestamp | null;
+  /** Motivo mostrado ao tutor, ex.: "Feriado". */
+  pausaMotivo?: string;
   criadoEm?: Timestamp;
 }
 
@@ -309,6 +313,9 @@ export interface AvaliacaoLoja {
   nota: number;
   comentario: string;
   criadoEm?: Timestamp;
+  /** Resposta pública da loja. */
+  resposta?: string;
+  respondidoEm?: Timestamp;
 }
 
 /** reviews/{pedidoId} */

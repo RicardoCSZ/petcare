@@ -5,6 +5,7 @@ import { Text, View } from 'react-native';
 
 import { useAuth } from '@/context/AuthContext';
 import { lojaFechadaEm } from '@/lib/agenda';
+import { lojaPausadaEm } from '@/lib/lojas';
 import { watchPrestadores } from '@/lib/api';
 import { brl, diariasDe, orcamento, servicoAceitaVariosPets, textoDiarias } from '@/lib/format';
 import { useWatch } from '@/lib/hooks';
@@ -13,7 +14,7 @@ import { SEMANAS_PADRAO, datasDaSerie } from '@/lib/serie';
 
 import { SeletorRecorrencia, type Recorrencia } from './seletor-recorrencia';
 import { lerModelo, proximoNoHorario } from '@/lib/repetir';
-import type { Agenda, Entrega, ServicoPetShop, TipoServico } from '@/lib/types';
+import type { Agenda, Entrega, PetShop, ServicoPetShop, TipoServico } from '@/lib/types';
 
 import { CampoEndereco, SeletorDataHora, SeletorPet } from './seletores';
 import { Botao, Campo, Carregando, Erro, Tela, Texto, cores } from './ui';
@@ -48,7 +49,7 @@ function Formulario({
   topo?: ReactNode;
   /** Campos específicos do serviço (ex.: duração do passeio). */
   extra?: ReactNode;
-  petShop?: { id: string; servicos: ServicoPetShop[]; preco: number; semana?: Agenda['semana']; horario?: string };
+  petShop?: { id: string; servicos: ServicoPetShop[]; preco: number; semana?: Agenda['semana']; horario?: string; pausadoAte?: PetShop['pausadoAte']; pausaMotivo?: string };
   /** Pet sitter: rotina da visita (checklist do diário). */
   rotina?: string[];
   /** Hospedagem: quem leva o pet. "tutor" dispensa o endereço do tutor. */
@@ -78,7 +79,7 @@ function Formulario({
     if (!petId) return setErro('Escolha o pet.');
     if (!quando) return setErro('Escolha data e horário.');
     // Pet shop fechado no horário: o pet chegaria com a loja fechada.
-    const fechada = petShop ? lojaFechadaEm(petShop.semana, quando) : null;
+    const fechada = petShop ? (lojaPausadaEm(petShop, quando) ?? lojaFechadaEm(petShop.semana, quando)) : null;
     if (fechada) return setErro(`${fechada}${petShop?.horario ? ` Funcionamento: ${petShop.horario}.` : ''}`);
     if (entrega !== 'tutor' && !endereco.trim()) return setErro('Informe o endereço.');
     const datas = recorrente && repetir.ativa ? datasDaSerie(quando, [...repetir.dias, quando.getDay()], repetir.semanas) : undefined;
@@ -148,7 +149,9 @@ function Formulario({
           Pet shop aberto: {petShop.horario}. Agende para o pet chegar com a loja aberta.
         </Texto>
       ) : null}
-      {petShop && quando && lojaFechadaEm(petShop.semana, quando) ? <Erro>{lojaFechadaEm(petShop.semana, quando)}</Erro> : null}
+      {petShop && quando && (lojaPausadaEm(petShop, quando) ?? lojaFechadaEm(petShop.semana, quando)) ? (
+        <Erro>{lojaPausadaEm(petShop, quando) ?? lojaFechadaEm(petShop.semana, quando)}</Erro>
+      ) : null}
       {recorrente && <SeletorRecorrencia valor={repetir} onChange={setRepetir} inicio={quando} />}
       {entrega !== 'tutor' && <CampoEndereco valor={endereco} onChange={setEndereco} />}
       <Campo

@@ -1,4 +1,4 @@
-import { deleteField, doc, onSnapshot, query, collection, runTransaction, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore';
+import { Timestamp, deleteField, doc, onSnapshot, query, collection, runTransaction, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore';
 
 import { resumoAgenda } from './agenda';
 import { enderecoTexto, type Endereco } from './cep';
@@ -210,4 +210,35 @@ export function watchAvaliacoesLoja(petShopId: string, cb: (lista: AvaliacaoLoja
       ),
     () => cb([]),
   );
+}
+
+// ---------- Pausa da agenda ----------
+
+/**
+ * Pausa a agenda até `ate` (feriado, lotação): o tutor não agenda nada para antes disso
+ * (as regras conferem em agendamentosLoja e nos transportes). `null` reabre.
+ */
+export function pausarAgenda(lojaId: string, ate: Date | null, motivo = '') {
+  return updateDoc(doc(db, 'petShops', lojaId), {
+    pausadoAte: ate ? Timestamp.fromDate(ate) : null,
+    pausaMotivo: ate ? motivo.trim().slice(0, 80) : '',
+  });
+}
+
+/** A loja está pausada agora? (pausa que já passou não conta). */
+export const lojaPausada = (l: Pick<PetShop, 'pausadoAte'>, agora = Date.now()) => !!l.pausadoAte && l.pausadoAte.toMillis() > agora;
+
+/** Mensagem para quem tenta agendar num horário dentro da pausa; null se pode. */
+export function lojaPausadaEm(l: Pick<PetShop, 'pausadoAte' | 'pausaMotivo'>, quando: Date) {
+  if (!l.pausadoAte || quando.getTime() >= l.pausadoAte.toMillis()) return null;
+  const volta = l.pausadoAte.toDate().toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  return `${l.pausaMotivo ? `${l.pausaMotivo}: a` : 'A'} loja não está recebendo agendamentos antes de ${volta}.`;
+}
+
+// ---------- Resposta às avaliações ----------
+
+/** A loja responde (ou edita a resposta de) uma avaliação; texto vazio apaga a resposta. */
+export function responderAvaliacao(avaliacaoId: string, texto: string) {
+  const t = texto.trim().slice(0, 500);
+  return updateDoc(doc(db, 'avaliacoesLoja', avaliacaoId), t ? { resposta: t, respondidoEm: serverTimestamp() } : { resposta: deleteField(), respondidoEm: deleteField() });
 }

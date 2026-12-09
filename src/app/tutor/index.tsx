@@ -6,7 +6,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { CabecalhoInicio } from '@/components/cabecalho-inicio';
 import { CartaoAcontecendo } from '@/components/cartao-acontecendo';
-import { tituloPedido } from '@/components/cartao-pedido';
+import { CartaoPedido, tituloPedido } from '@/components/cartao-pedido';
 import { IconePasseioAnimado } from '@/components/icone-passeio';
 import { IconePetSitterAnimado } from '@/components/icone-petsitter';
 import { IconeTransporteAnimado } from '@/components/icone-transporte';
@@ -34,6 +34,13 @@ function emAndamento(p: Pedido, agora = Date.now()) {
   return agora <= fim + FOLGA_FIM_MS;
 }
 
+/** Ainda não começou: esperando o prestador responder ou já confirmado para mais tarde. */
+function aguardandoOuConfirmado(p: Pedido, agora = Date.now()) {
+  if (p.status !== 'aguardando' && p.status !== 'aceito') return false;
+  // Confirmado que já passou do fim previsto sem começar: some do início (fica em Serviços).
+  return agora <= fimDoServico(p.agendadoPara.toDate(), p.duracaoMin).getTime() + FOLGA_FIM_MS;
+}
+
 const servicos: Record<TipoServico, { titulo: string; desc: string; rota: Href; icone: (cor: string) => ReactNode }> = {
   passeio: { titulo: 'Passear com meu pet', desc: 'Passeadores avaliados, perto de você', rota: '/solicitar/passeio', icone: (c) => <IconePasseioAnimado cor={c} tamanho={60} /> },
   transporte: { titulo: 'Levar ao Pet Shop', desc: 'Ida e volta seguras', rota: '/solicitar/petshop', icone: (c) => <IconeTransporteAnimado cor={c} /> },
@@ -52,6 +59,10 @@ export default function InicioTutor() {
   const pedidos = useWatch(watchPedidosTutor, user ? [user.uid] : null);
   const favoritos = useWatch(watchFavoritos, user ? [user.uid] : null);
   const ativos = pedidos?.filter((p) => emAndamento(p)) ?? [];
+  // Aguardando resposta primeiro, depois os confirmados, cada grupo pelo horário.
+  const proximos = (pedidos?.filter((p) => aguardandoOuConfirmado(p)) ?? []).sort(
+    (a, b) => Number(b.status === 'aguardando') - Number(a.status === 'aguardando') || a.agendadoPara.toMillis() - b.agendadoPara.toMillis(),
+  );
   // Último serviço concluído (a lista vem do mais recente para o mais antigo).
   const ultimo = pedidos?.find((p) => p.status === 'concluido');
   const paraAvaliar = pedidos?.filter((p) => p.status === 'concluido' && !p.avaliado).length ?? 0;
@@ -78,6 +89,16 @@ export default function InicioTutor() {
           <Secao titulo="Acontecendo agora" acao={ativos.length > 2 ? { texto: `Ver todos (${ativos.length})`, onPress: () => router.push('/tutor/servicos') } : undefined}>
             {ativos.slice(0, 2).map((p) => (
               <CartaoAcontecendo key={p.id} pedido={p} />
+            ))}
+          </Secao>
+        )}
+
+        {proximos.length > 0 && (
+          <Secao
+            titulo={proximos.some((p) => p.status === 'aguardando') ? 'Aguardando e confirmados' : 'Próximos serviços'}
+            acao={proximos.length > 2 ? { texto: `Ver todos (${proximos.length})`, onPress: () => router.push('/tutor/servicos') } : undefined}>
+            {proximos.slice(0, 2).map((p) => (
+              <CartaoPedido key={p.id} pedido={p} visao="tutor" />
             ))}
           </Secao>
         )}

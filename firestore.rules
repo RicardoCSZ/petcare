@@ -405,6 +405,7 @@ service cloud.firestore {
           && (ex.size() < 1 || nomeDoServicoOk(d, ex[0])) && (ex.size() < 2 || nomeDoServicoOk(d, ex[1])) && (ex.size() < 3 || nomeDoServicoOk(d, ex[2]))
           && (!('nomesServicos' in d) || (d.nomesServicos is map && d.nomesServicos.size() <= 4))
           && d.agendadoPara is timestamp && d.agendadoPara > request.time
+          && (loja().get('pausadoAte', null) == null || d.agendadoPara >= loja().pausadoAte)
           && d.observacoes is string && d.observacoes.size() <= 500
           && d.status == 'agendado' && d.tempos.keys().hasOnly(['agendado']) && d.tempos.agendado == request.time
           && d.criadoEm == request.time;
@@ -432,6 +433,21 @@ service cloud.firestore {
 
       // Fotos do serviço que a loja manda ao tutor (ex.: pet pronto), com o pet na loja
       // (espelho de STATUS_FOTO_LOJA em src/lib/fotos.ts).
+      // Telefone do tutor para a loja ligar/chamar no WhatsApp: o tutor grava ao agendar;
+      // a loja lê enquanto o agendamento está ativo (src/lib/agendamentos.ts).
+      match /privado/{docId} {
+        function agp() {
+          return get(doc_('agendamentosLoja', id)).data;
+        }
+        allow read: if signedIn() && docId == 'contato'
+          && (me() == agp().tutorId || (me() == agp().petShopDonoId && !(agp().status in ['concluido', 'cancelado'])));
+        allow create: if signedIn() && docId == 'contato' && me() == agp().tutorId
+          && request.resource.data.keys().hasOnly(['tutorId', 'telefone'])
+          && request.resource.data.tutorId == me()
+          && request.resource.data.telefone is string && request.resource.data.telefone.size() <= 20;
+        allow delete: if signedIn() && me() == agp().tutorId;
+      }
+
       match /fotos/{fotoId} {
         function ag() {
           return get(doc_('agendamentosLoja', id)).data;
@@ -643,12 +659,14 @@ service cloud.firestore {
       function lojaOk(d) {
         return d.keys().hasOnly(['donoId', 'nome', 'endereco', 'cep', 'rua', 'numero', 'complemento', 'bairro', 'cidade', 'uf',
                                  'telefone', 'cnpj', 'descricao', 'horario', 'semana', 'foto', 'fotoAjuste', 'servicos', 'status', 'motivo', 'avaliacao',
-                                 'avaliacoes', 'ultimaReview', 'geo', 'criadoEm', 'atualizadoEm', 'nomesProprios'])
+                                 'avaliacoes', 'ultimaReview', 'geo', 'criadoEm', 'atualizadoEm', 'nomesProprios', 'pausadoAte', 'pausaMotivo'])
           && d.nome is string && d.nome.size() >= 3 && d.nome.size() <= 80
           && d.endereco is string && d.endereco.size() >= 5 && d.endereco.size() <= 200
           && texto(d, 'cep', 9) && texto(d, 'rua', 120) && texto(d, 'numero', 20) && texto(d, 'complemento', 60)
           && texto(d, 'bairro', 80) && texto(d, 'cidade', 80) && texto(d, 'uf', 2)
           && texto(d, 'telefone', 20) && texto(d, 'descricao', 300) && texto(d, 'horario', 200)
+          // Pausa da agenda (src/lib/lojas.ts, pausarAgenda).
+          && (!('pausadoAte' in d) || d.pausadoAte == null || d.pausadoAte is timestamp) && texto(d, 'pausaMotivo', 80)
           && fotoOk(d)
           && (!('fotoAjuste' in d) || d.fotoAjuste == null
               || (d.fotoAjuste.keys().hasOnly(['x', 'y', 'zoom'])
@@ -806,6 +824,8 @@ service cloud.firestore {
           && d.valorPetShop == shop.servicos.get(d.servicoPetShop, -100000000)
                  + precoExtra(shop.servicos, ex, 0) + precoExtra(shop.servicos, ex, 1) + precoExtra(shop.servicos, ex, 2)
           && d.petShopNome == shop.nome
+          // Agenda da loja pausada: nada para antes do fim da pausa.
+          && (shop.get('pausadoAte', null) == null || d.agendadoPara >= shop.pausadoAte)
           // Dono da loja (lojas cadastradas pelo dono) para o painel da loja. Opcional: builds antigos não mandam.
           && (!('petShopDonoId' in d) || d.petShopDonoId == shop.get('donoId', null));
       }
@@ -1498,9 +1518,15 @@ service cloud.firestore {
         // A média da loja sobe na mesma transação.
         && getAfter(doc_('petShops', request.resource.data.petShopId)).data.get('ultimaReview', '') == pedidoId;
       // Exclusão da conta: a avaliação fica, sem o nome de quem avaliou.
-      allow update: if signedIn() && resource.data.tutorId == me()
+      allow update: if signedIn() && ((resource.data.tutorId == me()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['tutorNome'])
-        && request.resource.data.tutorNome == 'Usuário removido';
+        && request.resource.data.tutorNome == 'Usuário removido')
+        // A loja responde (ou apaga a resposta) publicamente.
+        || (get(doc_('petShops', resource.data.petShopId)).data.get('donoId', '') == me()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['resposta', 'respondidoEm'])
+          && (!('resposta' in request.resource.data)
+              || (request.resource.data.resposta is string && request.resource.data.resposta.size() >= 1 && request.resource.data.resposta.size() <= 500
+                  && request.resource.data.respondidoEm == request.time))));
       allow delete: if isAdmin();
     }
 
