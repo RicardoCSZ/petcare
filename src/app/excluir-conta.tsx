@@ -65,7 +65,7 @@ export default function ExcluirConta() {
 
   return (
     <Tela>
-      <Texto>Ao excluir a conta, você perde o acesso ao PetCare e seus dados são apagados.</Texto>
+      <Texto>Ao excluir a conta, você perde o acesso ao Petrilha e seus dados são apagados.</Texto>
 
       <Cartao style={{ gap: 10 }}>
         <Texto negrito>O que é apagado</Texto>

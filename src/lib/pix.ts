@@ -68,7 +68,7 @@ export function pixCopiaECola(opts: { chave: string; valorCentavos: number; nome
     campo('53', '986') +
     campo('54', (opts.valorCentavos / 100).toFixed(2)) +
     campo('58', 'BR') +
-    campo('59', ascii(opts.nome, 25) || 'PETCARE') +
+    campo('59', ascii(opts.nome, 25) || 'PETRILHA') +
     campo('60', ascii(opts.cidade, 15) || 'BRASIL') +
     campo('62', campo('05', opts.txid.replace(/[^A-Za-z0-9]/g, '').slice(0, 25) || '***')) +
     '6304';

@@ -40,7 +40,7 @@ export default function EscolherPapel() {
   return (
     <Tela edges={['top', 'bottom']}>
       <View style={{ marginTop: 32, marginBottom: 8, gap: 6 }}>
-        <Titulo>Como você vai usar o PetCare?</Titulo>
+        <Titulo>Como você vai usar o Petrilha?</Titulo>
         <Texto suave>Essa escolha não pode ser alterada depois.</Texto>
       </View>
       <Cartao onPress={() => escolher('tutor')}>

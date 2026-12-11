@@ -77,7 +77,7 @@ export default function DadosLoja() {
           <LinhaDado icone="chatbubble-ellipses-outline" cor={cor} fundo={claro} titulo="Sobre a loja" texto={loja.descricao || 'Conte aos tutores o que sua loja tem de especial'} onPress={editar} />
         </View>
         <Texto suave tamanho={12}>
-          O tutor paga o serviço direto na loja. Ele mesmo leva o pet ou chama um motorista do PetCare.
+          O tutor paga o serviço direto na loja. Ele mesmo leva o pet ou chama um motorista do Petrilha.
         </Texto>
       </View>
 

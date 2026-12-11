@@ -124,7 +124,7 @@ export async function responderChamado(c: Chamado, autorId: string, de: 'usuario
     ultimoDe: de,
     atualizadoEm: serverTimestamp(),
   });
-  if (de === 'equipe') void notificar(c.uid, 'suporte', { titulo: 'Suporte PetCare respondeu', corpo: t.slice(0, 160), url: `/suporte/${c.id}` });
+  if (de === 'equipe') void notificar(c.uid, 'suporte', { titulo: 'Suporte Petrilha respondeu', corpo: t.slice(0, 160), url: `/suporte/${c.id}` });
 }
 
 export const encerrarChamado = (id: string) => updateDoc(doc(db, 'suporte', id), { status: 'encerrado', atualizadoEm: serverTimestamp() });

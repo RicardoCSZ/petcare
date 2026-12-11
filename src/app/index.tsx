@@ -83,7 +83,7 @@ export default function Inicio() {
           style={{ position: 'absolute', top: 0, bottom: 0, right: 0, width: '8%' }}
         />
       </View>
-      <Text style={{ fontSize: 40, fontWeight: '800', color: cores.primaria, marginTop: 20, letterSpacing: -0.5 }}>PetCare</Text>
+      <Text style={{ fontSize: 40, fontWeight: '800', color: cores.primaria, marginTop: 20, letterSpacing: -0.5 }}>Petrilha</Text>
       <Text style={{ fontSize: 16, color: cores.textoSuave, textAlign: 'center', marginTop: 12, lineHeight: 24 }}>
         Cuidado e carinho para{'\n'}quem é da família.
       </Text>

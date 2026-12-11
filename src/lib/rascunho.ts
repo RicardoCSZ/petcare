@@ -124,7 +124,7 @@ export async function enviarRascunho(tutor: Perfil, contato: Contato | null, pre
         : '') +
       (r.tipo === 'petsitter' && r.entrega === 'tutor'
         ? '\n\nO endereço do cuidador é liberado para você depois que ele aceitar.'
-        : '\n\nSeu endereço e telefone só são liberados depois que o prestador aceitar.'),
+        : '\n\nSeu endereço só é liberado depois que o prestador aceitar. Seu telefone não é mostrado.'),
     serie ? `Enviar ${datas.length} pedidos` : 'Enviar pedido',
   );
   if (!ok) return null;

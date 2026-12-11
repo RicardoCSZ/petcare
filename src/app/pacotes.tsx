@@ -10,7 +10,7 @@ import { brl, dataHora } from '@/lib/format';
 import { useWatch } from '@/lib/hooks';
 import { notify } from '@/lib/notify';
 import { reenviarPacote, saldo, txidPacote, vigente, watchMeusPacotes, type Pacote } from '@/lib/pacotes';
-import { pixParaPetCare, watchConfigPagamentos } from '@/lib/pagamentos';
+import { pixParaPetrilha, watchConfigPagamentos } from '@/lib/pagamentos';
 
 const STATUS: Record<Pacote['status'], { rotulo: string; cor: string }> = {
   informado: { rotulo: 'Confirmando o Pix', cor: '#D97B2B' },
@@ -40,7 +40,7 @@ export default function MeusPacotes() {
         </Cartao>
       )}
       {pacotes.map((p) => (
-        <CartaoPacote key={p.id} p={p} codigo={p.status === 'recusado' ? pixParaPetCare(cfg, p.totalTutor, txidPacote(p.id)) : null} />
+        <CartaoPacote key={p.id} p={p} codigo={p.status === 'recusado' ? pixParaPetrilha(cfg, p.totalTutor, txidPacote(p.id)) : null} />
       ))}
     </Tela>
   );

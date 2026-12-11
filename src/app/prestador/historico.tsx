@@ -23,19 +23,10 @@ export default function Historico() {
         </Texto>
       </Cartao>
 
-      {reviews && reviews.length > 0 && <Subtitulo>Avaliações</Subtitulo>}
-      {reviews?.map((r) => (
-        <Cartao key={r.id}>
-          <Texto negrito>
-            {'⭐'.repeat(r.nota)} · {r.tutorNome}
-          </Texto>
-          {r.comentario ? <Texto>“{r.comentario}”</Texto> : null}
-        </Cartao>
-      ))}
-
       <Subtitulo>Pedidos</Subtitulo>
+      {/* A avaliação do tutor aparece no card do pedido (reviews/{pedidoId}); a média fica em Meu desempenho. */}
       {finalizados.map((p) => (
-        <CartaoPedido key={p.id} pedido={p} visao="prestador" />
+        <CartaoPedido key={p.id} pedido={p} visao="prestador" avaliacao={reviews?.find((r) => r.id === p.id)} />
       ))}
     </Tela>
   );

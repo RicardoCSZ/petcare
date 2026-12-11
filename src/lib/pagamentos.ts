@@ -9,7 +9,7 @@ import type { Pedido } from './types';
 
 /**
  * Pagamento pelo app, ligado em config/pagamentos.ativo. Dois modos:
- * - 'manual' (padrão): o tutor paga um Pix para a chave do PetCare (código gerado no app, src/lib/pix.ts),
+ * - 'manual' (padrão): o tutor paga um Pix para a chave do Petrilha (código gerado no app, src/lib/pix.ts),
  *   avisa "já paguei" e o admin confere no extrato e confirma; o repasse ao prestador e a devolução
  *   em cancelamento também são feitos pelo admin, que marca aqui. Sem servidor.
  * - 'pagarme': Pix com divisão automática pelo servidor (functions/src/pagamentos.ts).
@@ -17,7 +17,7 @@ import type { Pedido } from './types';
 
 export type ModoPagamento = 'manual' | 'pagarme';
 
-/** config/pagamentos — qualquer pessoa logada lê. A chave é a do PetCare (recebe os Pix no modo manual). */
+/** config/pagamentos — qualquer pessoa logada lê. A chave é a do Petrilha (recebe os Pix no modo manual). */
 export interface ConfigPagamentos {
   ativo: boolean;
   modo: ModoPagamento;
@@ -28,6 +28,8 @@ export interface ConfigPagamentos {
   avisarAdmins?: string[];
   /** Promoção: primeiro pedido do tutor sem a taxa de serviço. */
   primeiroSemTaxa?: boolean;
+  /** Pedidos criados antes deste momento seguem como antes (pago direto ao prestador). */
+  inicio?: Timestamp;
 }
 
 export function watchConfigPagamentos(cb: (c: ConfigPagamentos) => void) {
@@ -43,10 +45,20 @@ export function watchConfigPagamentos(cb: (c: ConfigPagamentos) => void) {
         cidadeRecebedor: d.cidadeRecebedor,
         avisarAdmins: Array.isArray(d.avisarAdmins) ? d.avisarAdmins.filter((x: unknown) => typeof x === 'string') : [],
         primeiroSemTaxa: d.primeiroSemTaxa === true,
+        inicio: d.inicio?.toMillis ? (d.inicio as Timestamp) : undefined,
       });
     },
     () => cb({ ativo: false, modo: 'manual' }),
   );
+}
+
+/** O pedido passa pelo pagamento do app? (mesmo teste de cobrancaExigida em firestore.rules) */
+export function pagamentoExigido(cfg: ConfigPagamentos | null | undefined, p: Pick<Pedido, 'tempos' | 'valor'> | null | undefined) {
+  if (!cfg?.ativo || !p || !(p.valor > 0)) return false;
+  // Pedidos não têm criadoEm: o momento do pedido é tempos.aguardando.
+  const criado = p.tempos?.aguardando?.toMillis?.();
+  if (criado == null) return false;
+  return !cfg.inicio || criado >= cfg.inicio.toMillis();
 }
 
 export type StatusPagamento = 'informado' | 'recusado' | 'pendente' | 'pago' | 'falhou' | 'estornando' | 'estornado' | 'expirado';
@@ -68,7 +80,7 @@ export interface Pagamento {
   estornadoEm?: Timestamp;
   /** Pago com crédito de pacote de passeios (src/lib/pacotes.ts). */
   pacoteId?: string;
-  /** Centavos de identificação somados ao Pix (ficam com o PetCare). totalTutor já os inclui. */
+  /** Centavos de identificação somados ao Pix (ficam com o Petrilha). totalTutor já os inclui. */
   centavos?: number;
   gorjetaCentavos?: number;
   /** 'primeiro_pedido': sem taxa de serviço. */
@@ -184,13 +196,13 @@ export function erroFuncao(e: unknown, padrao: string) {
 
 // ---------- Pix manual ----------
 
-/** Código Pix copia e cola para a chave do PetCare. txid identifica no extrato (PC = pedido, PG = gorjeta). */
-export function pixParaPetCare(cfg: ConfigPagamentos, valorCentavos: number, txid: string) {
+/** Código Pix copia e cola para a chave do Petrilha. txid identifica no extrato (PC = pedido, PG = gorjeta). */
+export function pixParaPetrilha(cfg: ConfigPagamentos, valorCentavos: number, txid: string) {
   if (!cfg.chavePix) return null;
   return pixCopiaECola({
     chave: cfg.chavePix,
     valorCentavos,
-    nome: cfg.nomeRecebedor ?? 'PetCare',
+    nome: cfg.nomeRecebedor ?? 'Petrilha',
     cidade: cfg.cidadeRecebedor ?? 'Brasil',
     txid,
   });
@@ -201,7 +213,7 @@ export const txidGorjeta = (pedidoId: string) => `PG${pedidoId.replace(/[^A-Za-z
 /**
  * Centavos de identificação (1 a 99), somados ao valor do Pix para que cada cobrança tenha um valor
  * único e o admin ache o pagamento no extrato só pelo valor. Saem do id (estáveis: o mesmo QR em
- * qualquer aparelho) e ficam com o PetCare. `tipo` separa pedido, gorjeta e pacote do mesmo id.
+ * qualquer aparelho) e ficam com o Petrilha. `tipo` separa pedido, gorjeta e pacote do mesmo id.
  */
 export function centavosDe(id: string, tipo: 'pedido' | 'gorjeta' | 'pacote') {
   let h = 2166136261;

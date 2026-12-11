@@ -140,7 +140,7 @@ export function relatorioHtml(r: RelatorioMes, pet: Pet, tutorNome: string) {
   <h2>Outros registros do diário</h2>
   ${lista(r.outros, (e) => `<b>${esc(tipoRegistro(e.tipo as TipoRegistro).rotulo)}</b>${e.nota ? ` · ${esc(e.nota)}` : ''}`)}
 
-  <p class="note">Registros feitos pelos cuidadores no diário do PetCare, com horário do servidor. Documento informativo para a família e o veterinário; não substitui prontuário veterinário.</p>
+  <p class="note">Registros feitos pelos cuidadores no diário do Petrilha, com horário do servidor. Documento informativo para a família e o veterinário; não substitui prontuário veterinário.</p>
 </body></html>`;
 }
 
@@ -148,7 +148,7 @@ export function relatorioHtml(r: RelatorioMes, pet: Pet, tutorNome: string) {
 export function relatorioTexto(r: RelatorioMes, pet: Pet) {
   const taxa = taxaRotina(r);
   return [
-    `PetCare · Relatório de ${pet.nome} · ${nomeMes(r)}`,
+    `Petrilha · Relatório de ${pet.nome} · ${nomeMes(r)}`,
     '',
     `Serviços: ${r.passeios.n} passeio(s), ${r.diarias} diária(s) de hospedagem, ${r.transportes} transporte(s)${r.cuidadores.length ? ` (${r.cuidadores.map(primeiro).join(', ')})` : ''}`,
     `Rotina: ${r.rotina.feitas} feito(s), ${r.rotina.naoFeitas} não feito(s)${taxa != null ? ` (${taxa}%)` : ''}`,

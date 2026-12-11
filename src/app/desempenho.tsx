@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { MESES } from '@/components/calendario';
+import { ItemAvaliacao, ResumoAvaliacoes } from '@/components/lista-avaliacoes';
 import { Carregando, Cartao, Subtitulo, Tela, Texto, cores, raio, type NomeIcone } from '@/components/ui';
 import { visualServico } from '@/components/visual';
 import { useAuth } from '@/context/AuthContext';
@@ -25,6 +26,7 @@ export default function Desempenho() {
   const [agora] = useState(() => new Date());
   const meses = ultimosMeses(agora);
   const [escolhido, setEscolhido] = useState<Mes>(meses[meses.length - 1]);
+  const [verTodasAv, setVerTodasAv] = useState(false);
 
   if (!pedidos || !reviews || !perfil) return <Carregando />;
 
@@ -149,6 +151,28 @@ export default function Desempenho() {
             </Pressable>
           ))}
         </Cartao>
+      )}
+
+      {reviews.length > 0 && (
+        <View style={{ gap: 8 }}>
+          <Subtitulo>Avaliações dos tutores</Subtitulo>
+          <ResumoAvaliacoes media={reviews.reduce((s, r) => s + r.nota, 0) / reviews.length} reviews={reviews} />
+          <View style={{ backgroundColor: '#fff', borderRadius: raio.g, borderWidth: 1, borderColor: cores.borda, paddingHorizontal: 14 }}>
+            {[...reviews]
+              .sort((a, b) => (b.criadoEm?.toMillis() ?? 0) - (a.criadoEm?.toMillis() ?? 0))
+              .slice(0, verTodasAv ? undefined : 5)
+              .map((r, i) => (
+                <View key={r.id} style={{ borderTopWidth: i ? 1 : 0, borderTopColor: cores.borda }}>
+                  <ItemAvaliacao r={r} />
+                </View>
+              ))}
+          </View>
+          {reviews.length > 5 && !verTodasAv && (
+            <Pressable onPress={() => setVerTodasAv(true)} accessibilityRole="button" style={{ alignSelf: 'center', padding: 10 }}>
+              <Text style={{ color: cores.primaria, fontWeight: '700' }}>Ver todas as {reviews.length} avaliações</Text>
+            </Pressable>
+          )}
+        </View>
       )}
 
       <Texto suave centro tamanho={12}>

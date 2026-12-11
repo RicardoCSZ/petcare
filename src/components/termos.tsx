@@ -63,7 +63,7 @@ export function PortaTermos({ children }: { children: ReactNode }) {
       <Text style={{ fontSize: 22, fontWeight: '800', color: cores.texto }}>
         {consent.c ? 'Nossos termos foram atualizados' : 'Termos de Uso e Privacidade'}
       </Text>
-      <Text style={{ color: cores.textoSuave, lineHeight: 20 }}>Para continuar usando o PetCare, leia e aceite os termos abaixo.</Text>
+      <Text style={{ color: cores.textoSuave, lineHeight: 20 }}>Para continuar usando o Petrilha, leia e aceite os termos abaixo.</Text>
       <TextoTermos />
     </Tela>
   );

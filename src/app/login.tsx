@@ -55,7 +55,7 @@ export default function Login() {
     <Tela edges={['top', 'bottom']} fundo="#fff">
       <View style={{ alignItems: 'center', marginTop: 40 }}>
         <LogoMarca tamanho={84} />
-        <Text style={{ fontSize: 34, fontWeight: '800', color: cores.primaria, marginTop: 18, letterSpacing: -0.5 }}>PetCare</Text>
+        <Text style={{ fontSize: 34, fontWeight: '800', color: cores.primaria, marginTop: 18, letterSpacing: -0.5 }}>Petrilha</Text>
         <Text style={{ fontSize: 16, color: cores.texto, marginTop: 6 }}>Bem-vindo de volta!</Text>
       </View>
 

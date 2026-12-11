@@ -19,7 +19,7 @@ import { cores } from './ui';
 const TILE = 256;
 const CHAVE = process.env.EXPO_PUBLIC_CARTO_KEY ?? '';
 // Navegadores não deixam definir User-Agent (mandam a origem da página).
-const HEADERS = Platform.OS === 'web' ? undefined : { 'User-Agent': 'PetCare/1.0 (app)' };
+const HEADERS = Platform.OS === 'web' ? undefined : { 'User-Agent': 'Petrilha/1.0 (app)' };
 const urlTile = (z: number, x: number, y: number) => `https://basemaps.cartocdn.com/rastertiles/voyager/${z}/${x}/${y}.png?key=${encodeURIComponent(CHAVE)}`;
 const ZOOM_MIN = 12;
 const ZOOM_MAX = 18;

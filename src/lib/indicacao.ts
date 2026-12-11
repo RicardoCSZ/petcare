@@ -114,7 +114,7 @@ export async function validarMinhaIndicacao(eu: Perfil) {
     await updateDoc(snap.ref, { valida: true, pedidoValidante: feito.docs[0].id });
   } else return;
   const premio = i.indicadorPapel === 'prestador' ? ` A cada ${POR_DESTAQUE} válidas, você ganha ${DIAS_DESTAQUE} dias de destaque na busca.` : '';
-  void enviarPush(i.indicadorId, { titulo: 'Sua indicação valeu! 🎉', corpo: `${eu.nome.split(' ')[0]} começou a usar o PetCare.${premio}`, url: '/indicacao' });
+  void enviarPush(i.indicadorId, { titulo: 'Sua indicação valeu! 🎉', corpo: `${eu.nome.split(' ')[0]} começou a usar o Petrilha.${premio}`, url: '/indicacao' });
 }
 
 /** Indicações válidas que ainda não viraram destaque. */

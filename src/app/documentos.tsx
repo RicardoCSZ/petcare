@@ -80,7 +80,7 @@ export default function Documentos() {
         })}
       </Cartao>
       <Texto suave tamanho={12}>
-        Seus documentos só são vistos por você e pela equipe do PetCare.
+        Seus documentos só são vistos por você e pela equipe do Petrilha.
       </Texto>
 
       {/* Transporte: CNH + CRLV aprovados liberam os pedidos (independe do selo). */}

@@ -7,7 +7,7 @@
     "providers": {
       "emailPassword": true,
       "googleSignIn": {
-        "oAuthBrandDisplayName": "PetCare",
+        "oAuthBrandDisplayName": "Petrilha",
         "supportEmail": "rcesarsouza94@gmail.com"
       }
     }

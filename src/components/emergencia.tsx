@@ -107,7 +107,7 @@ export function Emergencia({ pedido, souPrestador }: { pedido: Pedido; souPresta
   async function compartilhar() {
     const link = await linkLocalizacao();
     if (!link) return notify('Localização', 'Permita o acesso à localização para compartilhar.');
-    await Share.share({ message: `Emergência no serviço com ${pet} (PetCare). Estou aqui: ${link}` }).catch(() => {});
+    await Share.share({ message: `Emergência no serviço com ${pet} (Petrilha). Estou aqui: ${link}` }).catch(() => {});
   }
 
   return (

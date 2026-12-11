@@ -1,10 +1,12 @@
 import { Redirect } from 'expo-router';
-import { useState } from 'react';
-import { Image, Modal, Pressable, Text, View } from 'react-native';
+import { doc, getDoc } from 'firebase/firestore';
+import { useEffect, useState } from 'react';
+import { Image, Linking, Modal, Pressable, Text, View } from 'react-native';
 
 import { Botao, Campo, Carregando, Cartao, Linha, Subtitulo, Tela, Texto } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
 import { watchTodosPrestadores } from '@/lib/api';
+import { db } from '@/lib/firebase';
 import { dataHora } from '@/lib/format';
 import { useWatch } from '@/lib/hooks';
 import { notify } from '@/lib/notify';
@@ -54,6 +56,7 @@ export default function Admin() {
             <Texto>{p.verificado ? '✅ Verificado' : 'Não verificado'}</Texto>
           </Linha>
           <Texto suave>{[p.bairro, p.cidade].filter(Boolean).join(', ')}</Texto>
+          <TelefoneAdmin uid={p.id} />
           {p.servicos?.includes('transporte') && (
             <Texto suave>{p.transporteOk ? `🚗 Transporte liberado${p.veiculo ? ` · ${textoVeiculo(p.veiculo)}` : ''}` : '🚫 Transporte sem CNH/CRLV aprovados'}</Texto>
           )}
@@ -94,6 +97,7 @@ function CartaoAnalise({ doc, proprio, onVer }: { doc: DocVerificacao; proprio: 
       </Texto>
       <Texto suave>Enviado {dataHora(doc.enviadoEm)}</Texto>
       {doc.cpf ? <Texto>CPF: {formatarCpf(doc.cpf)}</Texto> : null}
+      <TelefoneAdmin uid={doc.uid} />
       {doc.veiculo ? (
         <Texto>
           Carro: {textoVeiculo(doc.veiculo)} · placa {formatarPlaca(doc.veiculo.placa)} (confira no CRLV)
@@ -137,5 +141,29 @@ function ComparacaoRosto({ uid }: { uid: string }) {
       ) : null}
       {r.comparadoEm ? <Texto suave>Comparado {dataHora(r.comparadoEm)}</Texto> : null}
     </View>
+  );
+}
+
+/**
+ * Telefone do usuário (contacts/{uid}): só a equipe vê, para validar o cadastro.
+ * Não aparece para prestadores, lojas nem tutores — o contato entre eles é pelo chat.
+ */
+function TelefoneAdmin({ uid }: { uid: string }) {
+  const [tel, setTel] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    let vivo = true;
+    getDoc(doc(db, 'contacts', uid))
+      .then((d) => vivo && setTel((d.data()?.telefone as string | undefined) || null))
+      .catch(() => vivo && setTel(null));
+    return () => {
+      vivo = false;
+    };
+  }, [uid]);
+  if (tel === undefined) return null;
+  if (!tel) return <Texto suave>📵 Sem telefone cadastrado</Texto>;
+  return (
+    <Pressable onPress={() => Linking.openURL(`tel:${tel.replace(/[^\d+]/g, '')}`)} accessibilityRole="link" hitSlop={6}>
+      <Text style={{ color: '#2F6FDB', fontWeight: '700' }}>📞 {tel}</Text>
+    </Pressable>
   );
 }

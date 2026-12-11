@@ -352,7 +352,7 @@ function CartaoFaturamento({ pedidos, levados }: { pedidos: Pedido[]; levados: A
         {totalAnt ? ` · ${mes(new Date(iniAnt))}: ${brl(totalAnt)}` : ''}
       </Text>
       <Texto suave tamanho={11}>
-        Soma dos serviços concluídos pelo PetCare, pelo preço cadastrado (cobrado na loja).
+        Soma dos serviços concluídos pelo Petrilha, pelo preço cadastrado (cobrado na loja).
       </Texto>
     </View>
   );

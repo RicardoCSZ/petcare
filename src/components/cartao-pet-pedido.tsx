@@ -66,12 +66,15 @@ export function CartaoPetPedido({
   local,
   recadoTutor,
   extra,
+  embutido,
 }: {
   pet: PetResumo;
   outros?: (PetResumo & { observacoes?: string })[];
   local?: LocalPedido | null;
   recadoTutor?: string;
   extra?: ReactNode;
+  /** Dentro de outro cartão (ex.: o do tutor no pedido): sem moldura, com uma linha separando. */
+  embutido?: boolean;
 }) {
   const alertas = [
     pet.necessidadesEspeciais ? { titulo: 'Necessidades especiais', texto: pet.necessidadesEspeciais } : null,
@@ -79,8 +82,9 @@ export function CartaoPetPedido({
     recadoTutor ? { titulo: 'Recado do tutor', texto: recadoTutor } : null,
   ].filter((a): a is { titulo: string; texto: string } => !!a);
 
+  const Moldura = embutido ? View : Cartao;
   return (
-    <Cartao style={{ gap: 14 }}>
+    <Moldura style={embutido ? { gap: 14, borderTopWidth: 1, borderTopColor: cores.borda, paddingTop: 14, marginTop: 4 } : { gap: 14 }}>
       {/* Quem é */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
         <FotoPet foto={pet.foto} especie={pet.especie} tamanho={64} />
@@ -176,6 +180,6 @@ export function CartaoPetPedido({
       </View>
 
       {extra}
-    </Cartao>
+    </Moldura>
   );
 }

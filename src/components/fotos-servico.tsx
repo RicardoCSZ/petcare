@@ -24,13 +24,10 @@ export function FotosServico({ pedido, uid }: { pedido: Pedido; uid: string }) {
   const souPrestador = uid === pedido.prestadorId;
   const ativo = STATUS_COM_FOTO.includes(pedido.status);
   const podeEnviar = souPrestador && ativo;
-  // Aceito / a caminho: ainda não está com o pet, então só avisa quando as fotos liberam.
-  const antes = pedido.status === 'aceito' || pedido.status === 'a_caminho';
   const titulo = pedido.tipo === 'passeio' ? 'Fotos do passeio' : 'Fotos do serviço';
-  const momento = pedido.tipo === 'passeio' ? 'o passeio começar' : pedido.tipo === 'petsitter' ? 'o atendimento começar' : 'o pet for buscado';
 
-  // Sem fotos e sem possibilidade de ter (ex.: aguardando ou cancelado): não mostra nada.
-  if (!fotos || (fotos.length === 0 && !ativo && !antes)) return null;
+  // Só aparece com o serviço acontecendo (ou se já tem fotos): antes de começar não mostra nada.
+  if (!fotos || (fotos.length === 0 && !ativo)) return null;
 
   async function escolher() {
     const origem = await perguntarOrigem('Foto de ' + pedido.pet.nome);
@@ -87,15 +84,6 @@ export function FotosServico({ pedido, uid }: { pedido: Pedido; uid: string }) {
             icone={<Ionicons name="camera" size={18} color="#fff" />}
             onPress={escolher}
           />
-        ) : antes ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Ionicons name="camera-outline" size={18} color={cores.textoSuave} />
-            <View style={{ flex: 1 }}>
-              <Texto suave tamanho={13}>
-                {souPrestador ? `Você poderá enviar fotos quando ${momento}.` : `As fotos de ${pedido.pet.nome} aparecem aqui quando ${momento}.`}
-              </Texto>
-            </View>
-          </View>
         ) : (
           <Texto suave tamanho={13}>
             As fotos que {pedido.prestadorNome.split(' ')[0]} enviar durante o serviço aparecem aqui.

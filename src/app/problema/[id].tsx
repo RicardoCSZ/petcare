@@ -19,7 +19,7 @@ import {
 } from '@/lib/problemas';
 import { EMAIL_SUPORTE } from '@/lib/termos';
 
-/** Relatar um problema num pedido (tutor ou prestador). Vai só para a equipe do PetCare. */
+/** Relatar um problema num pedido (tutor ou prestador). Vai só para a equipe do Petrilha. */
 export default function RelatarProblema() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user } = useAuth();
@@ -42,7 +42,7 @@ export default function RelatarProblema() {
     setEnviando(true);
     try {
       await relatarProblema(pedido!, user!.uid, categoria, descricao);
-      notify('Relato recebido', 'A equipe do PetCare vai analisar. Você acompanha o protocolo e a resposta em Perfil > Meus relatos de problema.');
+      notify('Relato recebido', 'A equipe do Petrilha vai analisar. Você acompanha o protocolo e a resposta em Perfil > Meus relatos de problema.');
       router.replace('/meus-problemas');
     } catch {
       setErro('Não foi possível enviar. Você já relatou um problema neste pedido?');

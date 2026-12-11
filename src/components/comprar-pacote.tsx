@@ -8,7 +8,7 @@ import { brl } from '@/lib/format';
 import { useWatch } from '@/lib/hooks';
 import { confirm, notify } from '@/lib/notify';
 import { DURACOES_PACOTE, OPCOES_PACOTE, VALIDADE_DIAS, calcularPacote, comprarPacote, novoIdPacote, precoPasseio, txidPacote } from '@/lib/pacotes';
-import { centavosDe, pixParaPetCare, watchConfigPagamentos } from '@/lib/pagamentos';
+import { centavosDe, pixParaPetrilha, watchConfigPagamentos } from '@/lib/pagamentos';
 import type { Perfil } from '@/lib/types';
 
 import { QrCode } from './qr-code';
@@ -30,7 +30,7 @@ export function ComprarPacote({ prestador }: { prestador: Perfil }) {
 
   const unit = precoPasseio(prestador, duracao)!;
   const v = calcularPacote(unit, qtd, centavosDe(idPk, 'pacote'));
-  const codigo = pix ? pixParaPetCare(cfg, v.totalTutor, txidPacote(idPk)) : null;
+  const codigo = pix ? pixParaPetrilha(cfg, v.totalTutor, txidPacote(idPk)) : null;
 
   async function jaPaguei() {
     if (!(await confirm('Já pagou?', `Confirme que você enviou o Pix de ${brl(v.totalTutor)}. Vamos conferir e liberar o pacote.`, 'Já paguei'))) return;
@@ -64,7 +64,7 @@ export function ComprarPacote({ prestador }: { prestador: Perfil }) {
       <View style={{ gap: 4 }}>
         <Linha rotulo={`${qtd} × ${brl(unit)}`} valor={brl(v.bruto)} riscado />
         <Linha rotulo={`Desconto (${Math.round(v.desconto * 100)}%)`} valor={`− ${brl(v.descontoValor)}`} cor={cores.sucesso} />
-        <Linha rotulo="Taxa de serviço PetCare" valor={brl(v.taxaTutor)} />
+        <Linha rotulo="Taxa de serviço Petrilha" valor={brl(v.taxaTutor)} />
         <Linha rotulo="Centavos de identificação do Pix" valor={brl(v.centavos)} />
         <Linha rotulo="Total" valor={brl(v.totalTutor)} forte />
         <Texto suave tamanho={12}>Sai por {brl(Math.round(v.totalTutor / qtd))} cada passeio.</Texto>

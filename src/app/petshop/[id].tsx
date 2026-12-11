@@ -110,7 +110,7 @@ export default function DetalhePetShop() {
             <Nota nota={shop.avaliacao} total={shop.avaliacoes} />
           ) : (
             <View style={{ alignSelf: 'flex-start', backgroundColor: claro, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 }}>
-              <Text style={{ color: cor, fontSize: 12, fontWeight: '700' }}>Novo no PetCare</Text>
+              <Text style={{ color: cor, fontSize: 12, fontWeight: '700' }}>Novo no Petrilha</Text>
             </View>
           )}
         </View>
@@ -201,7 +201,7 @@ export default function DetalhePetShop() {
       <View style={{ backgroundColor: '#fff', borderRadius: 16, borderWidth: 1, borderColor: cores.borda, padding: 14, gap: 12 }}>
         <Text style={{ fontWeight: '800', color: cores.texto, fontSize: 15 }}>Como funciona</Text>
         <LinhaInfo icone="card" cor={cor} fundo={claro} titulo="Serviço pago na loja" texto="Você acerta banho, tosa e afins direto com o pet shop." />
-        <LinhaInfo icone="car" cor={cor} fundo={claro} titulo="Leva quem você quiser" texto="Leve o pet você mesmo ou chame um motorista do PetCare para a ida e a volta." />
+        <LinhaInfo icone="car" cor={cor} fundo={claro} titulo="Leva quem você quiser" texto="Leve o pet você mesmo ou chame um motorista do Petrilha para a ida e a volta." />
       </View>
 
       {avaliacoes && avaliacoes.length > 0 && (

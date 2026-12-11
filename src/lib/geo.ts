@@ -19,7 +19,7 @@ async function buscar(q: string): Promise<PontoGeo | null> {
   try {
     const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=br&q=${encodeURIComponent(q)}`;
     // Navegadores não deixam definir User-Agent (mandam a origem da página).
-    const headers: Record<string, string> = Platform.OS === 'web' ? {} : { 'User-Agent': 'PetCare/1.0 (app)' };
+    const headers: Record<string, string> = Platform.OS === 'web' ? {} : { 'User-Agent': 'Petrilha/1.0 (app)' };
     const controle = new AbortController();
     const prazo = setTimeout(() => controle.abort(), 5000);
     const res = await fetch(url, { headers, signal: controle.signal }).finally(() => clearTimeout(prazo));

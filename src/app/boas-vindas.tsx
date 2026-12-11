@@ -25,7 +25,7 @@ const circulo = (icone: keyof typeof Ionicons.glyphMap, cor: string, fundo: stri
 const TUTOR: Pagina[] = [
   {
     visual: <LogoMarca tamanho={120} />,
-    titulo: 'Bem-vindo ao PetCare',
+    titulo: 'Bem-vindo ao Petrilha',
     texto: 'Cuidado e carinho para quem é da família, com gente avaliada perto de você.',
     topicos: ['Passeios de 30 min a 4 h', 'Hospedagem na casa de um cuidador', 'Transporte até o pet shop, ida e volta'],
   },
@@ -52,7 +52,7 @@ const TUTOR: Pagina[] = [
 const PRESTADOR: Pagina[] = [
   {
     visual: <LogoMarca tamanho={120} />,
-    titulo: 'Bem-vindo ao PetCare',
+    titulo: 'Bem-vindo ao Petrilha',
     texto: 'Receba pedidos de tutores perto de você e trabalhe nos seus horários.',
     topicos: ['Passeios, hospedagem e transporte', 'Você escolhe o que oferece e o preço', 'Sem taxa: o valor do serviço é todo seu'],
   },

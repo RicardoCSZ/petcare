@@ -81,7 +81,7 @@ export function TravaBiometria({ children }: { children: ReactNode }) {
       {travado ? (
         <View style={[cobreTudo, { alignItems: 'center', justifyContent: 'center', padding: 32, gap: 16 }]}>
           <LogoMarca tamanho={90} />
-          <Text style={{ fontSize: 22, fontWeight: '800', color: cores.texto }}>PetCare bloqueado</Text>
+          <Text style={{ fontSize: 22, fontWeight: '800', color: cores.texto }}>Petrilha bloqueado</Text>
           <Text style={{ color: cores.textoSuave, textAlign: 'center', lineHeight: 20 }}>Use sua digital ou reconhecimento facial para entrar.</Text>
           <View style={{ alignSelf: 'stretch', gap: 10, marginTop: 8 }}>
             <Botao titulo="Desbloquear" icone={<Ionicons name="finger-print" size={18} color="#fff" />} onPress={desbloquear} />

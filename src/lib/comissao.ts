@@ -1,5 +1,5 @@
 /**
- * Comissão do PetCare, cobrada das duas partes (espelho de functions/src/comissao.ts — mantenha iguais):
+ * Comissão do Petrilha, cobrada das duas partes (espelho de functions/src/comissao.ts — mantenha iguais):
  * - tutor: taxa de serviço somada ao preço do prestador;
  * - prestador: comissão descontada do preço dele.
  * Valores em centavos. A tarifa do Pix sai da parte da plataforma.

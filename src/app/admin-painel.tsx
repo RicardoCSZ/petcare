@@ -55,8 +55,8 @@ export default function AdminPainel() {
     const html = `<html><head><meta charset="utf-8"><style>
       body{font-family:sans-serif;font-size:11px} table{border-collapse:collapse;width:100%} th,td{border:1px solid #ccc;padding:4px;text-align:left}
       th{background:#f3ece4}</style></head><body>
-      <h2>PetCare · relatório de ${escaparHtml(titulo)}</h2>
-      <p>Movimentado: ${brl(n.movimentado)} · Receita PetCare: ${brl(n.receita)} (taxas ${brl(n.taxasTutor)} + comissões ${brl(n.comissoes)}) · Devolvido: ${brl(n.estornado)} · Gorjetas repassadas: ${brl(n.gorjetas)}</p>
+      <h2>Petrilha · relatório de ${escaparHtml(titulo)}</h2>
+      <p>Movimentado: ${brl(n.movimentado)} · Receita Petrilha: ${brl(n.receita)} (taxas ${brl(n.taxasTutor)} + comissões ${brl(n.comissoes)}) · Devolvido: ${brl(n.estornado)} · Gorjetas repassadas: ${brl(n.gorjetas)}</p>
       <table><tr>${cab.map((c) => `<th>${escaparHtml(c)}</th>`).join('')}</tr>
       ${linhas.map((l) => `<tr>${l.map((c) => `<td>${escaparHtml(c)}</td>`).join('')}</tr>`).join('')}</table></body></html>`;
     if (!(await imprimirHtml(html))) notify('Impressão indisponível', 'Use "Copiar planilha" e cole no computador.');
@@ -76,7 +76,7 @@ export default function AdminPainel() {
 
       <Subtitulo>Dinheiro</Subtitulo>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        <Bloco rotulo="Receita PetCare" valor={brl(n.receita)} tom={cores.sucesso} />
+        <Bloco rotulo="Receita Petrilha" valor={brl(n.receita)} tom={cores.sucesso} />
         <Bloco rotulo="Movimentado (Pix)" valor={brl(n.movimentado)} />
         <Bloco rotulo="Taxas dos tutores" valor={brl(n.taxasTutor)} />
         <Bloco rotulo="Comissões" valor={brl(n.comissoes)} />

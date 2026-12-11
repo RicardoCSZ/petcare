@@ -36,11 +36,11 @@ const TUTOR: Pergunta[] = [
   },
   {
     p: 'Aconteceu um problema. O que faço?',
-    r: 'Em urgência (pet ferido ou perdido), aja na hora: veterinário de plantão e contato pelo chat ou telefone. Depois, na tela do pedido, toque em "Relatar um problema". Só a equipe do PetCare vê o relato.',
+    r: 'Em urgência (pet ferido ou perdido), aja na hora: veterinário de plantão e contato pelo chat ou telefone. Depois, na tela do pedido, toque em "Relatar um problema". Só a equipe do Petrilha vê o relato.',
   },
   {
     p: 'Como pago?',
-    r: 'O pagamento é combinado e feito direto com o prestador; o PetCare não cobra taxa sobre os serviços. O app mostra o valor antes de você enviar o pedido.',
+    r: 'O pagamento é combinado e feito direto com o prestador; o Petrilha não cobra taxa sobre os serviços. O app mostra o valor antes de você enviar o pedido.',
   },
 ];
 
@@ -67,7 +67,7 @@ const PRESTADOR: Pergunta[] = [
   },
   {
     p: 'Como ganho o selo "Verificado"?',
-    r: 'Envie seus documentos em Perfil › Documentos e verificação. A equipe do PetCare confere e libera o selo, e você aparece primeiro para os tutores.',
+    r: 'Envie seus documentos em Perfil › Documentos e verificação. A equipe do Petrilha confere e libera o selo, e você aparece primeiro para os tutores.',
   },
 ];
 
@@ -108,7 +108,7 @@ export default function Ajuda() {
         titulo="Mandar e-mail"
         variante="claro"
         icone={<Ionicons name="mail-outline" size={18} color={cores.primaria} />}
-        onPress={() => Linking.openURL(`mailto:${EMAIL_SUPORTE}?subject=${encodeURIComponent('Ajuda PetCare')}`)}
+        onPress={() => Linking.openURL(`mailto:${EMAIL_SUPORTE}?subject=${encodeURIComponent('Ajuda Petrilha')}`)}
       />
     </Tela>
   );

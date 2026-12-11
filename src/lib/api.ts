@@ -244,7 +244,8 @@ export interface NovoPedido {
 
 /**
  * Pedido + pedidoPrivado no mesmo batch. O pedido mostra só o bairro;
- * endereço completo e telefone ficam em pedidoPrivado, liberado ao prestador ao aceitar.
+ * endereço completo fica em pedidoPrivado, liberado ao prestador ao aceitar. O telefone não é
+ * compartilhado (contato pelo chat do app); só a equipe vê, em contacts/{uid}.
  * As regras recalculam preço (perfil do prestador / tabela do pet shop) e rejeitam divergências.
  */
 export async function criarPedido(n: NovoPedido) {
@@ -312,7 +313,6 @@ export async function criarPedido(n: NovoPedido) {
     tutorId: n.tutor.id,
     prestadorId: n.prestador.id,
     endereco: n.endereco.trim(),
-    telefone: n.contato.telefone ?? '',
     ...(geo && { geo }),
   } satisfies PedidoPrivado);
   await batch.commit();

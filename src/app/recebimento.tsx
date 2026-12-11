@@ -46,7 +46,7 @@ function dataValida(t: string) {
 export default function Recebimento() {
   const cfg = useWatch(watchConfigPagamentos, []);
   if (!cfg) return <Carregando />;
-  // Pix manual (padrão): o PetCare recebe e repassa por Pix para a chave do prestador.
+  // Pix manual (padrão): o Petrilha recebe e repassa por Pix para a chave do prestador.
   return cfg.modo === 'pagarme' ? <ContaPagarme /> : <ChavePix />;
 }
 
@@ -92,7 +92,7 @@ function FormChavePix({ uid, nome, atual }: { uid: string; nome: string; atual: 
           <Texto negrito>Como você recebe</Texto>
         </View>
         <Texto suave tamanho={13}>
-          O tutor paga por Pix pelo app. Depois que você conclui o serviço, o PetCare envia a sua parte (o preço do serviço menos{' '}
+          O tutor paga por Pix pelo app. Depois que você conclui o serviço, o Petrilha envia a sua parte (o preço do serviço menos{' '}
           {pct(COMISSAO_PRESTADOR)} de comissão) por Pix para a chave abaixo.
         </Texto>
       </Cartao>
@@ -195,7 +195,7 @@ function ContaPagarme() {
           <Texto negrito>Como você recebe</Texto>
         </View>
         <Texto suave tamanho={13}>
-          O tutor paga por Pix pelo app. A sua parte (o preço do serviço menos {pct(COMISSAO_PRESTADOR)} de comissão do PetCare) vai direto para a
+          O tutor paga por Pix pelo app. A sua parte (o preço do serviço menos {pct(COMISSAO_PRESTADOR)} de comissão do Petrilha) vai direto para a
           conta abaixo, pelo Pagar.me.
         </Texto>
         {ativos === false && <Texto suave tamanho={13}>O pagamento pelo app ainda não está ligado. Você pode cadastrar a conta desde já.</Texto>}

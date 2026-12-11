@@ -1,4 +1,4 @@
-# Gera o APK do PetCare no GitHub (sem conta Expo/EAS).
+# Gera o APK do Petrilha no GitHub (sem conta Expo/EAS).
 # - Enviar uma tag apk-*  (git tag apk-2 && git push origin apk-2): gera o APK e publica em Releases,
 #   com link fixo: https://github.com/RicardoCSZ/petcare/releases/latest
 # - Manual (Actions › "APK Android" › Run workflow): gera o APK só como Artifact (precisa de login para baixar).
@@ -47,14 +47,14 @@ jobs:
 
       - name: Nomear o APK
         run: |
-          NOME="petcare-${GITHUB_REF_NAME//\//-}.apk"
+          NOME="petrilha-${GITHUB_REF_NAME//\//-}.apk"
           cp android/app/build/outputs/apk/release/app-release.apk "$NOME"
           echo "APK=$NOME" >> "$GITHUB_ENV"
 
       - name: Publicar o APK (Artifact)
         uses: actions/upload-artifact@v4
         with:
-          name: petcare-apk
+          name: petrilha-apk
           path: ${{ env.APK }}
           retention-days: 14
 
@@ -63,6 +63,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: ${{ env.APK }}
-          name: PetCare ${{ github.ref_name }}
-          body: APK de teste do PetCare (assinado com chave de debug). Baixe o arquivo .apk abaixo e instale no Android.
+          name: Petrilha ${{ github.ref_name }}
+          body: APK de teste do Petrilha (assinado com chave de debug). Baixe o arquivo .apk abaixo e instale no Android.
           make_latest: true

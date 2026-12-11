@@ -21,8 +21,9 @@ import {
   gerarPix,
   informarGorjeta,
   informarPagamento,
-  pixParaPetCare,
+  pixParaPetrilha,
   txidGorjeta,
+  pagamentoExigido,
   watchConfigPagamentos,
   watchPagador,
   watchPagamento,
@@ -52,7 +53,7 @@ function Linha({ rotulo, valor, forte, cor }: { rotulo: string; valor: string; f
 export function PagamentoPedido({ pedido, souPrestador, souTutor }: { pedido: Pedido; souPrestador: boolean; souTutor: boolean }) {
   const { user } = useAuth();
   const cfg = useWatch(watchConfigPagamentos, []);
-  const ativos = cfg?.ativo === true;
+  const ativos = pagamentoExigido(cfg, pedido);
   const pagamento = useWatch(watchPagamento, ativos ? [pedido.id] : null);
   const recebedor = useWatch(watchRecebedor, ativos && souPrestador ? [pedido.prestadorId] : null);
   const cpfSalvo = useWatch(watchPagador, ativos && cfg?.modo === 'pagarme' && souTutor && user ? [user.uid] : null);
@@ -84,12 +85,12 @@ export function PagamentoPedido({ pedido, souPrestador, souTutor }: { pedido: Pe
   // Pix manual: centavos de identificação deixam o valor único no extrato (já gravados, se avisado).
   const centavos = manual && !pagamento?.pacoteId ? (pagamento?.centavos ?? centavosDe(pedido.id, 'pedido')) : 0;
   const total = v.totalTutor + centavos;
-  const codigo = manual ? pixParaPetCare(cfg, total, txidDoPedido(pedido.id)) : pagamento?.pixCopiaECola;
+  const codigo = manual ? pixParaPetrilha(cfg, total, txidDoPedido(pedido.id)) : pagamento?.pixCopiaECola;
   // Gorjeta: pedido pago pelo app e concluído, ainda sem gorjeta (ou recusada).
   const podeGorjeta =
     manual && souTutor && pedido.status === 'concluido' && status === 'pago' && (!pagamento?.gorjetaStatus || pagamento.gorjetaStatus === 'recusada');
   const centavosGorjeta = centavosDe(pedido.id, 'gorjeta');
-  const codigoGorjeta = podeGorjeta && gorjeta ? pixParaPetCare(cfg, gorjeta + centavosGorjeta, txidGorjeta(pedido.id)) : null;
+  const codigoGorjeta = podeGorjeta && gorjeta ? pixParaPetrilha(cfg, gorjeta + centavosGorjeta, txidGorjeta(pedido.id)) : null;
 
   // Manual: mostra o Pix até o tutor avisar (ou de novo se o admin não achou).
   const mostraPixManual = manual && aguardaPix && (!status || status === 'recusado');
@@ -180,7 +181,7 @@ export function PagamentoPedido({ pedido, souPrestador, souTutor }: { pedido: Pe
         <>
           <Linha rotulo="Serviço" valor={brl(v.valor)} />
           <Linha
-            rotulo={semTaxa ? 'Taxa de serviço PetCare' : `Taxa de serviço PetCare (${pct(TAXA_TUTOR)})`}
+            rotulo={semTaxa ? 'Taxa de serviço Petrilha' : `Taxa de serviço Petrilha (${pct(TAXA_TUTOR)})`}
             valor={semTaxa ? 'Grátis no 1º pedido 🎉' : brl(v.taxaTutor)}
             cor={semTaxa ? cores.sucesso : undefined}
           />
@@ -190,7 +191,7 @@ export function PagamentoPedido({ pedido, souPrestador, souTutor }: { pedido: Pe
       ) : (
         <>
           <Linha rotulo="Valor do serviço" valor={brl(v.valor)} />
-          <Linha rotulo={`Comissão PetCare (${pct(COMISSAO_PRESTADOR)})`} valor={`− ${brl(v.comissao)}`} />
+          <Linha rotulo={`Comissão Petrilha (${pct(COMISSAO_PRESTADOR)})`} valor={`− ${brl(v.comissao)}`} />
           <Linha rotulo="Você recebe" valor={brl(v.repasse)} forte cor={cores.sucesso} />
         </>
       )}
@@ -212,7 +213,7 @@ export function PagamentoPedido({ pedido, souPrestador, souTutor }: { pedido: Pe
         </View>
       )}
 
-      {/* ----- Pix manual (chave do PetCare) ----- */}
+      {/* ----- Pix manual (chave do Petrilha) ----- */}
       {mostraPixManual && codigo && (
         <View style={{ gap: 10, alignItems: 'center' }}>
           {status === 'recusado' && (
@@ -222,7 +223,7 @@ export function PagamentoPedido({ pedido, souPrestador, souTutor }: { pedido: Pe
           )}
           <QrCode valor={codigo} />
           <Texto suave tamanho={13} centro>
-            Pague {brl(total)} para {cfg.nomeRecebedor ?? 'PetCare'} lendo o QR Code ou com o Pix Copia e Cola. O valor já vem preenchido; pague
+            Pague {brl(total)} para {cfg.nomeRecebedor ?? 'Petrilha'} lendo o QR Code ou com o Pix Copia e Cola. O valor já vem preenchido; pague
             exatamente esse valor, com os centavos, para confirmarmos mais rápido.
           </Texto>
           <View style={{ alignSelf: 'stretch', gap: 8 }}>

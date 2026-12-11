@@ -48,7 +48,7 @@ export default function Indicacao() {
 
   async function compartilhar() {
     if (!codigo) return;
-    const texto = `Uso o PetCare para cuidar do meu pet: passeio, hospedagem e transporte com gente avaliada. Baixe o app e, no cadastro, use meu código ${codigo} em Perfil > Indique e ganhe.`;
+    const texto = `Uso o Petrilha para cuidar do meu pet: passeio, hospedagem e transporte com gente avaliada. Baixe o app e, no cadastro, use meu código ${codigo} em Perfil > Indique e ganhe.`;
     if (Platform.OS === 'web') {
       await Clipboard.setStringAsync(texto);
       notify('Convite copiado', 'Cole e envie para quem quiser indicar.');
@@ -163,7 +163,7 @@ export default function Indicacao() {
         ) : podeUsarCodigo(perfil, agora) ? (
           <>
             <Texto suave tamanho={13}>
-              Alguém indicou o PetCare para você? Digite o código (vale até {PRAZO_DIAS} dias depois do cadastro).
+              Alguém indicou o Petrilha para você? Digite o código (vale até {PRAZO_DIAS} dias depois do cadastro).
             </Texto>
             <Campo
               value={digitado}

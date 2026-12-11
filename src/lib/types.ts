@@ -267,14 +267,15 @@ export interface Pedido {
   observacoes?: string;
 }
 
-/** pedidoPrivado/{id} — endereço e telefone do tutor; o prestador só lê depois de aceitar. */
+/** pedidoPrivado/{id} — endereço do tutor; o prestador só lê depois de aceitar. */
 import type { LocalServico } from './geo';
 
 export interface PedidoPrivado {
   tutorId: string;
   prestadorId: string;
   endereco: string;
-  telefone: string;
+  /** Pedidos antigos: telefone não é mais gravado nem mostrado. */
+  telefone?: string;
   /** Coordenada do endereço, para o check-in (src/lib/presenca.ts). */
   geo?: LocalServico | null;
 }

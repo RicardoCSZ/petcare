@@ -72,7 +72,7 @@ export default function SolicitarPetShop() {
           />
           <OpcaoQuemLeva
             icone="car-outline"
-            titulo="Um motorista do PetCare leva"
+            titulo="Um motorista do Petrilha leva"
             texto="Um motorista busca o pet em casa, leva, espera o serviço e traz de volta. O transporte é pago a ele."
             onPress={() => setQuemLeva('motorista')}
           />
@@ -119,7 +119,7 @@ export default function SolicitarPetShop() {
 
   return (
     <Tela>
-      <Texto suave>Escolha o pet shop. Você mesmo leva o pet, ou um motorista do PetCare busca, leva, espera o serviço e traz de volta.</Texto>
+      <Texto suave>Escolha o pet shop. Você mesmo leva o pet, ou um motorista do Petrilha busca, leva, espera o serviço e traz de volta.</Texto>
       <BannerServico tipo="transporte" />
       {petShops.length > 0 && (
         <>

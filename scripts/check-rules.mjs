@@ -130,7 +130,7 @@ async function criar(extra, { ocupacao = true, fimErrado = false } = {}) {
     const fimMs = p.agendadoPara.toMillis() + (p.duracaoMin ?? 60) * 60_000 - (fimErrado ? 30 * 60_000 : 0);
     b.set(doc(db, 'ocupacoes', ref.id), { prestadorId: p.prestadorId, inicio: p.agendadoPara, fim: Timestamp.fromMillis(fimMs) });
   }
-  b.set(doc(db, 'pedidoPrivado', ref.id), { tutorId: maria, prestadorId: extra?.prestadorId ?? joao, endereco: 'Rua X, 1', telefone: '(11) 9' });
+  b.set(doc(db, 'pedidoPrivado', ref.id), { tutorId: maria, prestadorId: extra?.prestadorId ?? joao, endereco: 'Rua X, 1' });
   await b.commit();
   return ref.id;
 }
@@ -811,9 +811,9 @@ await mustFail('agendamento na loja no passado', () => setDoc(doc(collection(db,
 await mustFail('agendamento já em andamento', () => setDoc(doc(collection(db, 'agendamentosLoja')), agendamento({ status: 'no_petshop' })));
 await mustFail('agendamento com nome de serviço trocado', () => setDoc(doc(collection(db, 'agendamentosLoja')), agendamento({ nomesServicos: { p1: 'Spa' } })));
 await mustPass('tutora agenda direto na loja (leva o pet)', () => setDoc(agRef, agendamento()));
-const contatoAg = doc(db, 'agendamentosLoja', agRef.id, 'privado', 'contato');
-await mustFail('telefone do agendamento em nome de outro', () => setDoc(contatoAg, { tutorId: joao, telefone: '44999990000' }));
-await mustPass('tutora deixa o telefone para a loja', () => setDoc(contatoAg, { tutorId: maria, telefone: '44999990000' }));
+await mustFail('tutora deixa o telefone para a loja (telefone não é compartilhado)', () =>
+  setDoc(doc(db, 'agendamentosLoja', agRef.id, 'privado', 'contato'), { tutorId: maria, telefone: '44999990000' }),
+);
 const agEtapa = (status, extra = {}) => ({ status, [`tempos.${status}`]: serverTimestamp(), ...extra });
 await mustFail('tutora marca que o pet chegou', () => updateDoc(agRef, agEtapa('no_petshop')));
 await logout();
@@ -823,7 +823,7 @@ await logout();
 await login(demo('loja'));
 const agLoja = doc(db, 'agendamentosLoja', agRef.id);
 await mustPass('loja lê o agendamento', () => getDoc(agLoja));
-await mustPass('loja lê o telefone do tutor (agendamento ativo)', () => getDoc(doc(db, 'agendamentosLoja', agRef.id, 'privado', 'contato')));
+await mustFail('loja lê telefone do tutor', () => getDoc(doc(db, 'contacts', maria)));
 // Pausa da agenda: nada para antes do fim da pausa.
 await mustPass('loja pausa a agenda por 3 dias', () =>
   updateDoc(lojaRef, { pausadoAte: Timestamp.fromMillis(Date.now() + 3 * 86_400_000), pausaMotivo: 'Feriado' }),

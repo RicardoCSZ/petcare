@@ -136,7 +136,7 @@ export default function Configuracoes() {
       <Botao titulo="Termos e privacidade" variante="claro" onPress={() => router.push('/termos')} />
       <Botao titulo="Excluir minha conta" variante="perigoContorno" onPress={() => router.push('/excluir-conta')} />
 
-      <Text style={{ color: cores.textoSuave, textAlign: 'center', marginTop: 24, fontSize: 12 }}>PetCare v{Constants.expoConfig?.version ?? '1.0.0'}</Text>
+      <Text style={{ color: cores.textoSuave, textAlign: 'center', marginTop: 24, fontSize: 12 }}>Petrilha v{Constants.expoConfig?.version ?? '1.0.0'}</Text>
     </Tela>
   );
 }

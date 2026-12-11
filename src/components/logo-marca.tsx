@@ -44,14 +44,14 @@ const PROPORCAO = 1094 / 704;
 const CENTRO_CORACAO = '53.2% 61.2%';
 
 /**
- * Marca do PetCare: cachorro e gato de frente um para o outro com o coração vermelho entre eles,
+ * Marca do Petrilha: cachorro e gato de frente um para o outro com o coração vermelho entre eles,
  * que pulsa como um coração. O coração é uma camada separada da arte, por cima dos bichos.
  */
 export function LogoMarca({ tamanho = 72, animado = true }: { tamanho?: number; animado?: boolean }) {
   const { escala } = useBatida(animado);
   const camada = { position: 'absolute', width: '100%', height: '100%' } as const;
   return (
-    <View style={{ width: tamanho * PROPORCAO, height: tamanho }} accessibilityRole="image" accessibilityLabel="PetCare">
+    <View style={{ width: tamanho * PROPORCAO, height: tamanho }} accessibilityRole="image" accessibilityLabel="Petrilha">
       <Image source={require('../../assets/images/marca-bichos.png')} style={camada} contentFit="contain" />
       <Animated.View style={[camada, { transformOrigin: CENTRO_CORACAO, transform: [{ scale: escala }] }]}>
         <Image source={require('../../assets/images/marca-coracao.png')} style={{ width: '100%', height: '100%' }} contentFit="contain" />

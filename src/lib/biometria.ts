@@ -50,7 +50,7 @@ export async function definirBiometria(uid: string, ativa: boolean) {
 }
 
 /** Mostra a tela do sistema; true quando a pessoa foi reconhecida. */
-export async function autenticarBiometria(mensagem = 'Desbloquear o PetCare') {
+export async function autenticarBiometria(mensagem = 'Desbloquear o Petrilha') {
   const la = carregar();
   if (!la) return false;
   try {

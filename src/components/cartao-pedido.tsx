@@ -15,7 +15,7 @@ import {
   textoDiarias,
   textoDuracao,
 } from '@/lib/format';
-import type { Pedido, StatusPedido } from '@/lib/types';
+import type { Pedido, Review, StatusPedido } from '@/lib/types';
 
 import { cores, raio } from './ui';
 import { FotoPet, SeloStatus, visualServico } from './visual';
@@ -30,7 +30,7 @@ export function tituloPedido(p: Pedido) {
 }
 
 /** Cartão de um pedido nas listas: pet com o ícone do serviço, quando, com quem, progresso e valor. */
-export function CartaoPedido({ pedido, visao }: { pedido: Pedido; visao: 'tutor' | 'prestador' }) {
+export function CartaoPedido({ pedido, visao, avaliacao }: { pedido: Pedido; visao: 'tutor' | 'prestador'; avaliacao?: Pick<Review, 'nota' | 'comentario'> | null }) {
   const v = visualServico[pedido.tipo];
   const novoParaMim = pedido.status === 'aguardando' && visao === 'prestador';
   const emAndamento = ativo(pedido.status) && pedido.status !== 'aguardando';
@@ -98,6 +98,25 @@ export function CartaoPedido({ pedido, visao }: { pedido: Pedido; visao: 'tutor'
           <Text style={{ fontSize: 12, color: cores.textoSuave }}>
             Etapa {etapa + 1} de {etapas.length} · {statusLabel(pedido.status, pedido.tipo)}
           </Text>
+        </View>
+      )}
+
+      {/* Avaliação que o tutor deu a este serviço (histórico do prestador) */}
+      {avaliacao && (
+        <View
+          accessibilityLabel={`Avaliação do tutor: ${avaliacao.nota} de 5${avaliacao.comentario ? `. ${avaliacao.comentario}` : ''}`}
+          style={{ marginHorizontal: 14, marginBottom: 12, backgroundColor: cores.avisoClaro, borderRadius: raio.m, padding: 10, gap: 4 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+            {[1, 2, 3, 4, 5].map((n) => (
+              <Ionicons key={n} name={n <= avaliacao.nota ? 'star' : 'star-outline'} size={14} color={cores.estrela} />
+            ))}
+            <Text style={{ marginLeft: 6, fontSize: 12, fontWeight: '700', color: cores.textoSuave }}>Avaliação do tutor</Text>
+          </View>
+          {avaliacao.comentario ? (
+            <Text style={{ fontSize: 13, color: cores.texto, fontStyle: 'italic' }} numberOfLines={3}>
+              “{avaliacao.comentario}”
+            </Text>
+          ) : null}
         </View>
       )}
 

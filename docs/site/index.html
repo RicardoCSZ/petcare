@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RCSouza Apps</title>
+<meta name="description" content="RCSouza Apps — desenvolvimento de aplicativos móveis.">
+<style>
+  :root { --fg:#1d2433; --muted:#5b6475; --accent:#1a73e8; --bg:#f7f8fa; --card:#fff; --line:#e3e6eb; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--fg); background:var(--bg); line-height:1.6; }
+  header { background:var(--card); border-bottom:1px solid var(--line); }
+  .wrap { max-width:860px; margin:0 auto; padding:0 20px; }
+  header .wrap { display:flex; align-items:center; justify-content:space-between; height:64px; }
+  .brand { font-weight:700; font-size:1.2rem; text-decoration:none; color:var(--fg); }
+  nav a { color:var(--muted); text-decoration:none; margin-left:18px; font-size:.95rem; }
+  nav a:hover { color:var(--accent); }
+  .hero { padding:56px 0 32px; }
+  .hero h1 { font-size:2rem; margin:0 0 8px; }
+  .hero p { color:var(--muted); margin:0; font-size:1.05rem; }
+  h2 { font-size:1.3rem; margin:40px 0 16px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; }
+  .card h3 { margin:0 0 6px; font-size:1.05rem; }
+  .card p { margin:0 0 12px; color:var(--muted); font-size:.95rem; }
+  .card a { color:var(--accent); text-decoration:none; font-size:.9rem; }
+  .card .soon { color:var(--muted); font-size:.85rem; }
+  footer { margin-top:56px; padding:24px 0; border-top:1px solid var(--line); color:var(--muted); font-size:.85rem; }
+  footer a { color:var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <a class="brand" href="./">RCSouza Apps</a>
+    <nav><a href="#apps">Apps</a><a href="#contato">Contato</a></nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <h1>RCSouza Apps</h1>
+    <p>Desenvolvimento de aplicativos móveis que conectam pessoas e serviços.</p>
+  </section>
+
+  <section id="apps">
+    <h2>Nossos aplicativos</h2>
+    <div class="grid">
+      <div class="card">
+        <h3>Rota Junto</h3>
+        <p>Caronas compartilhadas entre cidades: motoristas oferecem vagas e passageiros reservam trechos.</p>
+        <a href="privacidade-rota-junto.html">Política de privacidade</a>
+      </div>
+      <div class="card">
+        <h3>CareLink</h3>
+        <p>Encontre e reserve cuidadores de idosos próximos, por dia ou por mês.</p>
+        <span class="soon">Em breve</span>
+      </div>
+      <div class="card">
+        <h3>Petrilha</h3>
+        <p>Passeio, hospedagem e transporte para pets: conecte tutores a prestadores verificados e pet shops.</p>
+        <a href="privacidade-petrilha.html">Política de privacidade</a> · <a href="excluir-conta-petrilha.html">Excluir conta</a>
+      </div>
+    </div>
+  </section>
+
+  <section id="contato">
+    <h2>Contato</h2>
+    <p>Dúvidas, suporte ou solicitações sobre dados pessoais: <a href="mailto:rcesarsouza94@gmail.com">rcesarsouza94@gmail.com</a></p>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">© 2026 RCSouza Apps · <a href="privacidade-rota-junto.html">Privacidade (Rota Junto)</a> · <a href="privacidade-petrilha.html">Privacidade (Petrilha)</a></div>
+</footer>
+</body>
+</html>

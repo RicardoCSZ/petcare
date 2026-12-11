@@ -7,7 +7,7 @@ import { FormSolicitacao } from '@/components/form-solicitacao';
 import { SeletorRotina } from '@/components/seletor-rotina';
 import { Rotulo, cores } from '@/components/ui';
 import { ROTINA_PADRAO } from '@/lib/diario';
-import { MAX_DIARIAS, entregaLabel, textoDiarias } from '@/lib/format';
+import { MAX_DIARIAS, textoDiarias } from '@/lib/format';
 import { lerModelo } from '@/lib/repetir';
 import type { Entrega } from '@/lib/types';
 
@@ -20,9 +20,20 @@ const tarefas = [
   { icone: 'shield-checkmark-outline', titulo: 'Cuidador verificado' },
 ] as const;
 
-const ENTREGAS: { valor: Entrega; icone: keyof typeof Ionicons.glyphMap; desc: string }[] = [
-  { valor: 'tutor', icone: 'walk-outline', desc: 'Você leva o pet até a casa do cuidador e busca no fim. O endereço é liberado no aceite.' },
-  { valor: 'cuidador', icone: 'car-outline', desc: 'O cuidador busca o pet na sua casa e devolve no fim (check-in e check-out no seu endereço).' },
+// O pet sempre fica na casa do cuidador; aqui o tutor escolhe só quem faz o trajeto.
+const ENTREGAS: { valor: Entrega; icone: keyof typeof Ionicons.glyphMap; titulo: string; desc: string }[] = [
+  {
+    valor: 'tutor',
+    icone: 'walk-outline',
+    titulo: 'Eu deixo e busco na casa do cuidador',
+    desc: 'Você leva o pet até a casa do cuidador e busca no fim. O endereço é liberado no aceite.',
+  },
+  {
+    valor: 'cuidador',
+    icone: 'car-outline',
+    titulo: 'O cuidador busca e devolve na minha casa',
+    desc: 'O cuidador busca o pet na sua casa e traz de volta no fim.',
+  },
 ];
 
 /** Tela 11 — Hospedagem: o pet fica na casa do cuidador, por diárias. */
@@ -54,7 +65,10 @@ export default function SolicitarHospedagem() {
             </View>
           </View>
           <View style={{ gap: 8 }}>
-            <Rotulo>Quem leva o pet?</Rotulo>
+            <Rotulo>Como o pet chega até o cuidador?</Rotulo>
+            <Text style={{ fontSize: 13, color: cores.textoSuave, lineHeight: 18 }}>
+              O pet fica hospedado na casa do cuidador. Aqui você escolhe só quem faz o trajeto.
+            </Text>
             {ENTREGAS.map((e) => {
               const ativo = entrega === e.valor;
               return (
@@ -75,7 +89,7 @@ export default function SolicitarHospedagem() {
                   }}>
                   <Ionicons name={e.icone} size={24} color={ativo ? cores.roxo : cores.textoSuave} />
                   <View style={{ flex: 1 }}>
-                    <Text style={{ fontWeight: '700', color: cores.texto }}>{entregaLabel[e.valor]}</Text>
+                    <Text style={{ fontWeight: '700', color: cores.texto }}>{e.titulo}</Text>
                     <Text style={{ fontSize: 13, color: cores.textoSuave, lineHeight: 18 }}>{e.desc}</Text>
                   </View>
                   <Ionicons name={ativo ? 'radio-button-on' : 'radio-button-off'} size={22} color={ativo ? cores.roxo : cores.textoSuave} />

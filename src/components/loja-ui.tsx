@@ -175,7 +175,7 @@ export function FormLoja({ uid, loja, onFim }: { uid: string; loja: PetShop | nu
         <View style={{ gap: 6, alignItems: 'center', paddingTop: 4 }}>
           <Text style={{ fontSize: 19, fontWeight: '800', color: cores.texto }}>Cadastre seu pet shop</Text>
           <Texto suave centro>
-            Tutores escolhem sua loja e um motorista do PetCare leva e traz o pet. Você recebe os serviços direto no balcão.
+            Tutores escolhem sua loja e um motorista do Petrilha leva e traz o pet. Você recebe os serviços direto no balcão.
           </Texto>
         </View>
       )}

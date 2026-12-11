@@ -1,4 +1,4 @@
-# PetCare
+# Petrilha
 
 Passeio, transporte ao pet shop e pet sitter. Expo (React Native) + Firebase (Auth + Firestore),
 mesma arquitetura do CareLink: sem servidor próprio, regras do Firestore como camada de negócio.
@@ -216,7 +216,7 @@ tutor gera o Pix no pedido (`criarPix`, QR Code + copia e cola, 1 h); o webhook 
 
 ### Pix manual (modo padrão, sem servidor)
 
-Enquanto não houver Pagar.me, o PetCare recebe na própria chave Pix e repassa à mão:
+Enquanto não houver Pagar.me, o Petrilha recebe na própria chave Pix e repassa à mão:
 
 1. Firestore (console): crie `config/pagamentos` com `ativo: true` (boolean), `modo: "manual"`,
    `chavePix` (no formato do Pix: CPF/CNPJ só números, celular `+5544999999999`, e-mail ou chave aleatória),
@@ -233,7 +233,7 @@ Para trocar pelo automático: `modo: "pagarme"` e os passos abaixo.
 
 Cada Pix manual (pedido, pacote, gorjeta) leva **centavos de identificação** (1–99, tirados do id; campo
 `centavos`/`gorjetaCentavos`, já somados em `totalTutor`), para o valor ser único e o admin achar o pagamento
-no extrato só pelo valor. Ficam com o PetCare. As regras exigem os centavos.
+no extrato só pelo valor. Ficam com o Petrilha. As regras exigem os centavos.
 
 Opcionais em `config/pagamentos`: `avisarAdmins` (lista de UIDs que recebem push quando um tutor avisa um Pix
 ou gorjeta) e `primeiroSemTaxa: true` (primeiro pedido do tutor sem a taxa de 5%; o pagamento sai com

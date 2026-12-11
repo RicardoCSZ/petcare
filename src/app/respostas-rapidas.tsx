@@ -51,7 +51,7 @@ export default function RespostasRapidas() {
   }
 
   async function restaurar() {
-    if (!(await confirm('Voltar às padrão', 'Trocar suas respostas pelas sugestões do PetCare?', 'Trocar'))) return;
+    if (!(await confirm('Voltar às padrão', 'Trocar suas respostas pelas sugestões do Petrilha?', 'Trocar'))) return;
     setRascunho(padraoDo(perfil?.papel));
   }
 

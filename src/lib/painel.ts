@@ -53,7 +53,7 @@ export function numerosDoMes(m: Mes, pedidos: Pedido[], pagamentos: (Pagamento &
     recusados: recebidos.filter((p) => p.status === 'recusado').length,
     /** Total pago pelos tutores (sem estornos). */
     movimentado: soma(validos.map((p) => p.totalTutor)) + soma(pacotesMes.map((p) => p.totalTutor)),
-    /** Receita do PetCare: taxa do tutor + comissão do prestador (avulsos + pacotes). */
+    /** Receita do Petrilha: taxa do tutor + comissão do prestador (avulsos + pacotes). */
     receita: soma(validos.map((p) => p.totalTutor - p.repasse)) + soma(pacotesMes.map((p) => p.totalTutor - p.repasse)),
     taxasTutor: soma(validos.map((p) => p.taxaTutor)) + soma(pacotesMes.map((p) => p.taxaTutor)),
     comissoes: soma(validos.map((p) => p.comissao)) + soma(pacotesMes.map((p) => p.comissao)),
@@ -78,7 +78,7 @@ const csvCampo = (v: string) => (/[;"\n]/.test(v) ? `"${v.replace(/"/g, '""')}"`
 
 /** Linhas do relatório para o contador (separador ";" e vírgula decimal, como o Excel em português abre). */
 export function linhasRelatorio(pagamentos: (Pagamento & { id: string })[], pacotes: Pacote[] = []) {
-  const cab = ['Data', 'Pedido', 'Identificador Pix', 'Tutor', 'Prestador', 'Total pago', 'Taxa tutor', 'Comissão prestador', 'Repasse', 'Receita PetCare', 'Situação', 'Repassado em', 'Gorjeta'];
+  const cab = ['Data', 'Pedido', 'Identificador Pix', 'Tutor', 'Prestador', 'Total pago', 'Taxa tutor', 'Comissão prestador', 'Repasse', 'Receita Petrilha', 'Situação', 'Repassado em', 'Gorjeta'];
   const linhas = pagamentos
     .slice()
     .sort((a, b) => (a.confirmadoEm?.toMillis() ?? 0) - (b.confirmadoEm?.toMillis() ?? 0))

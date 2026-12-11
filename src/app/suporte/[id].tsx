@@ -60,7 +60,7 @@ export default function Chamado() {
             onChangeText={setTexto}
             multiline
             maxLength={MAX_MENSAGEM}
-            placeholder={comoEquipe ? 'Responder como equipe PetCare' : chamado.status === 'encerrado' ? 'Escreva para reabrir o chamado' : 'Escreva uma mensagem'}
+            placeholder={comoEquipe ? 'Responder como equipe Petrilha' : chamado.status === 'encerrado' ? 'Escreva para reabrir o chamado' : 'Escreva uma mensagem'}
             placeholderTextColor={cores.textoSuave}
             style={{ flex: 1, maxHeight: 120, borderWidth: 1, borderColor: cores.borda, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 10, color: cores.texto, backgroundColor: '#fff' }}
           />
@@ -109,7 +109,7 @@ export default function Chamado() {
                   paddingVertical: 8,
                   gap: 2,
                 }}>
-                {daEquipe && !minha ? <Text style={{ color: cores.azul, fontWeight: '800', fontSize: 12 }}>Equipe PetCare</Text> : null}
+                {daEquipe && !minha ? <Text style={{ color: cores.azul, fontWeight: '800', fontSize: 12 }}>Equipe Petrilha</Text> : null}
                 <Text style={{ color: minha ? '#fff' : cores.texto, lineHeight: 20 }}>{m.texto}</Text>
                 <Text style={{ color: minha ? 'rgba(255,255,255,0.8)' : cores.textoSuave, fontSize: 11, alignSelf: 'flex-end' }}>{dataHora(m.criadoEm)}</Text>
               </View>

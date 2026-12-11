@@ -380,7 +380,7 @@ export function Logo({ tamanho = 56, comNome = true }: { tamanho?: number; comNo
   return (
     <View style={{ alignItems: 'center', gap: 4 }}>
       <LogoMarca tamanho={tamanho} animado={false} />
-      {comNome ? <Text style={{ fontSize: tamanho * 0.6, fontWeight: '800', color: cores.texto, letterSpacing: -0.5 }}>PetCare</Text> : null}
+      {comNome ? <Text style={{ fontSize: tamanho * 0.6, fontWeight: '800', color: cores.texto, letterSpacing: -0.5 }}>Petrilha</Text> : null}
     </View>
   );
 }

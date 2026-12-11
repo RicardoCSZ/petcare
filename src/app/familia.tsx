@@ -68,7 +68,7 @@ export default function Familia() {
   }
 
   async function compartilhar(c: ConviteFamilia) {
-    const texto = `${primeiro(perfil!.nome)} convidou você para acompanhar os pets no PetCare. No app, abra Perfil > Família e digite o código ${c.codigo} (vale até ${validade(c)}).`;
+    const texto = `${primeiro(perfil!.nome)} convidou você para acompanhar os pets no Petrilha. No app, abra Perfil > Família e digite o código ${c.codigo} (vale até ${validade(c)}).`;
     if (Platform.OS === 'web') {
       await Clipboard.setStringAsync(texto);
       notify('Convite copiado', 'Cole e envie para o familiar.');

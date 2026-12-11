@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Image, Linking, Pressable, Text, View } from 'react-native';
+import { Image, Pressable, Text, View } from 'react-native';
 
 import { tituloPedido } from '@/components/cartao-pedido';
 import { CartaoPetPedido } from '@/components/cartao-pet-pedido';
@@ -44,7 +44,7 @@ import { useWatch } from '@/lib/hooks';
 import { confirm, notify } from '@/lib/notify';
 import { categoriaLabel, statusProblemaLabel, watchMeuProblema } from '@/lib/problemas';
 import { calcularValores } from '@/lib/comissao';
-import { podeReceber, watchConfigPagamentos } from '@/lib/pagamentos';
+import { pagamentoExigido, podeReceber, watchConfigPagamentos } from '@/lib/pagamentos';
 import { abrirNoMapa } from '@/lib/mapas';
 import { formatarPlaca, textoVeiculo } from '@/lib/verificacao';
 import { DISTANCIA_MAX_M, checkOutNoBatch, fazerCheckIn, textoDistancia, verificarPresenca, watchPresenca, type Presenca, type Verificacao } from '@/lib/presenca';
@@ -154,7 +154,8 @@ export default function DetalhePedido() {
   const meuProblema = useWatch(watchMeuProblema, user ? [id, user.uid] : null);
   // Pagamento pelo app (Pix com comissão) ligado em config/pagamentos.
   const cfgPagamentos = useWatch(watchConfigPagamentos, []);
-  const pagamentosAtivos = cfgPagamentos?.ativo === true;
+  // Pedidos anteriores a config/pagamentos.inicio seguem pagos direto ao prestador.
+  const pagamentosAtivos = pagamentoExigido(cfgPagamentos, pedido);
   const [nota, setNota] = useState('5');
   const [comentario, setComentario] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -428,7 +429,7 @@ Se você já está no endereço, continue. O tutor verá essa distância.`,
               ) : (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                   <Ionicons name="sparkles-outline" size={14} color={cores.primaria} />
-                  <Text style={{ color: cores.primaria, fontWeight: '700', fontSize: 13 }}>Novo no PetCare</Text>
+                  <Text style={{ color: cores.primaria, fontWeight: '700', fontSize: 13 }}>Novo no Petrilha</Text>
                 </View>
               )
             ) : null}
@@ -495,6 +496,25 @@ Se você já está no endereço, continue. O tutor verá essa distância.`,
             </View>
           )}
         </View>
+        {/* Prestador: pet, endereço, alertas e saúde dentro do cartão do tutor. */}
+        {souPrestador && (
+          <CartaoPetPedido
+            embutido
+            pet={pedido.pet}
+            outros={pedido.outrosPets ?? []}
+            recadoTutor={pedido.observacoes || undefined}
+            local={
+              ativo(pedido.status) && !(pedido.tipo === 'petsitter' && pedido.entrega === 'tutor')
+                ? {
+                    rotulo: pedido.tipo === 'transporte' ? 'BUSCAR O PET EM' : pedido.tipo === 'petsitter' ? 'BUSCAR E DEVOLVER O PET EM' : 'ONDE',
+                    texto: privado?.endereco || pedido.bairro,
+                    acao: privado?.endereco ? 'Abrir no mapa' : 'Endereço completo após o aceite · ver região',
+                    onPress: () => abrirNoMapa(privado?.endereco || pedido.bairro),
+                  }
+                : null
+            }
+          />
+        )}
       </Cartao>
 
       {/* Emergência: só para quem está com o pet. */}
@@ -538,25 +558,6 @@ Se você já está no endereço, continue. O tutor verá essa distância.`,
         <RegistroPresenca rotulo="Check-in" p={presenca.checkin} />
         <RegistroPresenca rotulo="Check-out" p={presenca.checkout} />
       </Cartao>
-
-      {/* Prestador: pet, endereço, alertas e saúde num cartão só (ordem em que ele decide aceitar). */}
-      {souPrestador && (
-        <CartaoPetPedido
-          pet={pedido.pet}
-          outros={pedido.outrosPets ?? []}
-          recadoTutor={pedido.observacoes || undefined}
-          local={
-            ativo(pedido.status) && !(pedido.tipo === 'petsitter' && pedido.entrega === 'tutor')
-              ? {
-                  rotulo: pedido.tipo === 'transporte' ? 'BUSCAR O PET EM' : pedido.tipo === 'petsitter' ? 'BUSCAR E DEVOLVER O PET EM' : 'ONDE',
-                  texto: privado?.endereco || pedido.bairro,
-                  acao: privado?.endereco ? 'Abrir no mapa' : 'Endereço completo após o aceite · ver região',
-                  onPress: () => abrirNoMapa(privado?.endereco || pedido.bairro),
-                }
-              : null
-          }
-        />
-      )}
 
       {/* Pet (e pet shop no transporte) */}
       {(!souPrestador || pedido.petShopNome) && (
@@ -674,20 +675,11 @@ Se você já está no endereço, continue. O tutor verá essa distância.`,
         </Cartao>
       )}
 
-      {privado && (
+      {/* Telefone não é compartilhado (contato pelo chat do app); só o endereço é liberado. */}
+      {privado && !souPrestador && (
         <Cartao>
           <Subtitulo>Contato</Subtitulo>
-          {souPrestador ? (
-            <>
-              {privado.telefone ? (
-                <Link onPress={() => Linking.openURL(`tel:${privado.telefone}`)}>
-                  Ligar para {pedido.tutorNome.split(' ')[0]}: {privado.telefone}
-                </Link>
-              ) : null}
-            </>
-          ) : (
-            <Texto suave>Seu endereço e telefone foram liberados para {pedido.prestadorNome.split(' ')[0]}.</Texto>
-          )}
+          <Texto suave>Seu endereço foi liberado para {pedido.prestadorNome.split(' ')[0]}.</Texto>
         </Cartao>
       )}
 

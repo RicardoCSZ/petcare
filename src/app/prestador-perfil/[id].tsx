@@ -40,6 +40,8 @@ export default function PerfilPrestador() {
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState('');
   const [bioAberta, setBioAberta] = useState(false);
+  // Comentários das avaliações começam fechados (só o resumo aparece) para a página não ficar longa.
+  const [avaliacoesAbertas, setAvaliacoesAbertas] = useState(false);
 
   if (p === undefined || !reviews) return <Carregando />;
   if (!p || p.papel !== 'prestador') return <Tela><Texto>Prestador não encontrado.</Texto></Tela>;
@@ -189,7 +191,7 @@ export default function PerfilPrestador() {
               ) : null}
               {desde ? (
                 <Text style={{ color: cores.textoSuave, fontSize: 12, marginTop: 8 }}>
-                  No PetCare desde {MESES[desde.getMonth()]}/{desde.getFullYear()}
+                  No Petrilha desde {MESES[desde.getMonth()]}/{desde.getFullYear()}
                 </Text>
               ) : null}
             </Bloco>
@@ -216,7 +218,28 @@ export default function PerfilPrestador() {
                     ))}
                   </View>
                 </View>
-                {reviews.slice(0, 3).map((r) => (
+                {/* Abre e fecha os comentários */}
+                <Pressable
+                  onPress={() => setAvaliacoesAbertas((a) => !a)}
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: avaliacoesAbertas }}
+                  style={({ pressed }) => ({
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 6,
+                    minHeight: 44,
+                    borderTopWidth: 1,
+                    borderTopColor: cores.borda,
+                    paddingTop: 10,
+                    opacity: pressed ? 0.6 : 1,
+                  })}>
+                  <Text style={{ color: cores.primaria, fontWeight: '700' }}>
+                    {avaliacoesAbertas ? 'Ocultar comentários' : `Ver comentários (${reviews.length})`}
+                  </Text>
+                  <Ionicons name={avaliacoesAbertas ? 'chevron-up' : 'chevron-down'} size={16} color={cores.primaria} />
+                </Pressable>
+                {avaliacoesAbertas && reviews.slice(0, 3).map((r) => (
                   <View key={r.id} style={{ borderTopWidth: 1, borderTopColor: cores.borda, paddingTop: 12, gap: 6 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                       <Avatar nome={r.tutorNome} tamanho={32} />
@@ -229,7 +252,7 @@ export default function PerfilPrestador() {
                     {r.comentario ? <Text style={{ color: cores.texto, lineHeight: 20 }}>“{r.comentario}”</Text> : null}
                   </View>
                 ))}
-                {reviews.length > 3 ? (
+                {avaliacoesAbertas && reviews.length > 3 ? (
                   <Pressable onPress={() => router.push(`/avaliacoes/${p.id}`)} hitSlop={8}>
                     <Text style={{ color: cores.primaria, fontWeight: '700' }}>Ver todas as {reviews.length} avaliações</Text>
                   </Pressable>
@@ -255,7 +278,7 @@ export default function PerfilPrestador() {
             <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', paddingHorizontal: 4 }}>
               <Ionicons name="shield-checkmark-outline" size={18} color={cores.primaria} />
               <Text style={{ flex: 1, color: cores.textoSuave, fontSize: 12 }}>
-                Identidade, selfie, comprovante de residência e antecedentes criminais conferidos pela equipe do PetCare.
+                Identidade, selfie, comprovante de residência e antecedentes criminais conferidos pela equipe do Petrilha.
               </Text>
             </View>
           ) : null}

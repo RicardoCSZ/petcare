@@ -195,7 +195,7 @@ export function MenuPerfil() {
     {
       icone: 'gift-outline',
       titulo: 'Indique e ganhe',
-      sub: prestador ? 'Indicações viram destaque na busca' : 'Convide amigos para o PetCare',
+      sub: prestador ? 'Indicações viram destaque na busca' : 'Convide amigos para o Petrilha',
       rota: '/indicacao',
       cor: cores.aviso,
     },
@@ -343,7 +343,7 @@ export function MenuPerfil() {
           <Ionicons name="log-out-outline" size={20} color={cores.perigo} />
           <Text style={{ color: cores.perigo, fontWeight: '700' }}>Sair da conta</Text>
         </Pressable>
-        <Text style={{ textAlign: 'center', color: cores.textoSuave, fontSize: 12, marginTop: 14 }}>PetCare v{Constants.expoConfig?.version ?? '1.0.0'}</Text>
+        <Text style={{ textAlign: 'center', color: cores.textoSuave, fontSize: 12, marginTop: 14 }}>Petrilha v{Constants.expoConfig?.version ?? '1.0.0'}</Text>
       </ScrollView>
     </View>
   );

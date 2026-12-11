@@ -113,7 +113,7 @@ export const criarPix = onCall({ secrets: [PAGARME_SECRET_KEY], region: 'southam
       type: 'individual',
       phones: { mobile_phone: { country_code: '55', area_code: fone.ddd, number: fone.numero } },
     },
-    items: [{ code: pedidoId, amount: v.totalTutor, quantity: 1, description: `PetCare · ${p.tipo} · ${p.pet?.nome ?? 'pet'}`.slice(0, 256) }],
+    items: [{ code: pedidoId, amount: v.totalTutor, quantity: 1, description: `Petrilha · ${p.tipo} · ${p.pet?.nome ?? 'pet'}`.slice(0, 256) }],
     payments: [
       {
         payment_method: 'pix',

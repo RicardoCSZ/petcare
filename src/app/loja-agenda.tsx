@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { ACAO_LOJA, ESPECIE, PORTE, seloLoja } from '@/components/agendamento-loja';
-import { ContatoTutor } from '@/components/contato-tutor';
 import { Abas, Avatar, Botao, Carregando, Selo, Tela, Texto, cores, raio } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
 import { PROXIMA_ETAPA_LOJA, agendamentoAtivo, mudarAgendamento, servicosDoAgendamento, statusAgendamentoLabel, watchAgendamentosLoja } from '@/lib/agendamentos';
@@ -285,7 +284,6 @@ function CartaoLevado({ agendamento: a, novo }: { agendamento: AgendamentoLoja; 
         </View>
         <Info icone="person-outline" texto={`Tutor: ${a.tutorNome.split(' ')[0]}`} />
         {a.observacoes ? <Info icone="chatbox-ellipses-outline" texto={a.observacoes} /> : null}
-        {!encerrado && <ContatoTutor agendamentoId={a.id} tutorNome={a.tutorNome} petNome={pet.nome} />}
         {proxima && (
           <View style={{ marginTop: 4 }}>
             <Botao titulo={proxima.titulo} carregando={ocupado} onPress={avancar} />

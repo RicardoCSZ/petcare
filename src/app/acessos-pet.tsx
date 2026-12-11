@@ -89,7 +89,7 @@ export default function AcessosPet() {
       )}
 
       <Texto suave centro tamanho={12}>
-        O registro é feito pelo app de quem abre a ficha e mostra o uso normal do PetCare.
+        O registro é feito pelo app de quem abre a ficha e mostra o uso normal do Petrilha.
       </Texto>
     </Tela>
   );

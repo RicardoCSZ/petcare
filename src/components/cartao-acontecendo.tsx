@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Linking, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { fimDoServico } from '@/lib/agenda';
 import { getPedidoPrivado, watchPerfil } from '@/lib/api';
@@ -9,7 +9,7 @@ import { abrirConversa } from '@/lib/chat';
 import { STATUS_DIARIO, diaDaHospedagem, rotinaPorDia, situacaoRotina, watchDiario } from '@/lib/diario';
 import { calcularValores } from '@/lib/comissao';
 import { brl, dataHora, fluxoDoPedido, hora, prazoResposta, statusLabel, textoDuracao } from '@/lib/format';
-import { watchPagamentosAtivos } from '@/lib/pagamentos';
+import { pagamentoExigido, watchConfigPagamentos } from '@/lib/pagamentos';
 import { useWatch } from '@/lib/hooks';
 import { abrirNoMapa } from '@/lib/mapas';
 import { notify } from '@/lib/notify';
@@ -21,8 +21,6 @@ import { tituloPedido } from './cartao-pedido';
 import { Botao, Nota, cores, raio, type NomeIcone } from './ui';
 import { FotoPet, SeloStatus, visualServico } from './visual';
 import { AvatarOnline } from './online';
-
-const MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
 const textoKm = (km: number) => (km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1).replace('.', ',')} km`);
 
@@ -89,7 +87,7 @@ export function CartaoAcontecendo({ pedido, visao = 'tutor', somenteLeitura = fa
   const rastro = useWatch(watchRastro, rastreavel(pedido) ? [pedido.id] : null);
   const diario = useWatch(watchDiario, hospedagem ? [pedido.id] : null);
   const [abrindo, setAbrindo] = useState(false);
-  const pagamentosAtivos = useWatch(watchPagamentosAtivos, []) === true;
+  const pagamentosAtivos = pagamentoExigido(useWatch(watchConfigPagamentos, []), pedido);
   const [agora, setAgora] = useState(() => Date.now());
   useEffect(() => {
     const i = setInterval(() => setAgora(Date.now()), 30_000);
@@ -106,8 +104,10 @@ export function CartaoAcontecendo({ pedido, visao = 'tutor', somenteLeitura = fa
   }, [souPrestador, pedido.id, pedido.status]);
 
   const inicio = pedido.agendadoPara.toDate();
-  const fim = fimDoServico(inicio, pedido.duracaoMin);
+  const fimAgendado = fimDoServico(inicio, pedido.duracaoMin);
   const comecou = pedido.tempos.em_andamento?.toMillis();
+  // Começou atrasado/adiantado: o fim previsto conta a partir do início real (hospedagem segue a saída marcada).
+  const fim = comecou && !hospedagem ? fimDoServico(new Date(comecou), pedido.duracaoMin) : fimAgendado;
   const minutos = comecou ? Math.max(0, Math.round((agora - comecou) / 60_000)) : null;
   const [frase, complemento] = souPrestador ? situacaoPrestador(pedido, minutos, fim, !!presenca.checkin) : situacao(pedido, minutos, fim);
 
@@ -128,8 +128,8 @@ export function CartaoAcontecendo({ pedido, visao = 'tutor', somenteLeitura = fa
   }
 
   const quando = hospedagem
-    ? `Entrada ${dataHora(pedido.agendadoPara)} · saída ${dataHora(fim)}`
-    : `${hora(pedido.agendadoPara)} às ${fim.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
+    ? `Entrada ${dataHora(pedido.agendadoPara)} · saída ${dataHora(fimAgendado)}`
+    : `${diaRelativo(inicio, agora)}, ${hora(pedido.agendadoPara)} às ${fimAgendado.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
 
   async function conversar() {
     setAbrindo(true);
@@ -161,48 +161,67 @@ export function CartaoAcontecendo({ pedido, visao = 'tutor', somenteLeitura = fa
   const abrir = () =>
     router.push(noDiario ? { pathname: '/diario/[id]', params: { id: pedido.id } } : `/pedido/${pedido.id}`);
 
+  const valorTexto = brl(!pagamentosAtivos ? pedido.valor : souPrestador ? calcularValores(pedido.valor).repasse : calcularValores(pedido.valor).totalTutor);
+  const pagamentoTexto = !pagamentosAtivos
+    ? souPrestador
+      ? 'Você recebe direto do tutor'
+      : 'Pago direto ao prestador'
+    : pedido.pagamento === 'pago'
+      ? souPrestador
+        ? 'Pago pelo app · você recebe'
+        : 'Pago pelo app'
+      : souPrestador
+        ? 'Aguardando Pix · você recebe'
+        : 'Pagamento por Pix no app';
+
   return (
     // Borda e botões na cor do serviço: roxo na hospedagem, marrom no passeio, azul no transporte.
-    <View style={{ backgroundColor: '#fff', borderRadius: raio.xg, borderWidth: 2, borderColor: v.cor, padding: 16, gap: 14 }}>
+    <View style={{ backgroundColor: '#fff', borderRadius: raio.xg, borderWidth: 2, borderColor: v.cor, overflow: 'hidden' }}>
       {/* Só o topo abre o pedido: botão dentro de botão não é válido (e o leitor de tela não alcança os de dentro). */}
       <Pressable
         onPress={() => router.push(`/pedido/${pedido.id}`)}
         accessibilityRole="button"
-        accessibilityLabel={`${tituloPedido(pedido)}, ${statusLabel(pedido.status, pedido.tipo)}`}
-        style={({ pressed }) => ({ gap: 14, opacity: pressed ? 0.7 : 1 })}>
-        {/* Serviço e situação */}
+        accessibilityLabel={`${tituloPedido(pedido)}, ${statusLabel(pedido.status, pedido.tipo)}. ${frase}`}
+        style={({ pressed }) => ({ padding: 16, paddingBottom: 12, gap: 12, opacity: pressed ? 0.7 : 1 })}>
+        {/* Serviço, quando e situação */}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <View>
-            <FotoPet foto={pedido.pet.foto} especie={pedido.pet.especie} tamanho={60} />
+            <FotoPet foto={pedido.pet.foto} especie={pedido.pet.especie} tamanho={56} />
             <View
               style={{
                 position: 'absolute',
                 right: -4,
                 bottom: -4,
-                width: 26,
-                height: 26,
-                borderRadius: 13,
+                width: 24,
+                height: 24,
+                borderRadius: 12,
                 backgroundColor: v.cor,
                 borderWidth: 2,
                 borderColor: '#fff',
                 alignItems: 'center',
                 justifyContent: 'center',
               }}>
-              <Ionicons name={v.icone} size={13} color="#fff" />
+              <Ionicons name={v.icone} size={12} color="#fff" />
             </View>
           </View>
-          <View style={{ flex: 1, gap: 6, alignItems: 'flex-start' }}>
-            <Text style={{ fontSize: 17, fontWeight: '800', color: cores.texto }} numberOfLines={2}>
+          <View style={{ flex: 1, gap: 3 }}>
+            <Text style={{ fontSize: 16, fontWeight: '800', color: cores.texto }} numberOfLines={2}>
               {tituloPedido(pedido)}
             </Text>
-            <SeloStatus status={pedido.status} />
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              <Ionicons name="calendar-outline" size={13} color={cores.textoSuave} />
+              <Text style={{ color: cores.textoSuave, fontSize: 13, flexShrink: 1 }} numberOfLines={1}>
+                {quando}
+              </Text>
+            </View>
           </View>
+          <SeloStatus status={pedido.status} />
         </View>
 
-        {/* O que está acontecendo */}
+        {/* O que está acontecendo agora */}
         <View style={{ backgroundColor: v.claro, borderRadius: raio.m, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: v.cor, alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name={v.icone} size={18} color="#fff" />
+          <View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: v.cor, alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name={v.icone} size={19} color="#fff" />
           </View>
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={{ fontWeight: '800', color: cores.texto, fontSize: 15 }}>{frase}</Text>
@@ -210,128 +229,109 @@ export function CartaoAcontecendo({ pedido, visao = 'tutor', somenteLeitura = fa
           </View>
         </View>
 
-        {/* Quando */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <View style={{ width: 50, borderRadius: raio.m, borderWidth: 1, borderColor: cores.borda, alignItems: 'center', paddingVertical: 5 }}>
-            <Text style={{ fontSize: 11, fontWeight: '700', color: v.cor, textTransform: 'uppercase' }}>{MESES_CURTOS[inicio.getMonth()]}</Text>
-            <Text style={{ fontSize: 20, fontWeight: '800', color: cores.texto }}>{inicio.getDate()}</Text>
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontWeight: '700', color: cores.texto, fontSize: 15 }}>{diaRelativo(inicio, agora)}</Text>
-            <Text style={{ color: cores.textoSuave, fontSize: 13 }}>{quando}</Text>
-          </View>
-        </View>
-
-      </Pressable>
-
-      {/* Com quem */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <AvatarOnline uid={souPrestador ? pedido.tutorId : pedido.prestadorId} foto={outro?.foto} nome={nomeOutro} tamanho={50} />
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text style={{ fontWeight: '700', color: cores.texto, fontSize: 15 }} numberOfLines={1}>
-            {nomeOutro} {!souPrestador && outro?.verificado ? <Ionicons name="shield-checkmark" size={14} color={v.cor} /> : null}
-          </Text>
-          {souPrestador ? (
-            <Text style={{ color: cores.textoSuave, fontSize: 13 }} numberOfLines={1}>
-              Tutor de {pedido.pet.nome} · {pedido.bairro}
-            </Text>
-          ) : (
-            outro && <Nota nota={outro.avaliacao} total={outro.avaliacoes ?? 0} />
-          )}
-        </View>
-        {souPrestador && privado?.telefone ? (
-          <Pressable
-            onPress={() => Linking.openURL(`tel:${privado.telefone}`)}
-            accessibilityRole="button"
-            accessibilityLabel={`Ligar para ${nomeOutro}`}
-            hitSlop={6}
-            style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: v.claro, alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name="call" size={18} color={v.cor} />
-          </Pressable>
-        ) : null}
-      </View>
-
-      {souPrestador && dadosPet ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <Ionicons name="paw-outline" size={18} color={v.cor} />
-          <Text style={{ flex: 1, color: cores.texto, fontSize: 14 }} numberOfLines={2}>
-            {dadosPet}
-          </Text>
-        </View>
-      ) : null}
-
-      {mostraEndereco && (
-        <Pressable onPress={() => abrirNoMapa(privado!.endereco)} accessibilityRole="link" style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <Ionicons name="location-outline" size={18} color={v.cor} />
-          <Text style={{ flex: 1, color: cores.texto, fontSize: 14 }} numberOfLines={2}>
-            {privado!.endereco}
-          </Text>
-          <Text style={{ color: v.cor, fontWeight: '700', fontSize: 13 }}>Abrir mapa</Text>
-        </Pressable>
-      )}
-
-      {numeros.length > 0 && (
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          {numeros.map((n) => (
-            <View key={n.rotulo} style={{ flex: 1, backgroundColor: v.claro, borderRadius: raio.m, padding: 10, alignItems: 'center', gap: 2 }}>
-              <Ionicons name={n.icone} size={16} color={v.cor} />
-              <Text style={{ fontWeight: '800', color: cores.texto, fontSize: 15 }} numberOfLines={1}>
-                {n.valor}
-              </Text>
-              <Text style={{ fontSize: 11, color: cores.textoSuave }} numberOfLines={1}>
-                {n.rotulo}
-              </Text>
+        {/* Etapas */}
+        {etapa >= 0 && (
+          <View style={{ gap: 6 }}>
+            <View style={{ flexDirection: 'row', gap: 4 }}>
+              {etapas.map((s, i) => (
+                <View key={s} style={{ flex: 1, height: 5, borderRadius: 3, backgroundColor: i <= etapa ? v.cor : cores.borda }} />
+              ))}
             </View>
-          ))}
-        </View>
-      )}
-
-      {etapa >= 0 && (
-        <View style={{ gap: 6 }}>
-          <View style={{ flexDirection: 'row', gap: 4 }}>
-            {etapas.map((s, i) => (
-              <View key={s} style={{ flex: 1, height: 5, borderRadius: 3, backgroundColor: i <= etapa ? v.cor : cores.borda }} />
-            ))}
-          </View>
-          <Text style={{ fontSize: 12, color: cores.textoSuave }}>
-            Etapa {etapa + 1} de {etapas.length} · {statusLabel(pedido.status, pedido.tipo)}
-          </Text>
-        </View>
-      )}
-
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: cores.borda, paddingTop: 12 }}>
-        <Text style={{ color: cores.textoSuave, fontSize: 13 }}>
-          {!pagamentosAtivos
-            ? souPrestador
-              ? 'Você recebe direto do tutor'
-              : 'Pago direto ao prestador'
-            : pedido.pagamento === 'pago'
-              ? souPrestador
-                ? 'Pago pelo app · você recebe'
-                : 'Pago pelo app'
-              : souPrestador
-                ? 'Aguardando Pix · você recebe'
-                : 'Pagamento por Pix no app'}
-        </Text>
-        <Text style={{ fontWeight: '800', color: cores.texto, fontSize: 16 }}>
-          {brl(!pagamentosAtivos ? pedido.valor : souPrestador ? calcularValores(pedido.valor).repasse : calcularValores(pedido.valor).totalTutor)}
-        </Text>
-      </View>
-
-      <View style={{ flexDirection: 'row', gap: 10 }}>
-        {!somenteLeitura && (
-          <View style={{ flex: 1 }}>
-            <Botao
-              titulo="Conversar"
-              variante="secundario"
-              cor={v.cor}
-              carregando={abrindo}
-              icone={<Ionicons name="chatbubbles-outline" size={18} color={v.cor} />}
-              onPress={conversar}
-            />
+            <Text style={{ fontSize: 12, color: cores.textoSuave }}>
+              Etapa {etapa + 1} de {etapas.length} · {statusLabel(pedido.status, pedido.tipo)}
+            </Text>
           </View>
         )}
+
+        {/* Números ao vivo numa faixa só */}
+        {numeros.length > 0 && (
+          <View style={{ flexDirection: 'row', borderWidth: 1, borderColor: cores.borda, borderRadius: raio.m, paddingVertical: 10 }}>
+            {numeros.map((n, i) => (
+              <View key={n.rotulo} style={{ flex: 1, alignItems: 'center', gap: 1, borderLeftWidth: i ? 1 : 0, borderLeftColor: cores.borda }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                  <Ionicons name={n.icone} size={14} color={v.cor} />
+                  <Text style={{ fontWeight: '800', color: cores.texto, fontSize: 15 }} numberOfLines={1}>
+                    {n.valor}
+                  </Text>
+                </View>
+                <Text style={{ fontSize: 11, color: cores.textoSuave }} numberOfLines={1}>
+                  {n.rotulo}
+                </Text>
+              </View>
+            ))}
+          </View>
+        )}
+      </Pressable>
+
+      <View style={{ paddingHorizontal: 16, paddingBottom: 14, gap: 12 }}>
+        {/* Com quem, com o chat ao lado */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <AvatarOnline uid={souPrestador ? pedido.tutorId : pedido.prestadorId} foto={outro?.foto} nome={nomeOutro} tamanho={44} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={{ fontWeight: '700', color: cores.texto, fontSize: 15 }} numberOfLines={1}>
+              {nomeOutro} {!souPrestador && outro?.verificado ? <Ionicons name="shield-checkmark" size={14} color={v.cor} /> : null}
+            </Text>
+            {souPrestador ? (
+              <Text style={{ color: cores.textoSuave, fontSize: 13 }} numberOfLines={1}>
+                Tutor de {pedido.pet.nome} · {pedido.bairro}
+              </Text>
+            ) : (
+              outro && <Nota nota={outro.avaliacao} total={outro.avaliacoes ?? 0} />
+            )}
+          </View>
+          {!somenteLeitura && (
+            <Pressable
+              onPress={conversar}
+              disabled={abrindo}
+              accessibilityRole="button"
+              accessibilityLabel={`Conversar com ${nomeOutro.split(' ')[0]}`}
+              hitSlop={6}
+              style={({ pressed }) => ({
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 6,
+                height: 40,
+                paddingHorizontal: 14,
+                borderRadius: 20,
+                borderWidth: 1.5,
+                borderColor: v.cor,
+                opacity: pressed || abrindo ? 0.6 : 1,
+              })}>
+              <Ionicons name="chatbubbles-outline" size={17} color={v.cor} />
+              <Text style={{ color: v.cor, fontWeight: '800', fontSize: 14 }}>Conversar</Text>
+            </Pressable>
+          )}
+        </View>
+
+        {souPrestador && dadosPet ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Ionicons name="paw-outline" size={18} color={v.cor} />
+            <Text style={{ flex: 1, color: cores.texto, fontSize: 14 }} numberOfLines={2}>
+              {dadosPet}
+            </Text>
+          </View>
+        ) : null}
+
+        {mostraEndereco && (
+          <Pressable onPress={() => abrirNoMapa(privado!.endereco)} accessibilityRole="link" style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Ionicons name="location-outline" size={18} color={v.cor} />
+            <Text style={{ flex: 1, color: cores.texto, fontSize: 14 }} numberOfLines={2}>
+              {privado!.endereco}
+            </Text>
+            <Text style={{ color: v.cor, fontWeight: '700', fontSize: 13 }}>Abrir mapa</Text>
+          </Pressable>
+        )}
+      </View>
+
+      {/* Rodapé: valor e a ação principal */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: v.claro, paddingHorizontal: 16, paddingVertical: 12 }}>
         <View style={{ flex: 1 }}>
+          <Text style={{ fontWeight: '800', color: cores.texto, fontSize: 17 }}>{valorTexto}</Text>
+          <Text style={{ color: cores.textoSuave, fontSize: 12 }} numberOfLines={1}>
+            {pagamentoTexto}
+          </Text>
+        </View>
+        <View style={{ minWidth: 150 }}>
           <Botao titulo={acompanhar} cor={v.cor} onPress={abrir} />
         </View>
       </View>
